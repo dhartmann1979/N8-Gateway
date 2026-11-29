@@ -96,24 +96,23 @@ jobs:
           for i in $(seq 1 40); do gh release view "$tag" >/dev/null 2>&1 && break; echo "warte auf Release $tag …"; sleep 15; done
           gh release view "$tag" >/dev/null 2>&1 || { echo "Release $tag fehlt"; exit 1; }
           gh release upload "$tag" dist/* --clobber
-          # Download-Hinweise einmalig oben in den Release-Text
-          gh release view "$tag" --json body -q .body > alt.md
-          if ! grep -q "N8 Image-Builder – Downloads" alt.md; then
-            {
-              echo "## 💾 N8 Image-Builder – Downloads"
-              echo
-              echo "Desktop-App zum Bauen fertiger SD-Karten-Images (DietPi) für Orange Pi Zero / Zero 2 / Zero 3, Raspberry Pi und ASUS Tinker Board."
-              echo
-              echo "* **Windows:** \`N8-Image-Builder-$V-windows-x64.zip\` entpacken, \`n8_image_builder.exe\` starten (bei „Der Computer wurde geschützt“: *Weitere Informationen → Trotzdem ausführen*)."
-              echo "* **macOS:** \`N8-Image-Builder-$V-macos.zip\` entpacken, App in *Programme* ziehen, beim ersten Mal **Rechtsklick → Öffnen** (nicht von Apple signiert)."
-              echo "* **Linux:** \`N8-Image-Builder-$V-linux-x64.tar.gz\` entpacken, \`N8-Image-Builder/n8_image_builder\` starten."
-              echo "* **Kommandozeile:** \`n8image-$V-…\` – \`n8image help\`."
-              echo
-              echo "Anleitung mit Bildern: [docs/IMAGE.md](https://github.com/${{ github.repository }}/blob/main/docs/IMAGE.md)"
-              echo
-              echo "---"
-              echo
-              cat alt.md
-            } > neu.md
-            gh release edit "$tag" --notes-file neu.md
-          fi
+          # Titel und Text immer aus dem CHANGELOG dieser Version neu setzen, Download-Hinweise oben davor
+          awk -v v="$V" '/^## \[/{p = index($0, "[" v "]") > 0; next} p' CHANGELOG.md > notes.md
+          title=$(grep -m1 -oP '^### \K.*' notes.md || echo "N8 Gateway $V")
+          {
+            echo "## 💾 N8 Image-Builder – Downloads"
+            echo
+            echo "Desktop-App zum Bauen fertiger SD-Karten-Images (DietPi) für Orange Pi Zero / Zero 2 / Zero 3, Raspberry Pi und ASUS Tinker Board."
+            echo
+            echo "* **Windows:** \`N8-Image-Builder-$V-windows-x64.zip\` entpacken, \`n8_image_builder.exe\` starten (bei „Der Computer wurde geschützt“: *Weitere Informationen → Trotzdem ausführen*)."
+            echo "* **macOS:** \`N8-Image-Builder-$V-macos.zip\` entpacken, App in *Programme* ziehen, beim ersten Mal **Rechtsklick → Öffnen** (nicht von Apple signiert)."
+            echo "* **Linux:** \`N8-Image-Builder-$V-linux-x64.tar.gz\` entpacken, \`N8-Image-Builder/n8_image_builder\` starten."
+            echo "* **Kommandozeile:** \`n8image-$V-…\` – \`n8image help\`."
+            echo
+            echo "Anleitung mit Bildern: [docs/IMAGE.md](https://github.com/${{ github.repository }}/blob/main/docs/IMAGE.md)"
+            echo
+            echo "---"
+            echo
+            cat notes.md
+          } > neu.md
+          gh release edit "$tag" --title "N8 Gateway $V – $title" --notes-file neu.md
