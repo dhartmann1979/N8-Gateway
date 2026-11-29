@@ -12,6 +12,15 @@
 #include <linux/firmware.h>
 #include <net/cfg80211.h>
 #include <linux/of_net.h>
+#include <linux/of.h>
+#include <linux/jhash.h>
+#include <linux/etherdevice.h>
+#include <linux/kernel.h>
+#if defined(__has_include)
+#if __has_include(<linux/hex.h>)
+#include <linux/hex.h>	/* mac_pton() moved here in 7.x */
+#endif
+#endif
 #include <linux/mmc/sdio_func.h>
 #include <linux/version.h>
 
@@ -503,6 +512,41 @@ void xradio_unregister_common(struct ieee80211_hw *dev)
 	hw_priv->driver_ready = 0;
 }
 
+/* N8: stable, locally administered MAC derived from the SoC serial number
+ * (U-Boot puts the Allwinner SID into /serial-number). Without it the
+ * driver used a random address on every boot, so DHCP leases, router
+ * filters and static leases broke after each restart. */
+static int xradio_mac_from_serial(u8 *addr)
+{
+	struct device_node *root = of_find_node_by_path("/");
+	const char *serial = NULL;
+	u32 h1, h2;
+	int len;
+
+	if (!root)
+		return -ENODEV;
+	if (of_property_read_string(root, "serial-number", &serial) || !serial) {
+		of_node_put(root);
+		return -ENODEV;
+	}
+	len = strlen(serial);
+	if (len < 8) {
+		of_node_put(root);
+		return -ENODEV;
+	}
+	h1 = jhash(serial, len, 0x4e38);	/* "N8" */
+	h2 = jhash(serial, len, 0x7872);	/* "xr" */
+	of_node_put(root);
+
+	addr[0] = 0x02;			/* locally administered, unicast */
+	addr[1] = (h2 >> 8) & 0xff;
+	addr[2] = (h1 >> 24) & 0xff;
+	addr[3] = (h1 >> 16) & 0xff;
+	addr[4] = (h1 >> 8) & 0xff;
+	addr[5] = h1 & 0xfe;		/* even: second vif uses +1 */
+	return 0;
+}
+
 int xradio_core_init(struct sdio_func* func)
 {
 	int err = -ENOMEM;
@@ -530,9 +574,17 @@ int xradio_core_init(struct sdio_func* func)
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 13, 0)
 	// fill in mac addresses
-	if (hw_priv->pdev->of_node) {
+	if (xradio_macaddr && *xradio_macaddr) {
+		if (mac_pton(xradio_macaddr, addr) && is_valid_ether_addr(addr))
+			err = 0;
+		else
+			dev_warn(hw_priv->pdev, "invalid macaddr=%s ignored\n", xradio_macaddr);
+	}
+	if (err < 0 && hw_priv->pdev->of_node) {
 		err = of_get_mac_address(hw_priv->pdev->of_node, addr);
 	}
+	if (err < 0)
+		err = xradio_mac_from_serial(addr);
 	if (err < 0) {
 		dev_warn(hw_priv->pdev, "no mac address provided, using random\n");
 		eth_random_addr(addr);
@@ -557,21 +609,21 @@ int xradio_core_init(struct sdio_func* func)
 #ifdef CONFIG_PM
 	err = xradio_pm_init(&hw_priv->pm_state, hw_priv);
 	if (err) {
-		dev_dbg(hw_priv->pdev, "xradio_pm_init failed(%d).\n", err);
+		dev_err(hw_priv->pdev, "xradio_pm_init failed(%d).\n", err);
 		goto err1;
 	}
 #endif
 	/* Register bh thread*/
 	err = xradio_register_bh(hw_priv);
 	if (err) {
-		dev_dbg(hw_priv->pdev, "xradio_register_bh failed(%d).\n", err);
+		dev_err(hw_priv->pdev, "xradio_register_bh failed(%d).\n", err);
 		goto err2;
 	}
 
 	/* Load firmware and register Interrupt Handler */
 	err = xradio_load_firmware(hw_priv);
 	if (err) {
-		dev_dbg(hw_priv->pdev, "xradio_load_firmware failed(%d).\n", err);
+		dev_err(hw_priv->pdev, "xradio_load_firmware failed(%d).\n", err);
 		goto err3;
 	}
 
@@ -586,7 +638,7 @@ int xradio_core_init(struct sdio_func* func)
 
 		/* TODO: Needs to find how to reset device */
 		/*       in QUEUE mode properly.           */
-		dev_dbg(hw_priv->pdev, "Firmware Startup Timeout!\n");
+		dev_err(hw_priv->pdev, "Firmware Startup Timeout!\n");
 		err = -ETIMEDOUT;
 		goto err4;
 	}
@@ -609,7 +661,7 @@ int xradio_core_init(struct sdio_func* func)
 	/* Register wireless net device. */
 	err = xradio_register_common(dev);
 	if (err) {
-		dev_dbg(hw_priv->pdev, "xradio_register_common failed(%d)!\n", err);
+		dev_err(hw_priv->pdev, "xradio_register_common failed(%d)!\n", err);
 		goto err4;
 	}
 

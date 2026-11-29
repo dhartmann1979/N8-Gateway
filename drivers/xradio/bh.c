@@ -56,6 +56,13 @@ int xradio_register_bh(struct xradio_common *hw_priv)
 	if (IS_ERR(hw_priv->bh_thread)) {
 		ret = PTR_ERR(hw_priv->bh_thread);
 		hw_priv->bh_thread = NULL;
+	} else {
+		/* N8: the BH thread leaves its loop on a fatal bus/firmware
+		 * error. Without an extra reference the task_struct is freed
+		 * as soon as the thread exits, and the kthread_stop() in
+		 * xradio_unregister_bh() (rmmod, reboot, failed init) becomes
+		 * a use-after-free. Hold a reference until it is stopped. */
+		get_task_struct(hw_priv->bh_thread);
 	}
 
 	return ret;
@@ -70,9 +77,7 @@ void xradio_unregister_bh(struct xradio_common *hw_priv)
 
 	hw_priv->bh_thread = NULL;
 	kthread_stop(thread);
-#ifdef HAS_PUT_TASK_STRUCT
-	put_task_struct(thread);
-#endif
+	put_task_struct(thread);	/* N8: pairs with get_task_struct() */
 	dev_dbg(hw_priv->pdev, "Unregister success.\n");
 }
 
@@ -832,7 +837,17 @@ static int xradio_bh(void *arg)
 		}
 	} /* for (;;)*/
 
-	dev_err(hw_priv->pdev, "bh thread exiting\n");
+	if (!kthread_should_stop()) {
+		/* N8: stable marker for userspace (n8g-xradio watchdog). The
+		 * chip is dead until the driver is reloaded, which resets it
+		 * via mmc_hw_reset() in sdio_remove(). */
+		hw_priv->bh_error = 1;
+		wake_up(&hw_priv->bh_evt_wq);
+		wake_up(&hw_priv->wsm_cmd_wq);
+		dev_err(hw_priv->pdev, XRADIO_FATAL_MARKER " bh stopped, reload the driver to recover\n");
+	} else {
+		dev_dbg(hw_priv->pdev, "bh thread exiting\n");
+	}
 
 	return 0;
 }

@@ -38,6 +38,18 @@ Logzeilen; gespeichert in `/tmp/n8gateway-diagnose.txt`, ohne Passwörter.
 | SPI-Display weiß/bunt/verschoben | DC/RST-Leitung, Treiber und Größe, *Versatz*, *BGR*, *LCD invertieren* (manche ST7789) |
 | OLED brennt ein | *Pixelversatz* an, *Abdunkeln* / *Ausschalten nach … s* setzen |
 
+## WLAN am Orange Pi Zero (XR819)
+
+| Symptom | Ursache / Lösung |
+|---|---|
+| WLAN fällt nach Stunden aus, Gerät nur per LAN/Konsole erreichbar | Chip/Firmware hängt. `sudo /opt/n8gateway/scripts/n8g-wlan.sh status` – „Treiber: aus dem Kernel“ → `sudo /opt/n8gateway/install.sh --wlan`. Der WLAN-Wächter lädt den N8-Treiber danach selbst neu (`/var/lib/n8gateway/wlan.log`) |
+| nach jedem Neustart andere IP-Adresse | zufällige MAC des alten Treibers – mit dem N8-Treiber fest (aus der SoC-Seriennummer). Eigene MAC: `macaddr=02:…` in `/etc/modprobe.d/n8-xradio.conf` |
+| `wlan0` fehlt nach dem Start, im Log „Firmware Startup Timeout“ | der N8-Treiber versucht es 3× mit SDIO-Reset; bleibt es dabei: Firmware prüfen (`status` → „Firmware fehlt“, Paket `armbian-firmware`), Netzteil (≥ 2 A) prüfen |
+| `install` scheitert: „Kernel-Header nicht installierbar“ | Header-Paket passend zum Kernel fehlt im Repository (DietPi: `apt install linux-headers-current-sunxi`). Kernel und Header müssen dieselbe Version haben – ggf. erst `apt full-upgrade` und Neustart |
+| Treiberbau scheitert | Protokoll `/tmp/n8g-wlan-build.log` bzw. `/var/lib/dkms/n8-xradio/*/build/make.log` an den Entwickler |
+| Wächter lädt ständig neu | höchstens 3× pro Stunde; Router aus? Nur beobachten: `WATCH=0` in `/etc/default/n8g-wlan` |
+| Ping-Aussetzer / Audio stockt über WLAN | `cat /sys/module/xradio_wlan/parameters/power_save` muss `N` sein (Stromsparen aus); sonst `install.sh --wlan` und Neustart |
+
 ## FRN, Dienst, Updates
 
 | Symptom | Ursache / Lösung |

@@ -719,7 +719,7 @@ void xradio_bss_info_changed(struct ieee80211_hw *dev,
 	}
 
 	if (changed & (BSS_CHANGED_PS | BSS_CHANGED_ASSOC)) {
-		if (!cfg->ps)
+		if (!cfg->ps || !xradio_power_save)
 			priv->powersave_mode.pmMode = WSM_PSM_ACTIVE;
 		else
 			priv->powersave_mode.pmMode = WSM_PSM_FAST_PS;

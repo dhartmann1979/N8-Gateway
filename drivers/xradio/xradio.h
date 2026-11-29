@@ -20,6 +20,12 @@
 #include <linux/atomic.h>
 #include <net/mac80211.h>
 
+/* N8 Gateway additions (module parameters, see module.c) */
+#define XRADIO_FATAL_MARKER "xradio fatal:"
+extern bool xradio_power_save;
+extern char *xradio_macaddr;
+extern int xradio_init_retries;
+
 //Macroses for Driver parameters.
 #define XRWL_MAX_QUEUE_SZ    (128)
 #define AC_QUEUE_NUM           4

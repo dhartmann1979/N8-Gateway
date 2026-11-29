@@ -84,7 +84,21 @@ else
   if [[ -d /usr/local/src/N8-Gateway ]] && ask_yn "Quellcode in /usr/local/src/N8-Gateway löschen?" j; then rm -rf /usr/local/src/N8-Gateway; fi
 fi
 
-# ---------------------------------------------------------------- 4 Keep-Alive, udev
+# ---------------------------------------------------------------- 4 Keep-Alive, WLAN-Wächter, udev
+# WLAN-Treiber XR819 (Orange Pi Zero): Wächter entfernen; den Treiber selbst nur auf Wunsch –
+# läuft das Netz über WLAN, wäre das Gerät nach dem nächsten Neustart sonst evtl. nicht mehr erreichbar.
+for u in n8gateway-wlanwatch.timer n8gateway-wlanwatch.service; do systemctl disable --now "$u" >/dev/null 2>&1 || true; rm -f "/etc/systemd/system/$u"; done
+if command -v dkms >/dev/null && dkms status -m n8-xradio 2>/dev/null | grep -q .; then
+  if ask_yn "N8-WLAN-Treiber XR819 (DKMS) ebenfalls entfernen? Nur wenn das Netz nicht über WLAN läuft" n; then
+    for v in $(dkms status -m n8-xradio 2>/dev/null | sed -n 's|^n8-xradio/\([^,:]*\).*|\1|p' | sort -u); do
+      dkms remove -m n8-xradio -v "$v" --all >/dev/null 2>&1; rm -rf "/usr/src/n8-xradio-$v"
+    done
+    rm -f /etc/modprobe.d/n8-xradio.conf; depmod -a 2>/dev/null || true
+    ok "N8-WLAN-Treiber entfernt (nach dem Neustart gilt wieder der Kernel-Treiber)"
+  else
+    info "N8-WLAN-Treiber bleibt installiert (entfernen später: dkms remove n8-xradio/<version> --all) – n8g-wlan.sh liegt nicht mehr vor"
+  fi
+fi
 for u in n8gateway-keepalive.timer n8gateway-keepalive.service; do systemctl disable --now "$u" >/dev/null 2>&1 || true; rm -f "/etc/systemd/system/$u"; done
 rm -rf /etc/systemd/system/n8gateway.service.d
 if [[ -f /etc/udev/rules.d/99-n8gateway.rules ]]; then

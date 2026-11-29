@@ -9,6 +9,8 @@
  * published by the Free Software Foundation.
  */
 
+#include <linux/delay.h>
+#include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/interrupt.h>
 #include <linux/mmc/host.h>
@@ -165,6 +167,8 @@ static int xradio_probe_of(struct sdio_func *func)
 static int sdio_probe(struct sdio_func *func,
                       const struct sdio_device_id *id)
 {
+	int err, attempt, retries, reset;
+
 	dev_dbg(&func->dev, "XRadio Device:sdio clk=%d\n",
 	            func->card->host->ios.clock);
 	dev_dbg(&func->dev, "sdio func->class=%x\n", func->class);
@@ -194,8 +198,43 @@ static int sdio_probe(struct sdio_func *func,
 
 	sdio_enableint(func);
 
-	xradio_core_init(func);
+	/* N8: the XR819 regularly fails its first firmware start after a cold
+	 * boot ("Firmware Startup Timeout"). Upstream gave up and left the
+	 * device bound but dead until the module was reloaded by hand. Retry
+	 * a few times with a full SDIO reset (same as sdio_remove()). */
+	retries = clamp(xradio_init_retries, 1, 10);
+	for (attempt = 1; ; attempt++) {
+		err = xradio_core_init(func);
+		if (!err || attempt >= retries)
+			break;
+		dev_warn(&func->dev, "chip init failed (%d), SDIO reset and retry %d/%d\n",
+			 err, attempt + 1, retries);
+		sdio_claim_host(func);
+		sdio_disable_func(func);
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 18, 0))
+		reset = mmc_hw_reset(func->card);
+#else
+		reset = mmc_hw_reset(func->card->host);
+#endif
+		if (reset) {
+			/* <0: reset failed; >0: the core removes and re-probes
+			 * the card itself – either way, stop here. */
+			sdio_release_host(func);
+			dev_warn(&func->dev, "SDIO reset returned %d, no further retries\n", reset);
+			break;
+		}
+		sdio_enable_func(func);
+		sdio_release_host(func);
+		sdio_enableint(func);
+		msleep(200);
+	}
+	if (err)
+		dev_err(&func->dev, XRADIO_FATAL_MARKER " chip init failed after %d attempts (%d)\n",
+			attempt, err);
+	else if (attempt > 1)
+		dev_info(&func->dev, "chip up after %d attempts\n", attempt);
 
+	/* stay bound either way: a driver reload can still recover the chip */
 	return 0;
 }
 /* Disconnect Function to be called by SDIO stack when

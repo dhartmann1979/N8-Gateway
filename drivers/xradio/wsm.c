@@ -1090,9 +1090,15 @@ static int wsm_request_buffer_confirm(struct xradio_vif *priv,
 					wsm_printk(XRADIO_DBG_MSG, "WRBC - could not find sta %pM\n",
 							priv->link_id_db[i].mac);
 				} else {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0)
+					/* N8: returns void since Linux 7.4 */
+					ieee80211_sta_ps_transition_ni(sta, (sta_asleep_mask & mask) ? true: false);
+					wsm_printk(XRADIO_DBG_MSG, "PS State NOTIFIED\n");
+#else
 					ret = ieee80211_sta_ps_transition_ni(sta, (sta_asleep_mask & mask) ? true: false);
 					wsm_printk(XRADIO_DBG_MSG, "PS State NOTIFIED %d\n", ret);
 					WARN_ON(ret);
+#endif
 				}
 				rcu_read_unlock();			
 			}

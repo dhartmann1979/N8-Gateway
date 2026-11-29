@@ -19,7 +19,7 @@ Das Zurücksetzen im Webinterface verlangt das Superadmin-Passwort zur Bestätig
 3. **Dienste entfernen:** `n8gateway`, Update-Auslöser (`n8gateway-update.path/.service`) und sudo-Freigaben (`/etc/sudoers.d/n8gateway`).
 4. **nginx-Konfiguration** entfernen, optional auch das Let's-Encrypt-Zertifikat.
 5. **Programm** entfernen. Bei „alles“ zusätzlich Daten, Dienstbenutzer `n8gateway` und optional den Quellcode in `/usr/local/src/N8-Gateway`.
-6. **Keep-Alive und udev-Regeln** werden entfernt. UART, I2C und SPI bleiben in der Bootkonfiguration eingeschaltet (abschalten mit `dietpi-config` bzw. `raspi-config`).
+6. **Keep-Alive, WLAN-Wächter und udev-Regeln** werden entfernt. Den **N8-WLAN-Treiber XR819** (Orange Pi Zero, DKMS) entfernt `uninstall.sh` nur auf Nachfrage (Vorgabe: behalten) – läuft das Netz über WLAN, wäre das Gerät sonst nach dem nächsten Neustart womöglich nicht mehr erreichbar. UART, I2C und SPI bleiben in der Bootkonfiguration eingeschaltet (abschalten mit `dietpi-config` bzw. `raspi-config`).
 7. **Alte Dienste wieder einschalten:** z. B. SvxLink, falls der Installer es abgeschaltet hatte. Er hat sie sich in `/var/lib/n8gateway/disabled-services` gemerkt.
 
 Ohne Rückfragen:

@@ -12,6 +12,7 @@
 #    sudo ./install.sh --check-perms    Berechtigungen prüfen (ändert nichts)
 #    sudo ./install.sh --fix-perms      Berechtigungen prüfen und korrigieren
 #    sudo ./install.sh --hw             UART, I2C und SPI (erneut) einschalten
+#    sudo ./install.sh --wlan           WLAN-Treiber XR819 (Orange Pi Zero) bauen/aktualisieren + Wächter
 #    sudo ./install.sh --diagnose       Fehlerbericht für den Entwickler
 # =============================================================================
 set -euo pipefail
@@ -80,6 +81,7 @@ fix_perms() {
   [[ -d "$APP_DIR/venv/bin" ]] && chmod -R go-w "$APP_DIR/venv/bin" && find "$APP_DIR/venv/bin" -type f -exec chmod 755 {} + 2>/dev/null || true
   for f in install.sh update.sh uninstall.sh n8g-certs.sh; do [[ -f "$APP_DIR/$f" ]] && chmod 755 "$APP_DIR/$f"; done
   [[ -f "$APP_DIR/scripts/n8-admin.sh" ]] && chmod 755 "$APP_DIR/scripts/n8-admin.sh"
+  [[ -f "$APP_DIR/scripts/n8g-wlan.sh" ]] && chmod 755 "$APP_DIR/scripts/n8g-wlan.sh"
   mkdir -p "$DATA_DIR"
   local m; m=$(find "$DATA_DIR" \( ! -user "$SVC_USER" ! -name update.log \) -print 2>/dev/null | wc -l)
   id "$SVC_USER" &>/dev/null && chown -R "$SVC_USER:$SVC_USER" "$DATA_DIR"
@@ -199,6 +201,29 @@ setup_hw() {
     opi-zero|opi-zero3) hw_sunxi ;;
     *) info "Unbekannte Platine – UART, I2C und SPI bitte selbst einschalten (z. B. dietpi-config → Advanced Options)" ;;
   esac
+  return 0
+}
+
+# ---------------------------------------------------------------- WLAN XR819 (Orange Pi Zero / Zero LTS)
+# Der Treiber xradio wird nicht mehr weiterentwickelt und ist im Kernel nicht enthalten. N8 Gateway bringt
+# eine gepflegte Fassung als DKMS-Paket mit (drivers/xradio, Kernel 6.18 … 7.4, Stabilitäts-Fixes) und
+# einen WLAN-Wächter, der den Treiber nach einem Chip-/Firmware-Hänger neu lädt. Andere Platinen: nichts zu tun.
+WLAN_SH="$APP_DIR/scripts/n8g-wlan.sh"
+wlan_present() { [[ -x "$WLAN_SH" ]] && bash "$WLAN_SH" detect >/dev/null 2>&1; }
+setup_wlan() {
+  local ver
+  wlan_present || return 0
+  ver=$(sed -n 's/^PACKAGE_VERSION="\(.*\)"/\1/p' "$APP_DIR/drivers/xradio/dkms.conf" 2>/dev/null)
+  if command -v dkms >/dev/null && dkms status -m n8-xradio -v "$ver" -k "$(uname -r)" 2>/dev/null | grep -q installed; then
+    ok "WLAN XR819: N8-Treiber $ver ist installiert"
+  else
+    info "WLAN-Chip XR819 erkannt – baue den gepflegten N8-Treiber (DKMS) …"
+    bash "$WLAN_SH" install || warn "N8-WLAN-Treiber nicht installiert – später: sudo $WLAN_SH install"
+  fi
+  bash "$WLAN_SH" setup-watch
+  local f=/var/lib/n8gateway/wlan.reboot boot
+  boot=$(( $(date +%s) - $(cut -d. -f1 /proc/uptime 2>/dev/null || echo 0) ))
+  if [[ -f $f ]]; then (( $(stat -c %Y "$f") > boot )) && REBOOT_NEEDED=1 || rm -f "$f"; fi   # nach dem Neustart erledigt
   return 0
 }
 
@@ -357,6 +382,10 @@ check_perms() {
     grep -qF "ExecStopPost=+$APP_DIR/scripts/n8-admin.sh crash-hook n8gateway.service" /etc/systemd/system/n8gateway.service.d/n8-crashwatch-n8gateway.conf 2>/dev/null \
       && ck ok systemd "Absturz-Wächter (n8-crashwatch-n8gateway.conf) eingerichtet" || ck bad systemd "Absturz-Wächter (n8gateway.service.d/n8-crashwatch-n8gateway.conf) fehlt oder ist veraltet"
   fi
+  if wlan_present; then   # nur Orange Pi Zero mit XR819
+    systemctl is-enabled n8gateway-wlanwatch.timer >/dev/null 2>&1 && grep -qF "ExecStart=$WLAN_SH watch" /etc/systemd/system/n8gateway-wlanwatch.service 2>/dev/null \
+      && ck ok systemd "WLAN-Wächter XR819 (n8gateway-wlanwatch.timer) aktiv" || ck bad systemd "WLAN-Wächter XR819 (n8gateway-wlanwatch.timer) fehlt oder ist nicht aktiv"
+  fi
   # Quelle (daraus installiert update.sh als root)
   if [[ -f "$APP_DIR/.source" ]]; then
     x=$(cat "$APP_DIR/.source")
@@ -444,6 +473,7 @@ repair_perms() {   # prüfen → gezielt korrigieren → erneut prüfen; Rückga
     done
     systemctl daemon-reload >/dev/null 2>&1 || true; systemctl enable --now n8gateway-update.path >/dev/null 2>&1 || true
     [[ -x "$APP_DIR/scripts/n8-admin.sh" ]] && "$APP_DIR/scripts/n8-admin.sh" setup-keepalive >/dev/null 2>&1 || true
+    wlan_present && bash "$WLAN_SH" setup-watch >/dev/null 2>&1 || true
   fi
   perm_bad_in https && { [[ -d /var/www/n8gateway-acme ]] && chown root:root /var/www/n8gateway-acme && chmod 755 /var/www/n8gateway-acme
     for f in /etc/nginx/sites-available/n8gateway /etc/nginx/sites-available/n8gateway-*; do [[ -f "$f" ]] && chown root:root "$f" && chmod 644 "$f"; done; }
@@ -484,6 +514,14 @@ if [[ "${1:-}" == "--hw" ]]; then
   (( REBOOT_NEEDED )) && warn "Neustart nötig, damit UART/I2C/SPI aktiv werden: sudo reboot"
   exit 0
 fi
+if [[ "${1:-}" == "--wlan" ]]; then   # WLAN-Treiber XR819 (Orange Pi Zero) bauen/aktualisieren, Wächter einrichten
+  [[ $EUID -eq 0 ]] || fail "Bitte als root starten"
+  [[ -x "$WLAN_SH" ]] || WLAN_SH="$SRC_DIR/scripts/n8g-wlan.sh"
+  bash "$WLAN_SH" detect >/dev/null 2>&1 || { info "kein WLAN-Chip XR819 verbaut – nichts zu tun"; exit 0; }
+  bash "$WLAN_SH" install "${2:-}"; rc=$?
+  [[ "$WLAN_SH" == "$APP_DIR/"* ]] && bash "$WLAN_SH" setup-watch
+  bash "$WLAN_SH" status; exit $rc
+fi
 if [[ "${1:-}" == "--diagnose" ]]; then
   [[ $EUID -eq 0 ]] || fail "Bitte als root starten"
   {
@@ -503,6 +541,7 @@ if [[ "${1:-}" == "--diagnose" ]]; then
   echo "== Schnittstellen:"; ls -l /dev/serial0 /dev/ttyS* /dev/ttyAMA* /dev/ttyUSB* /dev/i2c-* /dev/spidev* /dev/gpiochip* /dev/hidraw* 2>/dev/null | sed 's/^/   /'
   echo "== Soundkarten:"; aplay -l 2>/dev/null | grep -E '^card' | sed 's/^/   /' || echo "   (aplay fehlt)"
   echo "== I2C-Bus (Display):"; for b in /dev/i2c-*; do [[ -e $b ]] && { echo "   ${b}:"; i2cdetect -y "${b##*-}" 2>/dev/null | sed 's/^/     /'; }; done
+  echo "== WLAN XR819:"; [[ -x "$WLAN_SH" ]] && bash "$WLAN_SH" status 2>&1 | sed 's/^/   /'
   echo "== SA818 (gespeichert): $(cli show sa818 2>/dev/null | grep -oP '"(port|band|firmware)": "\K[^"]*' | tr '\n' ' ')"
   echo "== Lauscht auf Port ${PORT:-?}:"; ss -ltnp "( sport = :${PORT:-0} )" 2>/dev/null | tail -n +2 || true
   echo "== DB-Crypt: $(cli db-status 2>/dev/null | grep -oP '"encrypted": \K\w+' || echo '?')"
@@ -589,11 +628,14 @@ rm -rf "$APP_DIR/n8gateway"
 cp -r "$SRC_DIR/n8gateway" "$SRC_DIR/requirements.txt" "$APP_DIR/"
 cp "$SRC_DIR/install.sh" "$SRC_DIR/update.sh" "$SRC_DIR/uninstall.sh" "$SRC_DIR/n8g-certs.sh" "$APP_DIR/" 2>/dev/null || true
 mkdir -p "$APP_DIR/scripts"; cp "$SRC_DIR/scripts/n8-admin.sh" "$SRC_DIR/scripts/n8-admin.conf" "$APP_DIR/scripts/" 2>/dev/null || true   # Keep-Alive (N8 Admin-Kit)
+cp "$SRC_DIR/scripts/n8g-wlan.sh" "$APP_DIR/scripts/" 2>/dev/null || true        # WLAN-Treiber XR819 + Wächter
+rm -rf "$APP_DIR/drivers"; cp -r "$SRC_DIR/drivers" "$APP_DIR/" 2>/dev/null || true   # DKMS-Quelle (Orange Pi Zero)
 mkdir -p "$APP_DIR/systemd"; cp "$SRC_DIR"/systemd/*.service "$SRC_DIR"/systemd/*.path "$APP_DIR/systemd/" 2>/dev/null || true   # für die Reparatur
 [[ -d "$SRC_DIR/.git" ]] && echo "$SRC_DIR" > "$APP_DIR/.source"
 rm -rf "$APP_DIR/n8gateway/__pycache__"
 ok "Dateien nach $APP_DIR kopiert"
 fix_perms
+setup_wlan     # nur Orange Pi Zero / Zero LTS (XR819) – baut bzw. aktualisiert den N8-WLAN-Treiber
 
 # ---------------------------------------------------------------- 5 Python-Umgebung
 step 5 "Python-Umgebung (venv) – auf kleinen Platinen dauert das einige Minuten"
@@ -755,7 +797,7 @@ echo "    Hilfe:       sudo $APP_DIR/install.sh --diagnose"
 echo "    Doku:        https://github.com/dhartmann1979/N8-Gateway"
 if (( REBOOT_NEEDED )); then
   echo
-  warn "UART/I2C/SPI wurden eingeschaltet – dafür ist ein ${B}Neustart${R} nötig."
+  warn "UART/I2C/SPI bzw. der WLAN-Treiber wurden eingerichtet – damit das wirkt, ist ein ${B}Neustart${R} nötig."
   if [[ "${N8G_UPDATE:-0}" != "1" ]] && ask_yn "Jetzt neu starten?" j; then reboot; fi
 fi
 echo

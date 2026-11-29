@@ -78,3 +78,20 @@ Auf Platinen ohne RPi.GPIO steuert ein kleiner Ersatz (`GpioShim`) DC, RST und H
 Für jeden 20-ms-Tonrahmen rechnet der Router Pegel (RMS, Spitze) und ein Spektrum mit 48 Bändern von 0–4 kHz (Mel-Skala),
 das über `/ws` an die Seite geht (`{"type":"meter",…}`). Die Werte sind reine Anzeige – geschaltet wird nie über den Pegel
 (außer bei eingeschalteter VOX).
+
+## WLAN-Treiber XR819 (Orange Pi Zero)
+
+`drivers/xradio` enthält den Treiber `xradio_wlan` (GPL-2.0, Grundlage fifteenhex/xradio `3ce657a`) als **DKMS-Paket**
+`n8-xradio`. Das Modul landet in `/lib/modules/<kernel>/updates/dkms/` und hat damit Vorrang vor einem Treiber aus dem
+Kernel (Armbian liefert einen mit). Änderungen: [N8-PATCHES.md](../drivers/xradio/N8-PATCHES.md) – unter anderem
+Referenz auf den BH-Thread (Use-after-free beim Entladen), Start-Wiederholung mit `mmc_hw_reset`, MAC aus
+`/serial-number` (jhash, lokal verwaltet), Modul-Parameter `power_save`/`macaddr`/`init_retries`, Linux-7.4-Anpassung
+(`ieee80211_sta_ps_transition_ni()` ist `void`) und die Log-Kennung `xradio fatal:`.
+
+`scripts/n8g-wlan.sh` erkennt den Chip (SDIO `0020:2281` oder Device Tree `xradio,xr819`), baut/installiert per DKMS,
+zeigt den Zustand (`status --json` für spätere Anzeige im Webinterface) und ist der WLAN-Wächter: Er zählt die
+Kennungen im Kernel-Log (`dmesg`, kein persistentes Journal nötig) und pingt das Standard-Gateway, wenn die Standardroute
+über das WLAN geht. Reaktion: `modprobe -r` / `modprobe` (das setzt den Chip über SDIO zurück), danach `ifup` bei ifupdown.
+
+Build-Test: `tools/xradio-buildtest.sh <kernel-build-dir> …` (armhf, `sunxi_defconfig`). Stand 0.2.0: 6.12, 6.18, 6.19,
+7.0, 7.1, 7.2, 7.3, 7.4-rc4 ohne Fehler.

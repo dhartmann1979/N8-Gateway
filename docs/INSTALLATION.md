@@ -41,7 +41,7 @@ sudo ./install.sh
 | 1 **Netzwerk** | prüft IP-Adresse, Standard-Gateway und Internet. Fehlt etwas, bietet der Installer **dietpi-config** (bzw. nmtui / raspi-config) an und prüft danach erneut – erst wenn das Netz steht, geht es weiter |
 | 2 **Pakete** | python3, venv, libgsm (FRN), sqlite3, espeak-ng (Ansage), alsa-utils (CM108), i2c-tools, gpiod, Schriften |
 | 3 **Schnittstellen** | erkennt die Platine und schaltet **UART (SA818), I2C (OLED) und SPI (LCD)** ein: Raspberry Pi über `config.txt` (`enable_uart`, `i2c_arm`, `spi`) und nimmt die serielle Konsole von der UART; Orange Pi über Overlays in `dietpiEnv.txt` / `armbianEnv.txt` (`uart1 i2c0 spi-spidev` bzw. `uart5 i2c3 spi1`). Die Originale bleiben als `*.n8g-orig` liegen |
-| 4 **Benutzer & Dateien** | Dienstbenutzer `n8gateway` in den Gruppen `dialout audio gpio i2c spi plugdev` (fehlende Gruppen werden angelegt), **udev-Regeln** für GPIO, I2C, SPI, CM108 und Serial (`/etc/udev/rules.d/99-n8gateway.rules`), Programm nach `/opt/n8gateway` |
+| 4 **Benutzer & Dateien** | Dienstbenutzer `n8gateway` in den Gruppen `dialout audio gpio i2c spi plugdev` (fehlende Gruppen werden angelegt), **udev-Regeln** für GPIO, I2C, SPI, CM108 und Serial (`/etc/udev/rules.d/99-n8gateway.rules`), Programm nach `/opt/n8gateway`. **Orange Pi Zero / Zero LTS:** baut den gepflegten **WLAN-Treiber XR819** (DKMS) und richtet den **WLAN-Wächter** ein – siehe [WLAN am Orange Pi Zero](#wlan-am-orange-pi-zero-xr819) |
 | 5 **Python** | venv mit allen Paketen inkl. `luma.oled`/`luma.lcd` (Display) und **SQLCipher** (DB-Crypt), Selbsttest des GSM-Codecs |
 | 5a **Backup** | bei Neuinstallation optional eine `.n8gbak`-Datei + Superadmin-Passwort einspielen – dann ist alles wie vorher |
 | 6 **Webinterface** | Web-Port (Standard **80**; belegt → Vorschlag 8080), Name des Gateways. Standard-Login **n8schicht / n8schicht** – das Webinterface verlangt beim ersten Login ein eigenes Passwort (oder hier gleich setzen) |
@@ -71,10 +71,44 @@ Alles lässt sich später unter **⚙️ Admin** fein einstellen – siehe [Hand
 ```bash
 sudo /opt/n8gateway/install.sh                 # Update / neu einrichten (fragt)
 sudo /opt/n8gateway/install.sh --hw            # UART, I2C, SPI (erneut) einschalten, Gruppen und udev
+sudo /opt/n8gateway/install.sh --wlan          # WLAN-Treiber XR819 (Orange Pi Zero) bauen/aktualisieren + Wächter
 sudo /opt/n8gateway/install.sh --check-perms   # Berechtigungen und sudo prüfen (ändert nichts)
 sudo /opt/n8gateway/install.sh --fix-perms     # … und korrigieren
 sudo /opt/n8gateway/install.sh --diagnose      # Fehlerbericht: Platine, Schnittstellen, I2C-Scan, Soundkarten, Log
 ```
+
+## WLAN am Orange Pi Zero (XR819)
+
+Der **Orange Pi Zero / Zero LTS** hat den WLAN-Chip **XR819**. Sein Treiber (`xradio_wlan`) ist nicht im offiziellen
+Kernel, wird nicht mehr weiterentwickelt und ist bekannt instabil. N8 Gateway bringt deshalb eine **gepflegte Fassung**
+mit (`drivers/xradio`, Grundlage fifteenhex/xradio) – gebaut und geprüft für **Linux 6.12 bis 7.4**:
+
+* hängt nicht mehr beim **Neustart / Entladen** nach einem Chip-Fehler,
+* startet den Chip nach einem Kaltstart bis zu **3× mit SDIO-Reset**, statt WLAN bis zum Handeingriff wegzulassen,
+* **feste MAC-Adresse** (aus der SoC-Seriennummer) statt einer zufälligen bei jedem Start – die DHCP-Adresse bleibt,
+* **Stromsparen aus** (`power_save=0`): keine verzögerten oder verlorenen Pakete im FRN-Audiostrom,
+* Fehler stehen im Kernel-Log (`xradio fatal:`); der **WLAN-Wächter** lädt den Treiber dann neu (setzt den Chip zurück).
+
+Der Installer erledigt das in Schritt 4 von selbst, nur auf Platinen mit XR819 (Zero 2/3 und Raspberry Pi bleiben
+unberührt). Gebaut wird per **DKMS** – nach Kernel-Updates automatisch neu. Die Kernel-Header holt der Installer
+(DietPi/Armbian: `linux-headers-current-sunxi`); der Bau dauert auf dem Zero einige Minuten. Läuft das Netz während
+der Installation über WLAN, wird der neue Treiber erst **nach dem Neustart** aktiv (die Verbindung bleibt solange stehen).
+
+```bash
+sudo /opt/n8gateway/scripts/n8g-wlan.sh status     # Chip, Treiber (N8-DKMS oder Kernel), Firmware, MAC, Wächter
+sudo /opt/n8gateway/scripts/n8g-wlan.sh install    # bauen/aktualisieren (= install.sh --wlan)
+sudo /opt/n8gateway/scripts/n8g-wlan.sh reload     # Treiber neu laden (WLAN kurz weg!)
+sudo /opt/n8gateway/scripts/n8g-wlan.sh remove     # N8-Treiber entfernen, Kernel-Treiber gilt wieder
+```
+
+Der Wächter (`n8gateway-wlanwatch.timer`, jede Minute) lädt den Treiber neu, wenn er `xradio fatal:` meldet oder –
+wenn das Netz über WLAN läuft – der Router 3 Runden nicht antwortet; höchstens 3× pro Stunde. Einstellbar in
+`/etc/default/n8g-wlan` (`WATCH=0` nur beobachten, `PING_FAILS=3`, `MAX_RELOADS=3`); Protokoll in
+`/var/lib/n8gateway/wlan.log`. Treiber-Optionen (`power_save`, `macaddr`, `init_retries`) stehen in
+`/etc/modprobe.d/n8-xradio.conf`. Alle Änderungen am Treiber: [drivers/xradio/N8-PATCHES.md](../drivers/xradio/N8-PATCHES.md).
+
+> **Tipp:** Wo es geht, den Orange Pi Zero per **LAN-Kabel** anschließen – auch der verbesserte XR819 schafft nur
+> wenige Mbit/s (für FRN reichen 13 kbit/s).
 
 ## Kommandozeile
 

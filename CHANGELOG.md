@@ -2,6 +2,67 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [0.2.0] – 2026-11-29
+
+### 📶 WLAN am Orange Pi Zero: gepflegter XR819-Treiber für Kernel 6.12 bis 7.4 und WLAN-Wächter
+
+Der **Orange Pi Zero / Zero LTS** (H2+/H3) – die Platine mit analogem Ein- und Ausgang – hat den WLAN-Chip **XR819**.
+Sein Treiber `xradio_wlan` ist nicht im offiziellen Kernel, wird praktisch nicht mehr weiterentwickelt und ist bekannt
+instabil. N8 Gateway bringt jetzt eine **eigene, gepflegte Fassung** als DKMS-Paket mit und richtet sie selbst ein.
+
+**🧩 Treiber im Repo (`drivers/xradio`, DKMS-Paket `n8-xradio` 20260901.n8.1)**
+- Grundlage ist der aktuelle Stand von fifteenhex/xradio (`3ce657a`, 01.09.2026); der unveränderte Upstream-Code liegt als
+  eigener Commit im Repo, die N8-Änderungen als Diff darauf (Übersicht in `drivers/xradio/N8-PATCHES.md`).
+- **Linux 7.4:** Upstream baut dort nicht mehr (`ieee80211_sta_ps_transition_ni()` liefert seit 7.4 `void`) – angepasst.
+  `mac_pton()` wird ab 7.x aus `<linux/hex.h>` geholt.
+- **Geprüft:** Kreuzkompiliert für armhf (`sunxi_defconfig`) gegen **6.12, 6.18, 6.19, 7.0, 7.1, 7.2, 7.3 und 7.4-rc4** –
+  alle ohne Fehler. Der komplette DKMS-Ablauf (`add` → `build` → `install`, Ziel `updates/dkms`) wurde gegen 7.3 durchgespielt.
+- Warnungen im alten Hersteller-Code brechen den Bau nicht mehr ab (Kernel mit `CONFIG_WERROR=y`).
+- Das Modul liegt unter `updates/dkms` und hat damit **Vorrang** vor dem Treiber, den Armbian/DietPi im Kernel mitliefern.
+  Nach Kernel-Updates baut DKMS es automatisch neu.
+
+**🛡️ Stabilität**
+- **Kein Hänger mehr beim Neustart/Entladen nach einem Chip-Fehler:** Beendete sich der Treiber-Thread nach einem
+  Bus-/Firmwarefehler, griff das spätere `kthread_stop()` auf freigegebenen Speicher zu (Use-after-free) – der bekannte
+  „Orange Pi Zero hängt beim Reboot“-Fehler. Der Treiber hält jetzt eine Referenz auf den Thread.
+- **Chip-Start mit Wiederholung:** Scheitert nach einem Kaltstart der Firmware-Start („Firmware Startup Timeout“), versucht
+  der Treiber es bis zu 3× mit vollem SDIO-Reset, statt WLAN bis zum Handeingriff wegzulassen (`init_retries`).
+- **Feste MAC-Adresse:** Ohne Eintrag im Device Tree nahm der Treiber bei jedem Start eine zufällige MAC – neue
+  DHCP-Adresse nach jedem Neustart. Jetzt aus der SoC-Seriennummer abgeleitet (lokal verwaltet, `02:…`, bleibt gleich);
+  eigene MAC über `macaddr=`.
+- **Stromsparen aus** (`power_save=0`, gesetzt in `/etc/modprobe.d/n8-xradio.conf`): keine verzögerten oder verlorenen
+  Pakete mehr im FRN-Audiostrom (kostet ca. 0,5 W).
+- **Fehler sichtbar:** Nach einem schweren Fehler brechen wartende Befehle sofort ab statt in Zeitüberschreitungen zu
+  laufen; im Kernel-Log steht die feste Kennung `xradio fatal:`. Startfehler sind jetzt Fehlermeldungen statt Debug-Zeilen.
+
+**🐕 WLAN-Wächter (`n8gateway-wlanwatch.timer`)**
+- Jede Minute als root: meldet der Treiber `xradio fatal:` oder antwortet – wenn das Netz über WLAN läuft – der Router
+  3 Runden nicht, wird der Treiber neu geladen (setzt den Chip über SDIO zurück) und die Schnittstelle wieder hochgebracht.
+- Höchstens 3× pro Stunde; `WATCH=0` in `/etc/default/n8g-wlan` nur beobachten. Die Datei wird nur gelesen, nie ausgeführt.
+- Protokoll `/var/lib/n8gateway/wlan.log` (auf 300–500 Zeilen begrenzt, passt zum RAM-Log von DietPi).
+
+**🛠️ Installer, Update, Deinstallation**
+- Neues Werkzeug `scripts/n8g-wlan.sh` (`detect`, `status [--json]`, `install [--now]`, `remove`, `reload`, `watch`,
+  `setup-watch`, `remove-watch`).
+- `install.sh` erkennt den XR819 (SDIO `0020:2281` bzw. Device Tree `xradio,xr819`) und baut in Schritt 4 den Treiber –
+  inklusive passender Kernel-Header (DietPi/Armbian: `linux-headers-current-sunxi`) und Firmware-Prüfung. Zero 2/3 und
+  Raspberry Pi bleiben unberührt.
+- Läuft das Netz während der Installation über WLAN, wird der neue Treiber erst nach dem **Neustart** aktiv – die
+  SSH-Verbindung reißt nicht ab. Der Installer fragt am Ende nach dem Neustart.
+- Bei jedem Update wird der Treiber nur neu gebaut, wenn sich seine Version geändert hat.
+- Neue Option `install.sh --wlan`; `--diagnose` zeigt den WLAN-Zustand; die Berechtigungsprüfung kennt den WLAN-Wächter
+  und `--fix-perms` richtet ihn bei Bedarf neu ein.
+- `uninstall.sh` entfernt den Wächter; den Treiber nur auf Nachfrage (Vorgabe behalten, damit ein WLAN-Gerät erreichbar bleibt).
+
+**🧪 Tests & Doku**
+- `tests/test_wlan_xr819.py` (12 Tests): Treiberquelle und DKMS-Datei, alle N8-Fixes vorhanden, Erkennung über SDIO und
+  Device Tree, `status --json`, Wächter (lädt bei Fehlerkennung genau einmal neu, Router-Prüfung erst nach 3 Runden,
+  Begrenzung pro Stunde, Beobachtungsmodus, Einstellungsdatei wird nie ausgeführt), Timer-Dateien, Installer-Einbindung –
+  alles gegen nachgebautes `/sys` und Attrappen, ohne das System anzufassen.
+- `tools/xradio-buildtest.sh`: Build-Test gegen beliebig viele vorbereitete Kernel-Bäume.
+- Doku: Installation (neuer Abschnitt *WLAN am Orange Pi Zero*), Betrieb (Watchdogs), Fehlersuche (WLAN-Tabelle), Technik,
+  Deinstallation, README. Keine neuen Screenshots – an der Weboberfläche hat sich nichts geändert.
+
 ## [0.1.0] – 2026-11-29
 
 ### 📻 Erste Version: FRN-Gateway mit SA818-Steuerung, CM108, seriellem Interface, VOX und Gerätedisplay

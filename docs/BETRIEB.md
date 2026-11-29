@@ -10,6 +10,7 @@
 | **Display** | endet die Display-Schleife, startet der Watchdog sie neu |
 | **systemd** | `WatchdogSec=60`: meldet sich das Gateway nicht mehr (Event-Loop hängt), startet systemd den Dienst neu; `Restart=always` bei Absturz. Das Lebenszeichen kommt aus einer eigenen Aufgabe – ein langsamer Neuaufbau hält es nicht mehr auf |
 | **Hintergrundaufgaben** | ID-Listen, Avatare, Update-Prüfung, Aufräumen, Watchdog und Live-Daten werden überwacht und nach einem Fehler nach 5 s neu gestartet |
+| **WLAN XR819** (nur Orange Pi Zero / Zero LTS) | `n8gateway-wlanwatch.timer` jede Minute als root: meldet der WLAN-Treiber einen schweren Fehler (`xradio fatal:`) oder antwortet – wenn das Netz über WLAN läuft – der Router 3 Runden nicht, wird der Treiber neu geladen (Chip-Reset über SDIO), höchstens 3× je Stunde. Protokoll `/var/lib/n8gateway/wlan.log`, siehe [INSTALLATION.md](INSTALLATION.md#wlan-am-orange-pi-zero-xr819) |
 
 Jeder Verbindungsverlust und jede Wiederherstellung steht in den Ereignissen; Zähler (Wiederverbindungen, Neuaufbauten, letzter Grund, online/offline seit) unter **Netze**.
 

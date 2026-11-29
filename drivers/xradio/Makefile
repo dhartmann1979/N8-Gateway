@@ -21,6 +21,9 @@ xradio_wlan-y := \
 
 ccflags-y += -DCONFIG_XRADIO_USE_EXTENSIONS
 
+# N8: alter Hersteller-Code – Warnungen dürfen den Bau nicht abbrechen (Kernel mit CONFIG_WERROR=y)
+ccflags-y += -Wno-error -Wno-missing-prototypes -Wno-empty-body
+
 ccflags-y += -DMCAST_FWDING
 ccflags-y += -DXRADIO_SUSPEND_RESUME_FILTER_ENABLE
 ccflags-y += -DAP_AGGREGATE_FW_FIX

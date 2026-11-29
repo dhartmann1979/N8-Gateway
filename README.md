@@ -73,6 +73,10 @@ sudo ./install.sh
 | Orange Pi Zero / Zero LTS (H2+/H3) | 26 Pin | `/dev/ttyS1` (UART1, Pin 8/10) | I2C-0 (Pin 3/5) | SPI-1 (Pin 19/21/23/24) |
 | Orange Pi Zero 2 / Zero 3 (H616/H618) | 26 Pin | `/dev/ttyS5` (UART5, Pin 8/10) | I2C-3 (Pin 3/5) | SPI-1 |
 
+**WLAN am Orange Pi Zero / Zero LTS:** Für den WLAN-Chip XR819 bringt N8 Gateway einen gepflegten, stabileren Treiber
+mit (DKMS, Linux 6.12 bis 7.4) und einen WLAN-Wächter – der Installer richtet beides selbst ein.
+Details: [Installation → WLAN am Orange Pi Zero](docs/INSTALLATION.md#wlan-am-orange-pi-zero-xr819).
+
 Die vollständige Pinbelegung jeder Platine steht im Webinterface unter **📻 Funkgerät & Interface** und im
 [Handbuch](docs/HANDBUCH.md#-anschluss-am-40-pin-header).
 
