@@ -5,12 +5,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          sudo apt-get install -y -qq mtools >/dev/null
           curl -fsSL https://dietpi.com/downloads/images/ > idx.html
-          grep -oE 'DietPi_[A-Za-z0-9_.+-]+\.img\.xz"' idx.html | tr -d '"' | sed 's/DietPi_//;s/\.img\.xz//' | grep -Ei 'orange|asus|rpi|tinker' | grep -v -e Amiberry -e AlloGUI | tr '\n' ' '
-          echo; echo ---- sha
-          curl -fsSL https://dietpi.com/downloads/images/DietPi_RPi5-ARMv8-Trixie.img.xz.sha256; echo
-          curl -fsSL https://dietpi.com/downloads/images/DietPi_RPi5-ARMv8-Trixie.img.size; echo
-          curl -fsSL https://dietpi.com/downloads/images/DietPi_ASUSTB-ARMv7-Trixie.img.xz -o i.img.xz; xz -dc i.img.xz > i.img
-          off=$((1024912*512)); echo ---- wifi; mtype -i i.img@@$off ::dietpi-wifi.txt
-          mcopy -i i.img@@$off ::dietpi.txt d.txt; md5sum d.txt; grep -n 'AUTO_SETUP_APT_INSTALLS\|SOFTWARE_ID\|SERIAL\|GLOBAL_PASSWORD\|AUTO_SETUP_AUTOMATED\|SURVEY\|CUSTOM_SCRIPT' d.txt
+          grep -oE 'DietPi_[A-Za-z0-9_.+-]+\.img\.xz"' idx.html | tr -d '"' | sed 's/DietPi_//;s/\.img\.xz//' | grep -Ei 'nanopi|zeropi' | grep Trixie | tr '\n' ' '; echo
+          curl -fsSL https://dietpi.com/downloads/images/testing/ | grep -oE 'href="[^"]+"' | tr '\n' ' ' | head -c 3000; echo
+          echo ---- armbian dists; curl -fsSL https://apt.armbian.com/dists/ | grep -oE 'href="[^"]+"' | tr '\n' ' '; echo
+          for s in trixie bookworm; do for a in armhf arm64; do
+            echo "== $s $a"; curl -fsSL https://apt.armbian.com/dists/$s/main/binary-$a/Packages.gz | gzip -dc > P 2>/dev/null || { echo none; continue; }
+            grep -A12 -E '^Package: linux-u-boot-(orangepizero|orangepizero2|orangepizero3|nanopineo|zeropi)-current$' P | grep -E '^(Package|Version|Filename|Size)' | head -40
+          done; done
+      - run: |
+          for n in NanoPiNEO-ARMv7-Trixie OrangePiZero3-ARMv8-Trixie; do
+            echo "=========== $n"
+            curl -fsSL https://dietpi.com/downloads/images/DietPi_$n.img.xz -o i.img.xz || { echo fehlt; continue; }
+            xz -dc i.img.xz > i.img; rm i.img.xz
+            sfdisk -d i.img
+            L=$(sudo losetup -Pf --show i.img); sudo mkdir -p /mnt/r; sudo mount ${L}p1 /mnt/r
+            ls /mnt/r/boot | tr '\n' ' '; echo
+            ls /mnt/r/boot/dtb/ | head -50 | tr '\n' ' '; echo
+            ls -R /mnt/r/boot/dtb/ | grep -i -E 'orangepi-zero|nanopi-neo\.dtb' | tr '\n' ' '; echo
+            ls /mnt/r/boot/dtb/overlay 2>/dev/null | grep -E 'uart|i2c|spi' | tr '\n' ' '; ls /mnt/r/boot/dtb/allwinner/overlay 2>/dev/null | grep -E 'uart|i2c|spi' | tr '\n' ' '; echo
+            head -40 /mnt/r/boot/boot.cmd
+            cat /mnt/r/boot/dietpiEnv.txt
+            cat /mnt/r/etc/apt/sources.list.d/*.list 2>/dev/null; cat /mnt/r/etc/apt/sources.list 2>/dev/null
+            sudo chroot /mnt/r dpkg-query -W 2>/dev/null | grep -E 'linux-(image|u-boot|dtb)|armbian' 
+            ls /mnt/r/usr/lib/ | grep -i u-boot; find /mnt/r/usr/lib -path '*u-boot*' -name '*.bin' | head
+            cat /mnt/r/usr/lib/u-boot/platform_install.sh 2>/dev/null | head -30
+            cat /mnt/r/boot/dietpi/.hw_model 2>/dev/null
+            sudo dd if=i.img bs=1024 skip=8 count=1 2>/dev/null | strings | head -5
+            sudo umount /mnt/r; sudo losetup -d $L; rm i.img
+          done
