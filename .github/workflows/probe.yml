@@ -5,32 +5,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          curl -fsSL https://dietpi.com/downloads/images/ > idx.html
-          grep -oE 'DietPi_[A-Za-z0-9_.+-]+\.img\.xz"' idx.html | tr -d '"' | sed 's/DietPi_//;s/\.img\.xz//' | grep -Ei 'nanopi|zeropi' | grep Trixie | tr '\n' ' '; echo
-          curl -fsSL https://dietpi.com/downloads/images/testing/ | grep -oE 'href="[^"]+"' | tr '\n' ' ' | head -c 3000; echo
-          echo ---- armbian dists; curl -fsSL https://apt.armbian.com/dists/ | grep -oE 'href="[^"]+"' | tr '\n' ' '; echo
-          for s in trixie bookworm; do for a in armhf arm64; do
-            echo "== $s $a"; curl -fsSL https://apt.armbian.com/dists/$s/main/binary-$a/Packages.gz | gzip -dc > P 2>/dev/null || { echo none; continue; }
-            grep -A12 -E '^Package: linux-u-boot-(orangepizero|orangepizero2|orangepizero3|nanopineo|zeropi)-current$' P | grep -E '^(Package|Version|Filename|Size)' | head -40
-          done; done
+          set +e
+          for d in pool/main/l/linux-u-boot-orangepizero-current/linux-u-boot-orangepizero-current_26.11.4_armhf__2026.07-Sece3-Pd4c7-H754a-V22f1-Bd800-R448a.deb pool/main/l/linux-u-boot-orangepizero2-current/linux-u-boot-orangepizero2-current_26.11.4_arm64__2026.10-S5508-Pbdce-H5767-Vecbf-Bd800-R448a.deb; do
+            curl -fsSL "https://apt.armbian.com/$d" -o u.deb; ar t u.deb; mkdir -p x; cd x; ar x ../u.deb; ls -l; tar tf data.tar.* | head -20; tar xf data.tar.*; cat usr/lib/u-boot/platform_install.sh 2>/dev/null | head -40; find . -name '*.bin' -exec ls -l {} \; ; cd ..; rm -rf x
+          done
       - run: |
-          for n in NanoPiNEO-ARMv7-Trixie OrangePiZero3-ARMv8-Trixie; do
+          set +e
+          for n in OrangePiZero3-ARMv8-Trixie ASUSTB-ARMv7-Trixie; do
             echo "=========== $n"
-            curl -fsSL https://dietpi.com/downloads/images/DietPi_$n.img.xz -o i.img.xz || { echo fehlt; continue; }
-            xz -dc i.img.xz > i.img; rm i.img.xz
+            curl -fsSL https://dietpi.com/downloads/images/DietPi_$n.img.xz -o i.img.xz; xz -dc i.img.xz > i.img; rm i.img.xz
             sfdisk -d i.img
             L=$(sudo losetup -Pf --show i.img); sudo mkdir -p /mnt/r; sudo mount ${L}p1 /mnt/r
             ls /mnt/r/boot | tr '\n' ' '; echo
-            ls /mnt/r/boot/dtb/ | head -50 | tr '\n' ' '; echo
-            ls -R /mnt/r/boot/dtb/ | grep -i -E 'orangepi-zero|nanopi-neo\.dtb' | tr '\n' ' '; echo
-            ls /mnt/r/boot/dtb/overlay 2>/dev/null | grep -E 'uart|i2c|spi' | tr '\n' ' '; ls /mnt/r/boot/dtb/allwinner/overlay 2>/dev/null | grep -E 'uart|i2c|spi' | tr '\n' ' '; echo
-            head -40 /mnt/r/boot/boot.cmd
-            cat /mnt/r/boot/dietpiEnv.txt
-            cat /mnt/r/etc/apt/sources.list.d/*.list 2>/dev/null; cat /mnt/r/etc/apt/sources.list 2>/dev/null
-            sudo chroot /mnt/r dpkg-query -W 2>/dev/null | grep -E 'linux-(image|u-boot|dtb)|armbian' 
-            ls /mnt/r/usr/lib/ | grep -i u-boot; find /mnt/r/usr/lib -path '*u-boot*' -name '*.bin' | head
-            cat /mnt/r/usr/lib/u-boot/platform_install.sh 2>/dev/null | head -30
-            cat /mnt/r/boot/dietpi/.hw_model 2>/dev/null
-            sudo dd if=i.img bs=1024 skip=8 count=1 2>/dev/null | strings | head -5
+            ls -R /mnt/r/boot/dtb/ | grep -i -E 'orangepi-zero|tinker' | tr '\n' ' '; echo
+            find /mnt/r/boot/dtb/ -name '*.dtbo' | grep -E 'h616|rockchip-|rk3288' | grep -E 'uart|i2c|spi' | xargs -n1 basename | tr '\n' ' '; echo
+            cat /mnt/r/boot/dietpiEnv.txt; cat /mnt/r/etc/apt/sources.list.d/*.list
+            sudo dd if=i.img bs=1024 skip=8 count=64 2>/dev/null | strings | grep -i -E 'u-boot|orange|tinker|spl' | head -8
+            sudo dd if=i.img bs=512 skip=64 count=2048 2>/dev/null | strings | grep -i -E 'u-boot 20|tinker' | head -4
             sudo umount /mnt/r; sudo losetup -d $L; rm i.img
           done
