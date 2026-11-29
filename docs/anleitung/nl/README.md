@@ -20,7 +20,11 @@ N8 Gateway verbindt een portofoon of een SA818-module met een FRN-kamer. Deze ha
 
 ## 1. Installeren
 
-Schrijf DietPi naar de SD-kaart, rond de basisinstelling af en installeer `git`. Daarna:
+**Het makkelijkst:** met de **N8 Image-Builder** (Windows, macOS, Linux): bord kiezen, wifi en wachtwoord invullen, image bouwen, met Raspberry Pi Imager op de kaart zetten, antenne aansluiten, inschakelen en 15–30 minuten wachten. Details met afbeeldingen (Duits): [kant-en-klaar image](../../IMAGE.md).
+
+<p align="center"><img src="../../screenshots/image-builder/en-platine.png" alt="N8 Image-Builder" width="80%"></p>
+
+**Met de hand:** Schrijf DietPi naar de SD-kaart, rond de basisinstelling af en installeer `git`. Daarna:
 
 ```bash
 apt-get install -y git

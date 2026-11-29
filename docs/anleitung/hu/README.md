@@ -20,7 +20,11 @@ Az N8 Gateway egy rádiót vagy SA818 modult köt össze egy FRN szobával. Ez a
 
 ## 1. Telepítés
 
-Írd a DietPi-t az SD-kártyára, fejezd be az alapbeállítást és telepítsd a `git`-et. Utána:
+**Legegyszerűbb:** az **N8 Image-Builder** alkalmazással (Windows, macOS, Linux): panel kiválasztása, Wi-Fi és jelszó megadása, image készítése, kiírás Raspberry Pi Imagerrel, antenna csatlakoztatása, bekapcsolás, 15–30 perc várakozás. Részletek képekkel (németül): [kész image](../../IMAGE.md).
+
+<p align="center"><img src="../../screenshots/image-builder/en-platine.png" alt="N8 Image-Builder" width="80%"></p>
+
+**Kézzel:** Írd a DietPi-t az SD-kártyára, fejezd be az alapbeállítást és telepítsd a `git`-et. Utána:
 
 ```bash
 apt-get install -y git
