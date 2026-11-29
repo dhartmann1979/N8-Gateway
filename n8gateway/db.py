@@ -111,6 +111,18 @@ DEFAULTS: dict = {
         "antenna_ack": False,        # Warnhinweis „nie ohne Antenne senden“ bestätigt
     },
     # Gerätedisplay (display/): I2C-OLED oder SPI-LCD
+    # Status-LEDs an GPIO (n8gateway/leds.py): bis zu 8 LEDs, Funktion, Leitung und Logik frei wählbar
+    "leds": {
+        "enabled": False, "gpio_chip": "auto", "error_after_s": 30,
+        "led1_func": "power", "led1_line": -1, "led1_invert": False, "led1_name": "",
+        "led2_func": "tx", "led2_line": -1, "led2_invert": False, "led2_name": "",
+        "led3_func": "rx", "led3_line": -1, "led3_invert": False, "led3_name": "",
+        "led4_func": "frn", "led4_line": -1, "led4_invert": False, "led4_name": "",
+        "led5_func": "error", "led5_line": -1, "led5_invert": False, "led5_name": "",
+        "led6_func": "serial", "led6_line": -1, "led6_invert": False, "led6_name": "",
+        "led7_func": "cm108", "led7_line": -1, "led7_invert": False, "led7_name": "",
+        "led8_func": "antenna", "led8_line": -1, "led8_invert": False, "led8_name": "",
+    },
     "display": {
         "enabled": False,
         "driver": "ssd1306", "bus": "i2c", "width": 128, "height": 64, "rotate": 0,

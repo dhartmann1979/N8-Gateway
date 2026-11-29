@@ -17,6 +17,7 @@ N8 Gateway conecta una radio o un módulo SA818 con una sala FRN. Esta guía te 
 7. [Vista en directo](#7-vista-en-directo)
 8. [Actualizar](#8-actualizar)
 9. [Copia de seguridad](#9-copia-de-seguridad)
+10. [Asignación de pines y LED de estado](#10-asignación-de-pines-y-led-de-estado)
 
 ## 1. Instalar
 
@@ -86,6 +87,12 @@ La pestaña **Live** muestra quién habla (FRN o radio), niveles, espectro de au
 <p align="center"><img src="../../screenshots/admin-backup.png" alt="Copia de seguridad" width="90%"></p>
 
 **💾 Copia de seguridad** descarga un archivo `.n8gbak` con todos los ajustes. En una instalación nueva el instalador ofrece restaurarlo.
+
+## 10. Asignación de pines y LED de estado
+
+<p align="center"><img src="../../screenshots/admin-status-leds.png" alt="Asignación de pines y LED de estado" width="90%"></p>
+
+En **📻 Radio e interfaz**, **📌 Aplicar asignación de pines** ajusta los pines: Orange Pi Zero con **VoltNode** (PTT pin 12, squelch pin 26, SA818 en `/dev/ttyS1`) o Raspberry Pi. Cada pin sigue siendo configurable. En **💡 LED de estado** cada uno de los 8 LED recibe una función (en marcha, TX, RX, FRN, RS232, CM108, error …), un pin GPIO y su lógica; **💡 Prueba** lo enciende 3 s. La vista en directo muestra los mismos LED.
 
 ---
 

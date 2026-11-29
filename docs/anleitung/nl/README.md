@@ -17,6 +17,7 @@ N8 Gateway verbindt een portofoon of een SA818-module met een FRN-kamer. Deze ha
 7. [Live-weergave](#7-live-weergave)
 8. [Bijwerken](#8-bijwerken)
 9. [Back-up maken](#9-back-up-maken)
+10. [Pinindeling en status-leds](#10-pinindeling-en-status-leds)
 
 ## 1. Installeren
 
@@ -86,6 +87,12 @@ Het tabblad **Live** toont wie er spreekt (FRN of radio), niveaus, audiospectrum
 <p align="center"><img src="../../screenshots/admin-backup.png" alt="Back-up maken" width="90%"></p>
 
 **💾 Back-up** downloadt een `.n8gbak`-bestand met alle instellingen. Bij een nieuwe installatie biedt het installatieprogramma aan het terug te zetten.
+
+## 10. Pinindeling en status-leds
+
+<p align="center"><img src="../../screenshots/admin-status-leds.png" alt="Pinindeling en status-leds" width="90%"></p>
+
+Onder **📻 Radio & interface** zet **📌 Pinindeling overnemen** de juiste pinnen: Orange Pi Zero met **VoltNode** (PTT pin 12, squelch pin 26, SA818 op `/dev/ttyS1`) of Raspberry Pi. Elke pin blijft vrij instelbaar. Onder **💡 Status-leds** krijgt elk van de 8 leds een functie (in bedrijf, TX, RX, FRN, RS232, CM108, fout …), een GPIO-pin en de logica; **💡 Test** laat hem 3 s branden. De live-weergave toont dezelfde leds.
 
 ---
 

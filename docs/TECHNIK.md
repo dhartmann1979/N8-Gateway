@@ -12,6 +12,7 @@ n8gateway/
   radio/control.py  PTT/Squelch über GPIO (gpiod-ABI über ioctl), CM108-HID, seriell (RTS/DTR, CTS/DSR/DCD/RI); Platinen und Pinbelegung
   radio/sa818.py    SA818/SA868: AT-Befehle, Kanallisten PMR446/Freenet, AFU-Grenzen, Suche, Prüfen & Schreiben
   radio/audio_io.py ALSA-Soundkarte (Aufnahme/Wiedergabe 8 kHz), Vorführmodus
+  leds.py           Status-LEDs: Zustand je Funktion (TX, RX, FRN, RS232, CM108, GPIO, SA818, Fehler …), GPIO-Ausgänge, 10 Hz
   display/render.py Bild für das Gerätedisplay (Pillow): Stile, Schriften, Aufteilungen, Treiber und Größen
   display/service.py Display-Dienst: luma.oled/luma.lcd über I2C/SPI, Abdunkeln, Pixelversatz, Vorschau
   audio/            AGC, Limiter, Filter, Spektrum
@@ -66,6 +67,13 @@ Beim Vergleich gilt für Frequenzen eine Toleranz von 0,7 kHz (Rundung der Firmw
   Header-Pins. Pull-up/-down für den Squelch-Eingang.
 * **CM108/CM119:** HID-Report an `/dev/hidraw*` (GPIO 1–8), Squelch über die Lautstärketasten (Volume−/Volume+) des Chips.
 * **Seriell:** PTT über RTS oder DTR, Squelch über CTS, DSR, DCD oder RI (pyserial).
+
+## Status-LEDs
+
+`leds.compute()` leitet aus Router, Ports, Display und Einstellungen für jede Funktion einen Zustand ab: `off`, `on`,
+`blink` (1 Hz), `fast` (4 Hz, Aktivität) oder `beat` (Herzschlag). Der Dienst schaltet zehnmal pro Sekunde, aber nur bei
+Änderung, über dieselbe GPIO-Schicht wie PTT/Squelch (`GpioLine`, v1-ABI). Die Live-Daten (`/ws`, `"leds"`) tragen die
+Zustände ohne Pin-Nummern. Platinen-Vorbelegung: `radio/control.py` → `BOARD_PRESETS` (Orange Pi Zero = VoltNode).
 
 ## Display
 

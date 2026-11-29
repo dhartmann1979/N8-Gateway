@@ -17,6 +17,7 @@ N8 Gateway collega una radio o un modulo SA818 a una stanza FRN. Questa guida ti
 7. [Vista live](#7-vista-live)
 8. [Aggiornare](#8-aggiornare)
 9. [Backup](#9-backup)
+10. [Piedinatura e LED di stato](#10-piedinatura-e-led-di-stato)
 
 ## 1. Installare
 
@@ -86,6 +87,12 @@ La scheda **Live** mostra chi sta parlando (FRN o radio), livelli, spettro audio
 <p align="center"><img src="../../screenshots/admin-backup.png" alt="Backup" width="90%"></p>
 
 **💾 Backup** scarica un file `.n8gbak` con tutte le impostazioni. In una nuova installazione l’installer propone di ripristinarlo.
+
+## 10. Piedinatura e LED di stato
+
+<p align="center"><img src="../../screenshots/admin-status-leds.png" alt="Piedinatura e LED di stato" width="90%"></p>
+
+In **📻 Radio e interfaccia**, **📌 Applica piedinatura** imposta i pin: Orange Pi Zero con **VoltNode** (PTT pin 12, squelch pin 26, SA818 su `/dev/ttyS1`) o Raspberry Pi. Ogni pin resta modificabile. In **💡 LED di stato** ciascuno degli 8 LED riceve una funzione (funzionamento, TX, RX, FRN, RS232, CM108, errore …), un pin GPIO e la logica; **💡 Test** lo accende per 3 s. La vista live mostra gli stessi LED.
 
 ---
 

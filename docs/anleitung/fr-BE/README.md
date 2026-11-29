@@ -17,6 +17,7 @@ N8 Gateway relie une radio ou un module SA818 à un salon FRN. Ce guide vous acc
 7. [Vue en direct](#7-vue-en-direct)
 8. [Mettre à jour](#8-mettre-à-jour)
 9. [Sauvegarder](#9-sauvegarder)
+10. [Brochage et LED d’état](#10-brochage-et-led-détat)
 
 ## 1. Installer
 
@@ -86,6 +87,12 @@ L’onglet **Live** montre qui parle (FRN ou radio), les niveaux, le spectre aud
 <p align="center"><img src="../../screenshots/admin-backup.png" alt="Sauvegarder" width="90%"></p>
 
 **💾 Sauvegarde** télécharge un fichier `.n8gbak` avec tous les réglages. Lors d’une nouvelle installation, l’installateur propose de le restaurer.
+
+## 10. Brochage et LED d’état
+
+<p align="center"><img src="../../screenshots/admin-status-leds.png" alt="Brochage et LED d’état" width="90%"></p>
+
+Sous **📻 Radio et interface**, **📌 Appliquer le brochage** règle les broches : Orange Pi Zero avec **VoltNode** (PTT broche 12, squelch broche 26, SA818 sur `/dev/ttyS1`) ou Raspberry Pi. Chaque broche reste modifiable. Sous **💡 LED d’état**, chacune des 8 LED reçoit une fonction (marche, TX, RX, FRN, RS232, CM108, erreur …), une broche GPIO et sa logique ; **💡 Test** l’allume 3 s. La vue en direct montre les mêmes LED.
 
 ---
 

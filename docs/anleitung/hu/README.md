@@ -17,6 +17,7 @@ Az N8 Gateway egy rádiót vagy SA818 modult köt össze egy FRN szobával. Ez a
 7. [Élő nézet](#7-élő-nézet)
 8. [Frissítés](#8-frissítés)
 9. [Mentés](#9-mentés)
+10. [Lábkiosztás és állapot-LED-ek](#10-lábkiosztás-és-állapot-led-ek)
 
 ## 1. Telepítés
 
@@ -86,6 +87,12 @@ Az **Élő** fül mutatja, ki beszél (FRN vagy rádió), a szinteket, a hangspe
 <p align="center"><img src="../../screenshots/admin-backup.png" alt="Mentés" width="90%"></p>
 
 A **💾 Mentés** letölt egy `.n8gbak` fájlt minden beállítással. Új telepítéskor a telepítő felajánlja a visszaállítását.
+
+## 10. Lábkiosztás és állapot-LED-ek
+
+<p align="center"><img src="../../screenshots/admin-status-leds.png" alt="Lábkiosztás és állapot-LED-ek" width="90%"></p>
+
+A **📻 Rádió és interfész** alatt a **📌 Lábkiosztás átvétele** beállítja a lábakat: Orange Pi Zero **VoltNode**-dal (PTT 12-es láb, zajzár 26-os láb, SA818 a `/dev/ttyS1`-en) vagy Raspberry Pi. Minden láb szabadon módosítható. A **💡 Állapot-LED-ek** alatt mind a 8 LED kap funkciót (üzem, TX, RX, FRN, RS232, CM108, hiba …), GPIO-lábat és logikát; a **💡 Teszt** 3 mp-re felkapcsolja. Az élő nézet ugyanezeket a LED-eket mutatja.
 
 ---
 

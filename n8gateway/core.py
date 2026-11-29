@@ -226,6 +226,7 @@ class Router:
             "ports": {k: p.info() for k, p in self.ports.items()},
             "op_mode": self.cfg["general"].get("op_mode", "gateway"),
             "display": self.display.info() if getattr(self, "display", None) else None,
+            "leds": self.leds.ui() if getattr(self, "leds", None) else None,
             "active": None if not s else {
                 "source": s.source.key, "talker": s.talker.to_dict(), "since": s.started,
                 "targets": [t.key for t in s.targets],

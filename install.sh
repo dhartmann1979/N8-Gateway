@@ -529,6 +529,7 @@ apply_preset() {
   case "${1:-}" in
     "") return 0 ;;
     voltnode)   # VoltNode (SA818-Aufsatz für den Orange Pi Zero, github.com/dhartmann1979/VoltNode)
+      cli board-preset opi-zero >/dev/null || true                                                     # inkl. Status-LEDs
       setcfg radio board opi-zero
       setcfg sa818 port /dev/ttyS1
       setcfg radio ptt_mode gpio;  setcfg radio gpio_ptt_line 7;  setcfg radio gpio_ptt_invert false   # Pin 12 = PA7, aktiv high
@@ -740,6 +741,10 @@ setcfg general web_port "$WEB_PORT"; setcfg general title "$TITLE"; setcfg gener
 setcfg general setup_done false
 [[ -n "$BOARD" ]] && setcfg radio board "$BOARD"
 apply_preset "${N8G_PRESET:-}"
+# Neuinstallation: PTT, Squelch, SA818-UART und Status-LEDs für die Platine vorbelegen (Orange Pi Zero = VoltNode-Belegung)
+if [[ "$MODE" == "neu" && -z "${N8G_PRESET:-}" && ( "$BOARD" == "opi-zero" || "$BOARD" == "rpi" ) ]]; then
+  cli board-preset "$BOARD" >/dev/null && ok "Pinbelegung für $BOARD vorbelegt (PTT, Squelch, SA818, Status-LEDs) – änderbar unter ⚙️ Admin" || true
+fi
 echo
 info "${B}Adminportal${R}: Standard-Login ist ${B}n8schicht / n8schicht${R} (Superadmin) – beim ersten Login muss es geändert werden."
 if ask_yn "Jetzt schon ein eigenes Passwort für n8schicht setzen?" n; then

@@ -213,6 +213,35 @@ def register(app: FastAPI, gw, require_admin, require_human) -> None:  # noqa: A
         gw.router.event("info", f"Display neu gestartet von {user}")
         return {"ok": True, "info": gw.display.info()}
 
+    # ------------------------------------------------------------ 💡 Status-LEDs & Platinen-Vorbelegung
+    @app.get("/api/admin/leds")
+    async def leds_info(_: str = Depends(require_admin)) -> dict:
+        return {**gw.leds.info(), **control.boards_info()}
+
+    @app.post("/api/admin/leds/test")
+    async def leds_test(data: dict = Body(...), _: str = Depends(require_admin)) -> dict:
+        slot = int(data.get("slot", 0) or 0)
+        if not 1 <= slot <= 8:
+            raise HTTPException(400, "LED 1–8")
+        hw = gw.leds.test(slot, 3.0)
+        return {"ok": True, "hw": hw}
+
+    @app.post("/api/admin/board-preset")
+    async def board_preset(data: dict = Body(...), user: str = Depends(require_admin)) -> dict:
+        board = str(data.get("board") or "auto")
+        pre = control.board_preset(board)
+        if not pre:
+            raise HTTPException(404, "Für diese Platine gibt es keine Vorbelegung – Leitungen bitte von Hand eintragen")
+        for section in ("radio", "sa818", "display", "leds"):
+            if pre.get(section):
+                db.save_section(section, pre[section])
+        new = db.load_config()
+        gw.cfg["leds"] = new["leds"]
+        await gw.leds.start()
+        gw.router.event("info", f"Belegung „{pre['title']}“ übernommen von {user}")
+        return {"ok": True, "title": pre["title"], "restart_required": True,
+                "radio": {k: new["radio"][k] for k in pre["radio"]}, "sa818": {k: new["sa818"][k] for k in pre.get("sa818", {})}}
+
     # ------------------------------------------------------------ 🔐 N8 DB-Crypt (wie adn-frn-server, SQLCipher)
     def _dbc_status() -> dict:
         st = n8_dbcrypt.status(data_dir, DB_NAME)
@@ -271,7 +300,8 @@ def register(app: FastAPI, gw, require_admin, require_human) -> None:  # noqa: A
         return {"setup_done": bool(c["general"].get("setup_done")), "sa818": c["sa818"], "radio": c["radio"],
                 "frn": {k: c["frn"].get(k) for k in ("callsign", "op_name", "city", "country", "server", "port", "net", "email")},
                 "display": {k: c["display"].get(k) for k in ("enabled", "driver", "bus", "width", "height")},
-                **sa818_meta(), "board": control.detect_board()}
+                **sa818_meta(), "board": control.detect_board(),
+                "presets": {k: v["title"] for k, v in control.BOARD_PRESETS.items()}}
 
     @app.post("/api/admin/setup")
     async def setup_save(data: dict = Body(...), user: str = Depends(require_admin)) -> dict:

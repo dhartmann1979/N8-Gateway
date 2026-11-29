@@ -17,6 +17,7 @@ N8 Gateway verbindet ein Funkgerät oder ein SA818-Modul mit einem FRN-Raum. Die
 7. [Live-Ansicht](#7-live-ansicht)
 8. [Aktualisieren](#8-aktualisieren)
 9. [Sichern](#9-sichern)
+10. [Pinbelegung und Status-LEDs](#10-pinbelegung-und-status-leds)
 
 ## 1. Installieren
 
@@ -88,6 +89,12 @@ Der Reiter **Live** zeigt, wer gerade spricht (FRN oder Funk), Pegel, Audio-Spek
 <p align="center"><img src="../../screenshots/admin-backup.png" alt="Sichern" width="90%"></p>
 
 **💾 Backup** lädt eine `.n8gbak`-Datei mit allen Einstellungen herunter. Bei einer Neuinstallation bietet der Installer an, sie wieder einzuspielen.
+
+## 10. Pinbelegung und Status-LEDs
+
+<p align="center"><img src="../../screenshots/admin-status-leds.png" alt="Pinbelegung und Status-LEDs" width="90%"></p>
+
+Unter **📻 Funkgerät & Interface** übernimmt **📌 Belegung übernehmen** die passende Pinbelegung: Orange Pi Zero mit **VoltNode** (PTT Pin 12, Squelch Pin 26, SA818 an `/dev/ttyS1`) oder Raspberry Pi. Danach ist jeder Pin frei änderbar. Unter **💡 Status-LEDs** bekommt jede der bis zu 8 LEDs eine Funktion (Betrieb, TX, RX, FRN, RS232, CM108, Fehler …), einen GPIO-Pin und die Logik; **💡 Test** lässt sie 3 s leuchten. Dieselben LEDs zeigt die Live-Ansicht.
 
 ---
 

@@ -1,5 +1,7 @@
 # Jede Version auf main wird automatisch als GitHub-Release veröffentlicht (Tag vX.Y.Z, Text = Abschnitt im CHANGELOG).
-# Fehlende ältere Versionen aus dem CHANGELOG werden dabei nachgeholt (Commit „N8 Gateway X.Y.Z: …“).
+# Fehlende ältere Versionen werden nachgeholt (Commit „N8 Gateway X.Y.Z: …“), Titel und Text bestehender Releases
+# werden mit dem CHANGELOG abgeglichen. Relative Links und Screenshots werden zu GitHub-Adressen, damit die Bilder
+# im Release erscheinen. Die Download-Hinweise des Image-Builders (oben im Text) bleiben erhalten.
 name: Release
 
 on:
@@ -18,21 +20,41 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Releases anlegen
+      - name: Releases anlegen und abgleichen
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          git fetch --tags --force
           current=$(tr -d '[:space:]' < VERSION)
+          raw="https://raw.githubusercontent.com/$REPO/main/"
+          blob="https://github.com/$REPO/blob/main/"
           for v in $(grep -oP '^## \[\K[0-9]+\.[0-9]+\.[0-9]+' CHANGELOG.md | sort -V); do
             tag="v$v"
-            if gh release view "$tag" >/dev/null 2>&1; then echo "✓ $tag gibt es schon"; continue; fi
-            # Abschnitt aus dem CHANGELOG
-            awk -v v="$v" '/^## \[/{p = index($0, "[" v "]") > 0; next} p' CHANGELOG.md > notes.md
-            title=$(grep -m1 -oP '^### \K.*' notes.md || echo "N8 Gateway $v")
+            # Abschnitt aus dem CHANGELOG, Bilder und Links absolut
+            awk -v v="$v" '/^## \[/{p = index($0, "[" v "]") > 0; next} p' CHANGELOG.md \
+              | sed -E "s#\]\((docs/screenshots/[^)]+)\)#](${raw}\1)#g; s#\]\(((docs|image|builder)/[^)]*|README\.md|CHANGELOG\.md)\)#](${blob}\1)#g" > notes.md
+            title="N8 Gateway $v – $(grep -m1 -oP '^### \K.*' notes.md || echo "Version $v")"
             if [[ "$v" == "$current" ]]; then sha=$GITHUB_SHA
-            else sha=$(git log --format=%H -1 --grep="^N8 Gateway $v:" || true); [[ -n "$sha" ]] || sha=$GITHUB_SHA; fi
+            else sha=$(git log --format=%H -1 --grep="^N8 Gateway $v:" origin/main || true); [[ -n "$sha" ]] || sha=$GITHUB_SHA; fi
             latest=false; [[ "$v" == "$current" ]] && latest=true
-            gh release create "$tag" --target "$sha" --title "N8 Gateway $v – $title" --notes-file notes.md --latest=$latest
-            echo "🚀 $tag veröffentlicht ($sha)"
+            if ! gh release view "$tag" >/dev/null 2>&1; then
+              gh release create "$tag" --target "$sha" --title "$title" --notes-file notes.md --latest=$latest
+              echo "🚀 $tag veröffentlicht ($sha)"; continue
+            fi
+            # Tag zeigt auf einen anderen Stand als den Versions-Commit (z. B. doppelt vergebene Version) → umsetzen
+            have=$(git rev-list -n1 "$tag" 2>/dev/null || true)
+            if [[ -n "$have" && "$have" != "$sha" && "$v" != "$current" ]]; then
+              git push -f origin "$sha:refs/tags/$tag"; echo "🏷️ $tag → $sha (war $have)"
+            fi
+            gh release view "$tag" --json body,name -q .body > alt.md
+            name=$(gh release view "$tag" --json name -q .name)
+            : > neu.md
+            if grep -q "N8 Image-Builder – Downloads" alt.md; then awk '{print} /^---$/{exit}' alt.md > neu.md; echo >> neu.md; fi
+            cat notes.md >> neu.md
+            if [[ "$name" != "$title" ]] || ! diff -q <(sed 's/\r$//' alt.md) neu.md >/dev/null; then
+              gh release edit "$tag" --title "$title" --notes-file neu.md
+              echo "✏️ $tag abgeglichen"
+            else echo "✓ $tag stimmt"; fi
           done

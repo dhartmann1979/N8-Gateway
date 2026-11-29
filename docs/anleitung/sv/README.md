@@ -17,6 +17,7 @@ N8 Gateway kopplar en radio eller en SA818-modul till ett FRN-rum. Den här guid
 7. [Livevy](#7-livevy)
 8. [Uppdatera](#8-uppdatera)
 9. [Säkerhetskopiera](#9-säkerhetskopiera)
+10. [Stiftbeläggning och status-lysdioder](#10-stiftbeläggning-och-status-lysdioder)
 
 ## 1. Installera
 
@@ -86,6 +87,12 @@ Fliken **Live** visar vem som pratar (FRN eller radio), nivåer, ljudspektrum, s
 <p align="center"><img src="../../screenshots/admin-backup.png" alt="Säkerhetskopiera" width="90%"></p>
 
 **💾 Backup** laddar ner en `.n8gbak`-fil med alla inställningar. Vid nyinstallation erbjuder installationsprogrammet att läsa in den igen.
+
+## 10. Stiftbeläggning och status-lysdioder
+
+<p align="center"><img src="../../screenshots/admin-status-leds.png" alt="Stiftbeläggning och status-lysdioder" width="90%"></p>
+
+Under **📻 Radio & gränssnitt** ställer **📌 Använd stiftbeläggning** in stiften: Orange Pi Zero med **VoltNode** (PTT stift 12, brusspärr stift 26, SA818 på `/dev/ttyS1`) eller Raspberry Pi. Alla stift går att ändra. Under **💡 Status-lysdioder** får var och en av upp till 8 lysdioder en funktion (drift, TX, RX, FRN, RS232, CM108, fel …), ett GPIO-stift och logik; **💡 Test** tänder den i 3 s. Livevyn visar samma lysdioder.
 
 ---
 
