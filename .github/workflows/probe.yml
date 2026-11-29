@@ -1,0 +1,11 @@
+name: probe
+on: push
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -fsSL https://dietpi.com/downloads/images/ | grep -oE 'DietPi_[A-Za-z0-9_.+-]+' | sort -u
+          echo ----
+          curl -sI https://dietpi.com/downloads/images/DietPi_OrangePiZero-ARMv7-Trixie.img.xz | head -12
+          curl -fsSL https://dietpi.com/downloads/images/ | head -c 3000
