@@ -82,7 +82,7 @@ async function shot(ctx, file, url, png) {   // Display-Vorschau direkt als Bild
   await login(page);
   await page.click('button[data-tab=admin]'); await sleep(1200);
   for (const [s, f] of [['general', 'admin-allgemein'], ['routes', 'admin-betriebsart'], ['frn', 'admin-frn'], ['radio', 'admin-funkgeraet'],
-                        ['sa818', 'admin-sa818'], ['vox', 'admin-vox'], ['audio', 'admin-klang'], ['disp-hw', 'admin-display-hardware'],
+                        ['sa818', 'admin-sa818'], ['vox', 'admin-vox'], ['leds', 'admin-status-leds'], ['audio', 'admin-klang'], ['disp-hw', 'admin-display-hardware'],
                         ['disp-style', 'admin-display-stil'], ['users', 'admin-benutzer'], ['ports', 'admin-ports'], ['domains', 'admin-domains'],
                         ['sys-dbcrypt', 'admin-dbcrypt'], ['sys-update', 'admin-update'], ['sys-perms', 'admin-berechtigungen'], ['sys-services', 'admin-dienste'],
                         ['sys-keepalive', 'admin-keepalive'], ['sys-crashes', 'admin-abstuerze'], ['backup', 'admin-backup']]) {

@@ -33,6 +33,7 @@ Baummenü, Updates, Keep-Alive, Absturz-Erkennung, verschlüsselte Datenbank und
 | 🎚️ **Fein einstellbar** | **CTCSS** (38 Töne) und **DCS** (normal/invertiert) getrennt für Senden und Empfang, **Lautstärke 1–8**, **Squelch 0–8**, Pre-/De-Emphasis, Hoch- und Tiefpass, Squelch-Tail |
 | 🔌 **Jedes Funkgerät** | PTT und Squelch über **GPIO** (40-Pin-Header, mit Pinbelegung je Platine), **CM108/CM119-Soundkarte** (HID-GPIO, Lautstärketasten als Squelch) oder **serielles Interface** (RTS/DTR, CTS/DSR/DCD/RI) |
 | 🎙️ **VOX** | Für Funkgeräte ohne Squelch-Leitung – **Standard: aus** |
+| 💡 **Status-LEDs** | Bis zu 8 LEDs an freien GPIO-Pins: Betrieb, TX, RX, FRN, **RS232-Interface**, **CM108**, GPIO, SA818, Fehler, Antenne – Funktion, Pin und Logik frei wählbar, dieselben LEDs in der Live-Ansicht |
 | 🖥️ **Display** | **I2C-OLED** (SSD1306, SH1106, SH1107, SSD1309, SSD1327) und **SPI-Displays** (SSD1322, SSD1331, SSD1351, ST7735, ST7789, ILI9341, ILI9486/9488) von 96×16 bis 480×320 – eigene Kategorie **„Display → Stil & Optik“** mit Live-Vorschau: Farbstile, Schriften, Aufteilungen, Ruhebild, Abdunkeln, Pixelversatz gegen Einbrennen |
 | 🧭 **Einrichtung im Browser** | Der Shell-Installer bringt nur das Nötigste auf die Platine (Netzwerk, UART/I2C/SPI, Dienst). Danach führt ein **Assistent im Webinterface** durch Funkmodul, Band, Kanal, Anschluss und FRN-Zugang |
 | 🔀 **Routing** | FRN → Funk und Funk → FRN einzeln schaltbar, Sperrzeit gegen Echo, Sende-Höchstdauer, Quittungston, Kennung in CW |
@@ -70,13 +71,15 @@ sudo ./install.sh
 | Platine | Header | SA818-UART | I2C | SPI |
 |---|---|---|---|---|
 | Raspberry Pi (alle mit 40-Pin-Header: B+, 2, 3, 4, 5, Zero/Zero 2) | 40 Pin | `/dev/serial0` (Pin 8/10) | I2C-1 (Pin 3/5) | SPI-0 (Pin 19/21/23/24) |
-| Orange Pi Zero / Zero LTS (H2+/H3) | 26 Pin | `/dev/ttyS1` (UART1, Pin 8/10) | I2C-0 (Pin 3/5) | SPI-1 (Pin 19/21/23/24) |
+| Orange Pi Zero / Zero LTS (H2+/H3) – Belegung der [VoltNode](https://github.com/dhartmann1979/VoltNode) (PTT Pin 12, COS Pin 26) | 26 Pin | `/dev/ttyS1` (UART1, Pin 8/10) | I2C-0 (Pin 3/5) | SPI-1 (Pin 19/21/23/24) |
 | Orange Pi Zero 2 / Zero 3 (H616/H618) | 26 Pin | `/dev/ttyS5` (UART5, Pin 8/10) | I2C-3 (Pin 3/5) | SPI-1 |
 
 **WLAN am Orange Pi Zero / Zero LTS:** Für den WLAN-Chip XR819 bringt N8 Gateway einen gepflegten, stabileren Treiber
 mit (DKMS, Linux 6.12 bis 7.4) und einen WLAN-Wächter – der Installer richtet beides selbst ein.
 Details: [Installation → WLAN am Orange Pi Zero](docs/INSTALLATION.md#wlan-am-orange-pi-zero-xr819).
 
+Für Orange Pi Zero und Raspberry Pi belegt der Installer PTT, Squelch, SA818-UART und Status-LEDs gleich passend vor
+(**📌 Belegung übernehmen** im Webinterface) – alle Pins bleiben frei änderbar.
 Die vollständige Pinbelegung jeder Platine steht im Webinterface unter **📻 Funkgerät & Interface** und im
 [Handbuch](docs/HANDBUCH.md#-anschluss-am-40-pin-header).
 

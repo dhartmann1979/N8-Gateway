@@ -421,6 +421,50 @@ BOARDS = {
 }
 
 
+# Vorbelegung je Platine (Knopf „Belegung übernehmen“, Installer bei Neuinstallation). Alles bleibt danach frei änderbar.
+# Orange Pi Zero: Belegung der VoltNode-Platine (github.com/dhartmann1979/VoltNode, SVXLink-/ROLink-kompatibel):
+#   PTT  = Pin 12 (PA7, Leitung 7) über NPN-Transistor → aktiv high, Hardware-LED „TX“ hängt mit dran
+#   COS  = Pin 26 (PA10, Leitung 10) über PNP-Transistor, 10 kΩ nach GND → high bei offenem Squelch, Hardware-LED „RX“
+#   SA818 an UART1 (Pin 8/10, /dev/ttyS1); Ton über den Codec des Orange Pi (LINEOUT → MIC_IN, AF_OUT → MIC1P)
+#   Status-LEDs auf freien Pins: Pin 7 (PA6), Pin 16 (PA19), Pin 18 (PA18) – I2C0 (Pin 3/5) bleibt fürs OLED frei
+BOARD_PRESETS: dict[str, dict] = {
+    "opi-zero": {
+        "title": "Orange Pi Zero mit VoltNode-Belegung",
+        "radio": {"board": "opi-zero", "ptt_mode": "gpio", "cos_mode": "gpio", "gpio_chip": "auto",
+                  "gpio_ptt_line": 7, "gpio_ptt_invert": False, "gpio_cos_line": 10, "gpio_cos_invert": False, "gpio_cos_pull": "down"},
+        "sa818": {"port": "/dev/ttyS1"},
+        "display": {"i2c_port": 0},
+        "leds": {"enabled": True, "gpio_chip": "auto",
+                 "led1_func": "heartbeat", "led1_line": 6, "led1_name": "Pin 7 · PA6",
+                 "led2_func": "tx", "led2_line": -1, "led2_name": "VoltNode: Hardware-LED an PTT",
+                 "led3_func": "rx", "led3_line": -1, "led3_name": "VoltNode: Hardware-LED an COS",
+                 "led4_func": "frn", "led4_line": 19, "led4_name": "Pin 16 · PA19",
+                 "led5_func": "error", "led5_line": 18, "led5_name": "Pin 18 · PA18"},
+    },
+    "rpi": {
+        "title": "Raspberry Pi (40 Pin) – SA818 direkt am Header",
+        # SA818 direkt am Header: PTT und SQ sind LOW-aktiv → beide Leitungen invertiert
+        "radio": {"board": "rpi", "ptt_mode": "gpio", "cos_mode": "gpio", "gpio_chip": "auto",
+                  "gpio_ptt_line": 12, "gpio_ptt_invert": True, "gpio_cos_line": 16, "gpio_cos_invert": True, "gpio_cos_pull": "up"},
+        "sa818": {"port": "/dev/serial0"},
+        "display": {"i2c_port": 1},
+        "leds": {"enabled": True, "gpio_chip": "auto",
+                 "led1_func": "heartbeat", "led1_line": 5, "led1_name": "Pin 29 · GPIO5",
+                 "led2_func": "tx", "led2_line": 13, "led2_name": "Pin 33 · GPIO13",
+                 "led3_func": "rx", "led3_line": 26, "led3_name": "Pin 37 · GPIO26",
+                 "led4_func": "frn", "led4_line": 6, "led4_name": "Pin 31 · GPIO6",
+                 "led5_func": "error", "led5_line": 27, "led5_name": "Pin 13 · GPIO27"},
+    },
+}
+
+
+def board_preset(board: str) -> dict:
+    """Vorbelegung für eine Platine (``auto`` = erkannte); leeres dict, wenn es keine gibt."""
+    if board in ("", "auto", None):
+        board = detect_board()["board"]
+    return BOARD_PRESETS.get(board, {})
+
+
 def detect_board() -> dict:
     model = ""
     for p in ("/proc/device-tree/model", "/sys/firmware/devicetree/base/model"):
@@ -436,5 +480,6 @@ def detect_board() -> dict:
 
 
 def boards_info() -> dict:
-    return {"detected": detect_board(), "boards": {k: {**v, "pins": [list(p) for p in v["pins"]]} for k, v in BOARDS.items()}}
+    return {"detected": detect_board(), "boards": {k: {**v, "pins": [list(p) for p in v["pins"]]} for k, v in BOARDS.items()},
+            "presets": {k: v["title"] for k, v in BOARD_PRESETS.items()}}
 

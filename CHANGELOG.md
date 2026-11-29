@@ -2,6 +2,48 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [0.3.0] – 2026-11-29
+
+### 💡 Status-LEDs an GPIO · 🧷 Orange Pi Zero mit VoltNode-Belegung · 📌 Pinbelegung per Knopf
+
+**💡 Status-LEDs**
+- Neue Seite **⚙️ Admin → Betrieb → 💡 Status-LEDs**: bis zu **8 LEDs** an freien GPIO-Pins, jede mit frei wählbarer
+  **Funktion**, **Leitung** (GPIO-Nummer wie bei PTT/Squelch), **Logik** (aktiv high/low) und Bezeichnung.
+- Funktionen: Betrieb (dauernd oder Herzschlag), Senden (PTT), Empfang (Squelch offen), FRN verbunden (blinkt beim
+  Verbinden), Funkseite bereit, SA818 in Ordnung, **RS232-/Seriell-Interface**, **CM108-Soundkarte**, GPIO-Interface,
+  Fehler, Antenne nicht bestätigt.
+- Interface-LEDs (RS232, CM108, GPIO): an = bereit, flackert bei PTT/Squelch über dieses Interface, blinkt = Fehler.
+- Fehler-LED: Verbindung länger als *Fehler-LED nach … s* (Standard 30) weg, Interface- oder Display-Fehler.
+- **💡 Test** je LED (3 s), Live-Anzeige aller Zustände, Warnung bei doppelt belegten Leitungen (PTT, Squelch, Display
+  DC/RST/Licht, andere LED) und bei Pins von UART/I2C/SPI. Änderungen wirken sofort, ohne Neustart des Gateways.
+- **Live-Ansicht:** die LED-Leiste im Funkgerät zeigt zusätzlich **RS232**, **CM108**, **GPIO** (nur die benutzten
+  Interfaces) und **ERR**. Die Live-Daten tragen die Zustände ohne Pin-Nummern.
+- Neuer Dienst `n8gateway/leds.py` (10 Hz, schaltet nur bei Änderung), vom Watchdog überwacht; Absturz-Zuordnung „Status-LEDs“.
+
+**🧷 Orange Pi Zero: Belegung der VoltNode**
+- Die Vorbelegung für den Orange Pi Zero folgt der SA818-Platine [VoltNode](https://github.com/dhartmann1979/VoltNode)
+  (aus dem KiCad-Schaltplan gelesen): PTT an **Pin 12 (PA7, Leitung 7)** über NPN-Transistor, Squelch an **Pin 26 (PA10,
+  Leitung 10)** über PNP-Transistor mit 10 kΩ nach GND – beide nicht invertiert –, SA818 an **UART1 `/dev/ttyS1`**,
+  Ton über den Codec des Orange Pi. TX und RX haben auf der VoltNode eigene Hardware-LEDs.
+- Status-LEDs auf freien Pins: Pin 7 (PA6) Betrieb/Herzschlag, Pin 16 (PA19) FRN, Pin 18 (PA18) Fehler. I2C0 (Pin 3/5)
+  bleibt fürs OLED frei, Display-I2C-Bus 0.
+
+**📌 Pinbelegung per Knopf (Orange Pi Zero, Raspberry Pi)**
+- **📌 Belegung übernehmen** unter 📻 Funkgerät & Interface, 💡 Status-LEDs und im Assistenten (Schritt *Interface*):
+  PTT, Squelch, SA818-UART, Display-I2C-Bus und Status-LEDs für die erkannte Platine. Danach bleibt jeder Pin frei
+  einstellbar – auf dem Raspberry Pi jeder freie GPIO.
+- Raspberry Pi: PTT Pin 32 (GPIO12) und Squelch Pin 36 (GPIO16), beide **invertiert** (SA818 direkt: LOW-aktiv), SA818 an
+  `/dev/serial0`, LEDs Pin 29/33/37/31/13 (GPIO5 Herzschlag, GPIO13 TX, GPIO26 RX, GPIO6 FRN, GPIO27 Fehler).
+- Der Installer belegt bei einer **Neuinstallation** auf Orange Pi Zero und Raspberry Pi gleich passend vor.
+- Konsole: `n8gateway.cli board-preset [opi-zero|rpi]`; API `POST /api/admin/board-preset`, `GET /api/admin/leds`,
+  `POST /api/admin/leds/test`.
+
+**Doku & Tests**
+- [Handbuch](docs/HANDBUCH.md): 💡 Status-LEDs, 🧷 Orange Pi Zero mit VoltNode-Belegung, 📌 Belegung übernehmen;
+  README, Installation, Fehlersuche, Technik; Screenshots `admin-status-leds.png`, `live-leds.png`.
+- Übersetzungen der neuen Texte (EN vollständig, ES/FR/HU/IT/NL/SV die wichtigsten).
+- Neuer Test `tests/test_leds.py` (Zustände, Blinkmuster, Konflikte, VoltNode-Belegung, GPIO-Ansteuerung, API).
+
 ## [0.2.0] – 2026-11-29
 
 ### 📶 WLAN am Orange Pi Zero: gepflegter XR819-Treiber für Kernel 6.12 bis 7.4 und WLAN-Wächter

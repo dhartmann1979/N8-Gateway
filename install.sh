@@ -684,6 +684,10 @@ ask TITLE "Name des Gateways (Titel im Webinterface)" "N8 Gateway"
 setcfg general web_port "$WEB_PORT"; setcfg general title "$TITLE"; setcfg general server_name "$(hostname -f 2>/dev/null || hostname)"
 setcfg general setup_done false
 [[ -n "$BOARD" ]] && setcfg radio board "$BOARD"
+# Neuinstallation: PTT, Squelch, SA818-UART und Status-LEDs für die Platine vorbelegen (Orange Pi Zero = VoltNode-Belegung)
+if [[ "$MODE" == "neu" && ( "$BOARD" == "opi-zero" || "$BOARD" == "rpi" ) ]]; then
+  cli board-preset "$BOARD" >/dev/null && ok "Pinbelegung für $BOARD vorbelegt (PTT, Squelch, SA818, Status-LEDs) – änderbar unter ⚙️ Admin" || true
+fi
 echo
 info "${B}Adminportal${R}: Standard-Login ist ${B}n8schicht / n8schicht${R} (Superadmin) – beim ersten Login muss es geändert werden."
 if ask_yn "Jetzt schon ein eigenes Passwort für n8schicht setzen?" n; then

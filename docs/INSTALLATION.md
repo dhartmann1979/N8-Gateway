@@ -44,7 +44,7 @@ sudo ./install.sh
 | 4 **Benutzer & Dateien** | Dienstbenutzer `n8gateway` in den Gruppen `dialout audio gpio i2c spi plugdev` (fehlende Gruppen werden angelegt), **udev-Regeln** für GPIO, I2C, SPI, CM108 und Serial (`/etc/udev/rules.d/99-n8gateway.rules`), Programm nach `/opt/n8gateway`. **Orange Pi Zero / Zero LTS:** baut den gepflegten **WLAN-Treiber XR819** (DKMS) und richtet den **WLAN-Wächter** ein – siehe [WLAN am Orange Pi Zero](#wlan-am-orange-pi-zero-xr819) |
 | 5 **Python** | venv mit allen Paketen inkl. `luma.oled`/`luma.lcd` (Display) und **SQLCipher** (DB-Crypt), Selbsttest des GSM-Codecs |
 | 5a **Backup** | bei Neuinstallation optional eine `.n8gbak`-Datei + Superadmin-Passwort einspielen – dann ist alles wie vorher |
-| 6 **Webinterface** | Web-Port (Standard **80**; belegt → Vorschlag 8080), Name des Gateways. Standard-Login **n8schicht / n8schicht** – das Webinterface verlangt beim ersten Login ein eigenes Passwort (oder hier gleich setzen) |
+| 6 **Webinterface** | Pinbelegung für die Platine (Orange Pi Zero = VoltNode, Raspberry Pi: PTT, Squelch, SA818-UART, Status-LEDs), Web-Port (Standard **80**; belegt → Vorschlag 8080), Name des Gateways. Standard-Login **n8schicht / n8schicht** – das Webinterface verlangt beim ersten Login ein eigenes Passwort (oder hier gleich setzen) |
 | 7 **DB-Crypt** | optional: Datenbank mit SQLCipher verschlüsseln. Der Installer erzeugt ein **Salt**, zeigt es einmal an und lässt es zur Kontrolle eingeben – **aufschreiben!** Geht auch später im Webinterface |
 | 8 **Dienst** | systemd-Dienst mit Watchdog, Update-Auslöser, sudo-Freigaben fürs Webinterface (mit `visudo` geprüft), Keep-Alive, Berechtigungsprüfung; fragt, ob z. B. SvxLink abgeschaltet werden soll, damit nicht zwei Programme dasselbe Funkgerät nutzen |
 
@@ -60,7 +60,7 @@ Alle Einstellungen liegen danach in `/opt/n8gateway/data/gateway.db`.
 3. **🧭 Einrichtung starten** – der Assistent fragt in sechs Schritten:
    - **Funkmodul**: SA818 direkt steuern? **70 cm** (SA818-U, PMR446) oder **2 m** (SA818-V, Freenet); 🔎 Modul suchen liest die Firmware
    - **Kanal**: **Lizenzfrei (Standard)** mit Kanalliste oder **Amateurfunk** mit freier Frequenz; CTCSS, Squelch, Lautstärke
-   - **Interface**: PTT und Squelch über GPIO, CM108 oder seriell (mit Platinen-Vorschlag)
+   - **Interface**: PTT und Squelch über GPIO, CM108 oder seriell – **📌 Belegung übernehmen** für Orange Pi Zero (VoltNode) und Raspberry Pi
    - **FRN**: Rufzeichen, Name, Ort, Server, Raum, E-Mail, Passwort
    - **Fertig**: Zusammenfassung, Warntafel bestätigen, **Speichern und starten**
 
@@ -115,6 +115,7 @@ wenn das Netz über WLAN läuft – der Router 3 Runden nicht antwortet; höchst
 ```bash
 CLI="sudo -u n8gateway env N8G_DB=/opt/n8gateway/data/gateway.db /opt/n8gateway/venv/bin/python -m n8gateway.cli"
 $CLI board            # Platine, GPIO-Chips, serielle Schnittstellen
+$CLI board-preset     # Pinbelegung der erkannten Platine übernehmen (opi-zero = VoltNode, rpi)
 $CLI sa818-scan       # SA818 an allen seriellen Schnittstellen suchen, Firmware lesen, Port speichern
 $CLI sa818-program --verify   # Einstellung prüfen, bei Abweichung schreiben
 $CLI show sa818       # Einstellungen ansehen (Passwörter maskiert)
