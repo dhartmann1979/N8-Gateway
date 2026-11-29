@@ -35,36 +35,38 @@ class BuildSettings {
   bool get wifi => wifiSsid.isNotEmpty;
 
   /// Liste der Fehler (leer = alles in Ordnung). Texte auf Deutsch, für Oberfläche und CLI.
-  List<String> validate(Catalog cat) {
+  List<String> validate(Catalog cat, {bool en = false}) {
     final e = <String>[];
+    String m(String de, String english) => en ? english : de;
     Board? b;
     try {
       b = cat.board(boardId);
     } catch (_) {
-      e.add('Unbekannte Platine „$boardId“');
+      e.add(m('Unbekannte Platine „$boardId“', 'Unknown board "$boardId"'));
     }
-    if (b != null && !b.variants.any((v) => v.id == variantId)) e.add('Unbekannte Modellvariante „$variantId“');
+    if (b != null && !b.variants.any((v) => v.id == variantId)) e.add(m('Unbekannte Modellvariante „$variantId“', 'Unknown model "$variantId"'));
     if (!RegExp(r'^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$').hasMatch(hostname)) {
-      e.add('Gerätename: nur Buchstaben, Ziffern und Bindestrich (1–63 Zeichen, nicht am Anfang/Ende)');
+      e.add(m('Gerätename: nur Buchstaben, Ziffern und Bindestrich (1–63 Zeichen, nicht am Anfang/Ende)',
+          'Hostname: letters, digits and hyphen only (1–63 characters, not at start/end)'));
     }
-    if (rootPassword.length < 8) e.add('System-Passwort: mindestens 8 Zeichen');
-    if (rootPassword.contains('\n')) e.add('System-Passwort: keine Zeilenumbrüche');
+    if (rootPassword.length < 8) e.add(m('System-Passwort: mindestens 8 Zeichen', 'System password: at least 8 characters'));
+    if (rootPassword.contains('\n')) e.add(m('System-Passwort: keine Zeilenumbrüche', 'System password: no line breaks'));
     if (wifi) {
-      if (wifiSsid.length > 32) e.add('WLAN-Name: höchstens 32 Zeichen');
-      if (wifiKey.isNotEmpty && (wifiKey.length < 8 || wifiKey.length > 63)) e.add('WLAN-Passwort: 8 bis 63 Zeichen (oder leer für offenes WLAN)');
-      if (!RegExp(r'^[A-Z]{2}$').hasMatch(country)) e.add('Ländercode: zwei Großbuchstaben, z. B. DE');
+      if (wifiSsid.length > 32) e.add(m('WLAN-Name: höchstens 32 Zeichen', 'Wi-Fi name: at most 32 characters'));
+      if (wifiKey.isNotEmpty && (wifiKey.length < 8 || wifiKey.length > 63)) e.add(m('WLAN-Passwort: 8 bis 63 Zeichen (oder leer für offenes WLAN)', 'Wi-Fi password: 8 to 63 characters (or empty for an open network)'));
+      if (!RegExp(r'^[A-Z]{2}$').hasMatch(country)) e.add(m('Ländercode: zwei Großbuchstaben, z. B. DE', 'Country code: two capital letters, e.g. DE'));
     }
     if (staticIp) {
-      if (!isIpv4(ip)) e.add('Feste IP-Adresse ist ungültig');
-      if (!isIpv4(gateway)) e.add('Router/Gateway-Adresse ist ungültig');
-      if (prefix < 8 || prefix > 30) e.add('Netzmaske: Präfix 8 bis 30');
-      if (dns.trim().split(RegExp(r'\s+')).any((d) => !isIpv4(d))) e.add('DNS-Server: IPv4-Adressen mit Leerzeichen getrennt');
+      if (!isIpv4(ip)) e.add(m('Feste IP-Adresse ist ungültig', 'Static IP address is invalid'));
+      if (!isIpv4(gateway)) e.add(m('Router/Gateway-Adresse ist ungültig', 'Router/gateway address is invalid'));
+      if (prefix < 8 || prefix > 30) e.add(m('Netzmaske: Präfix 8 bis 30', 'Netmask: prefix 8 to 30'));
+      if (dns.trim().split(RegExp(r'\s+')).any((d) => !isIpv4(d))) e.add(m('DNS-Server: IPv4-Adressen mit Leerzeichen getrennt', 'DNS servers: IPv4 addresses separated by spaces'));
     }
-    if (port < 1 || port > 65535) e.add('Port: 1 bis 65535');
-    if (title.trim().isEmpty) e.add('Titel darf nicht leer sein');
-    if (!RegExp(r'^[A-Za-z0-9._/-]+$').hasMatch(branch)) e.add('Zweig (Branch) ist ungültig');
-    if (preset.isNotEmpty && !cat.presets.containsKey(preset)) e.add('Unbekannte Vorbelegung „$preset“');
-    if (!timezone.contains('/') && timezone != 'UTC') e.add('Zeitzone z. B. Europe/Berlin');
+    if (port < 1 || port > 65535) e.add(m('Port: 1 bis 65535', 'Port: 1 to 65535'));
+    if (title.trim().isEmpty) e.add(m('Titel darf nicht leer sein', 'Title must not be empty'));
+    if (!RegExp(r'^[A-Za-z0-9._/-]+$').hasMatch(branch)) e.add(m('Zweig (Branch) ist ungültig', 'Branch name is invalid'));
+    if (preset.isNotEmpty && !cat.presets.containsKey(preset)) e.add(m('Unbekannte Vorbelegung „$preset“', 'Unknown preset "$preset"'));
+    if (!timezone.contains('/') && timezone != 'UTC') e.add(m('Zeitzone z. B. Europe/Berlin', 'Time zone e.g. Europe/Berlin'));
     return e;
   }
 

@@ -86,6 +86,8 @@ Future<void> main(List<String> argv) async {
       default:
         _die('Unbekannter Befehl $cmd (help zeigt die Hilfe)');
     }
+    await stdout.flush();
+    exit(0);
   } on CancelledError {
     _die('abgebrochen');
   } catch (e) {
@@ -173,7 +175,8 @@ Future<void> _build(Catalog cat, Map<String, String> o, Set<String> flags) async
   final out = File(o['out'] ?? defaultImageName(s));
   final builder = ImageBuilder(catalog: cat, firstbootTemplate: embeddedFirstbootScript, cacheDir: cache, builderVersion: builderVersion);
   final cancel = CancelToken();
-  ProcessSignal.sigint.watch().listen((_) => cancel.cancel());
+  // Strg+C bricht sauber ab (Teil-Downloads bleiben für den nächsten Versuch liegen)
+  final sig = ProcessSignal.sigint.watch().listen((_) => cancel.cancel());
   BuildStep? last;
   var lastPct = -1;
   final tty = stdout.hasTerminal;
@@ -203,6 +206,7 @@ Future<void> _build(Catalog cat, Map<String, String> o, Set<String> flags) async
       stdout.writeln('  ${e.message}');
     }
   });
+  await sig.cancel();
   stdout.writeln('\nFertig: ${r.image.path} (${(r.image.lengthSync() / 1048576).toStringAsFixed(0)} MiB)');
   stdout.writeln('Jetzt auf die SD-Karte schreiben (Raspberry Pi Imager → „Eigenes Image“, balenaEtcher oder dd).');
   stdout.writeln('Erster Start: Antenne an das SA818, Strom an, 15–30 Minuten warten, dann http://${s.hostname}.local/');

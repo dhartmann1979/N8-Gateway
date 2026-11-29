@@ -1,0 +1,109 @@
+# N8 Image-Builder: Tests, Desktop-App für Linux, Windows und macOS sowie das Kommandozeilen-Werkzeug n8image.
+# Auf main werden die fertigen Programme zusätzlich als GitHub-Release „image-builder-v<VERSION>“ veröffentlicht.
+name: Image-Builder
+on:
+  workflow_dispatch:
+  push:
+    paths: ["builder/**", "image/**", "VERSION", ".github/workflows/builder.yml"]
+  pull_request:
+    paths: ["builder/**", "image/**"]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: sudo apt-get install -y -qq dosfstools mtools xz-utils >/dev/null
+      - name: Analyse und Tests
+        working-directory: builder
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test
+
+  bauen:
+    needs: tests
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, name: linux-x64 }
+          - { os: windows-latest, name: windows-x64 }
+          - { os: macos-latest, name: macos }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - name: Linux-Abhängigkeiten
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang cmake ninja-build pkg-config libgtk-3-dev >/dev/null
+      - name: App bauen
+        working-directory: builder
+        shell: bash
+        run: |
+          flutter pub get
+          flutter build ${{ runner.os == 'Linux' && 'linux' || runner.os == 'Windows' && 'windows' || 'macos' }} --release
+      - name: Kommandozeilen-Werkzeug bauen
+        working-directory: builder
+        shell: bash
+        run: dart compile exe bin/n8image.dart -o "n8image${{ runner.os == 'Windows' && '.exe' || '' }}"
+      - name: Verpacken
+        working-directory: builder
+        shell: bash
+        run: |
+          mkdir -p ../dist
+          V=$(cat ../VERSION)
+          case "${{ runner.os }}" in
+            Linux)
+              cp -r build/linux/x64/release/bundle "N8-Image-Builder"
+              tar -czf "../dist/N8-Image-Builder-$V-linux-x64.tar.gz" "N8-Image-Builder"
+              cp n8image "../dist/n8image-$V-linux-x64" ;;
+            Windows)
+              cp -r build/windows/x64/runner/Release "N8-Image-Builder"
+              7z a -bd "../dist/N8-Image-Builder-$V-windows-x64.zip" "N8-Image-Builder" >/dev/null
+              cp n8image.exe "../dist/n8image-$V-windows-x64.exe" ;;
+            macOS)
+              ditto -c -k --keepParent "build/macos/Build/Products/Release/N8 Image-Builder.app" "../dist/N8-Image-Builder-$V-macos.zip"
+              cp n8image "../dist/n8image-$V-macos-$(uname -m)" ;;
+          esac
+          ls -l ../dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: N8-Image-Builder-${{ matrix.name }}
+          path: dist/*
+
+  release:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: bauen
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - id: v
+        run: echo "version=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: image-builder-v${{ steps.v.outputs.version }}
+          name: N8 Image-Builder ${{ steps.v.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          make_latest: false
+          body: |
+            Desktop-App zum Bauen fertiger SD-Karten-Images für das N8 Gateway (DietPi) – Orange Pi Zero / Zero 2 / Zero 3,
+            Raspberry Pi und ASUS Tinker Board.
+
+            * **Windows:** `N8-Image-Builder-…-windows-x64.zip` entpacken, `n8_image_builder.exe` starten
+              (bei „Windows hat den PC geschützt“: *Weitere Informationen → Trotzdem ausführen*).
+            * **macOS:** `N8-Image-Builder-…-macos.zip` entpacken, App in „Programme“ ziehen, beim ersten Mal per
+              Rechtsklick → *Öffnen* starten (die App ist nicht von Apple signiert).
+            * **Linux:** `N8-Image-Builder-…-linux-x64.tar.gz` entpacken, `N8-Image-Builder/n8_image_builder` starten.
+            * **Kommandozeile:** `n8image-…` (gleicher Kern, z. B. für Skripte): `n8image help`.
+
+            Anleitung: [docs/IMAGE.md](https://github.com/${{ github.repository }}/blob/main/docs/IMAGE.md)
+          files: dist/*

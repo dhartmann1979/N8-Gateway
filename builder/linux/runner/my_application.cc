@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
@@ -22,7 +23,11 @@ static void my_application_activate(GApplication* application) {
 
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
-  gtk_window_set_default_size(window, 1280, 720);
+  {
+    // N8_WINDOW_HEIGHT: nur für die Screenshots der Anleitung (ganze Seite)
+    const gchar* h = g_getenv("N8_WINDOW_HEIGHT");
+    gtk_window_set_default_size(window, 1320, h != nullptr ? atoi(h) : 900);
+  }
 
   // If you want to use a header bar, uncomment the following lines.
   // Header bars are commonly used in GNOME based desktop environments and
@@ -33,7 +38,16 @@ static void my_application_activate(GApplication* application) {
   // gtk_header_bar_set_show_close_button(header_bar, TRUE);
   // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
 
-  gtk_window_set_title(window, "n8_image_builder");
+  gtk_window_set_title(window, "N8 Image-Builder");
+  {
+    // Programmsymbol aus den mitgelieferten Assets
+    g_autofree gchar* exe = g_file_read_link("/proc/self/exe", nullptr);
+    if (exe != nullptr) {
+      g_autofree gchar* dir = g_path_get_dirname(exe);
+      g_autofree gchar* icon = g_build_filename(dir, "data", "flutter_assets", "assets", "logos", "app-icon.png", nullptr);
+      gtk_window_set_icon_from_file(window, icon, nullptr);
+    }
+  }
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

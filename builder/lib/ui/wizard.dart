@@ -1,0 +1,203 @@
+// N8 Image-Builder – Rahmen: Seitenleiste mit Schritten, Seite, Zurück/Weiter.
+import 'package:material_ui/material_ui.dart';
+
+import '../core/version.dart';
+import 'pages/board_page.dart';
+import 'pages/build_page.dart';
+import 'pages/firstboot_page.dart';
+import 'pages/network_page.dart';
+import 'pages/system_page.dart';
+import 'pages/welcome_page.dart';
+import 'pages/write_page.dart';
+import 'state.dart';
+import 'theme.dart';
+
+class PageInfo {
+  const PageInfo(this.de, this.en, this.icon, this.subDe, this.subEn);
+  final String de, en, subDe, subEn;
+  final IconData icon;
+}
+
+const pages = [
+  PageInfo('Willkommen', 'Welcome', Icons.waving_hand_outlined, 'Was du brauchst und wie es abläuft', 'What you need and how it works'),
+  PageInfo('Platine', 'Board', Icons.memory, 'Welcher Einplatinenrechner?', 'Which single-board computer?'),
+  PageInfo('Netzwerk', 'Network', Icons.lan_outlined, 'LAN, WLAN und Gerätename', 'LAN, Wi-Fi and hostname'),
+  PageInfo('System', 'System', Icons.tune, 'Passwort, Sprache, Zeitzone', 'Password, language, time zone'),
+  PageInfo('Image bauen', 'Build image', Icons.construction, 'DietPi laden und einrichten', 'Download and set up DietPi'),
+  PageInfo('SD-Karte', 'SD card', Icons.sd_card_outlined, 'Image auf die Karte schreiben', 'Write the image to the card'),
+  PageInfo('Erster Start', 'First boot', Icons.power_settings_new, 'Antenne, Strom, Weboberfläche', 'Antenna, power, web interface'),
+];
+
+class Wizard extends StatelessWidget {
+  const Wizard({super.key});
+
+  Widget _page(int i) => switch (i) {
+        0 => const WelcomePage(),
+        1 => const BoardPage(),
+        2 => const NetworkPage(),
+        3 => const SystemPage(),
+        4 => const BuildPage(),
+        5 => const WritePage(),
+        _ => const FirstbootPage(),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final p = app.page;
+    final info = pages[p];
+    final problems = app.problemsFor(p);
+    final busy = app.phase == BuildPhase.running;
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF0F1736), N8.bg, Color(0xFF120B2E)], stops: [0, .55, 1]),
+        ),
+        child: Row(children: [
+          const _Sidebar(),
+          Expanded(
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(36, 30, 36, 6),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${app.t('Schritt', 'Step')} ${p + 1} / ${pages.length}'.toUpperCase(),
+                          style: const TextStyle(color: N8.moon, letterSpacing: 1.6, fontSize: 12, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 6),
+                      GradientTitle(app.en ? info.en : info.de),
+                      const SizedBox(height: 4),
+                      Text(app.en ? info.subEn : info.subDe, style: const TextStyle(color: N8.muted, fontSize: 15)),
+                    ]),
+                  ),
+                ]),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  key: PageStorageKey('page$p'),
+                  padding: const EdgeInsets.fromLTRB(36, 18, 36, 24),
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 980), child: _page(p)),
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.fromLTRB(36, 14, 36, 18),
+                decoration: const BoxDecoration(border: Border(top: BorderSide(color: N8.glassBorder))),
+                child: Row(children: [
+                  if (p > 0) GhostButton(label: app.t('Zurück', 'Back'), onPressed: busy ? null : () => app.go(p - 1)),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: problems.isEmpty
+                        ? const SizedBox()
+                        : Text(problems.first, style: const TextStyle(color: N8.pink), maxLines: 2, overflow: TextOverflow.ellipsis),
+                  ),
+                  const SizedBox(width: 16),
+                  if (p < pages.length - 1)
+                    PillButton(
+                      label: app.t('Weiter', 'Next'),
+                      icon: Icons.arrow_forward_rounded,
+                      onPressed: problems.isNotEmpty || busy || (p == 4 && app.phase != BuildPhase.done) ? null : () => app.go(p + 1),
+                    ),
+                ]),
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Sidebar extends StatelessWidget {
+  const _Sidebar();
+  @override
+  Widget build(BuildContext context) {
+    final busy = app.phase == BuildPhase.running;
+    return Container(
+      width: 270,
+      decoration: const BoxDecoration(
+        color: Color(0x99070B17),
+        border: Border(right: BorderSide(color: N8.glassBorder)),
+      ),
+      padding: const EdgeInsets.fromLTRB(18, 22, 18, 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.asset('assets/logos/gateway-logo.png')),
+        const SizedBox(height: 10),
+        const Text('Image-Builder', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Exo2', fontWeight: FontWeight.w700, fontSize: 18, color: N8.accent2)),
+        const SizedBox(height: 18),
+        for (var i = 0; i < pages.length; i++) _StepTile(i, enabled: !busy && (i <= app.page || _reachable(i))),
+        const Spacer(),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: const [ButtonSegment(value: false, label: Text('DE')), ButtonSegment(value: true, label: Text('EN'))],
+            selected: {app.en},
+            onSelectionChanged: (s) => app.update(() => app.en = s.first),
+          ),
+        ]),
+        const SizedBox(height: 14),
+        Opacity(opacity: .85, child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.asset('assets/logos/n8schicht-logo.png'))),
+        const SizedBox(height: 8),
+        Text('Version $builderVersion', textAlign: TextAlign.center, style: const TextStyle(color: N8.muted, fontSize: 12)),
+      ]),
+    );
+  }
+
+  bool _reachable(int i) {
+    // Schritte bis zum Bau frei wählbar, solange die Eingaben stimmen; danach erst nach fertigem Image
+    if (i <= 4) return app.problems().isEmpty || i <= 3;
+    return app.phase == BuildPhase.done;
+  }
+}
+
+class _StepTile extends StatelessWidget {
+  const _StepTile(this.i, {required this.enabled});
+  final int i;
+  final bool enabled;
+  @override
+  Widget build(BuildContext context) {
+    final sel = app.page == i;
+    final done = i < app.page;
+    final info = pages[i];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Material(
+        color: sel ? N8.accent.withValues(alpha: .14) : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: enabled ? () => app.go(i) : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            child: Row(children: [
+              Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: sel ? const LinearGradient(colors: [N8.moon, N8.moon2]) : null,
+                  color: sel ? null : (done ? N8.accent.withValues(alpha: .25) : N8.glass),
+                  border: Border.all(color: sel ? Colors.transparent : N8.glassBorder),
+                ),
+                child: done && !sel
+                    ? const Icon(Icons.check, size: 16, color: N8.accent)
+                    : Text('${i + 1}', style: TextStyle(fontWeight: FontWeight.w800, color: sel ? N8.bg : N8.muted, fontSize: 13)),
+              ),
+              const SizedBox(width: 12),
+              Icon(info.icon, size: 18, color: sel ? N8.accent : N8.muted.withValues(alpha: enabled ? 1 : .5)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(app.en ? info.en : info.de,
+                    style: TextStyle(
+                        fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+                        color: sel ? N8.text : N8.muted.withValues(alpha: enabled ? 1 : .5))),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
