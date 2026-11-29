@@ -82,7 +82,7 @@ DEFAULTS: dict = {
         "cos_mode": "cm108",         # cm108 | serial | gpio | none (dann nur mit VOX)
         "serial_port": "/dev/ttyUSB0", "ptt_line": "rts", "ptt_invert": False, "cos_line": "cts", "cos_invert": False,
         "cm108_device": "", "cm108_gpio": 3, "cm108_ptt_invert": False, "cm108_cos": "voldn", "cm108_cos_invert": False,
-        "board": "auto",             # rpi | opi-zero | opi-zero3 | other | auto
+        "board": "auto",             # rpi | opi-zero | opi-zero3 | tinker | other | auto
         "gpio_chip": "auto", "gpio_ptt_line": 12, "gpio_ptt_invert": False,
         "gpio_cos_line": 16, "gpio_cos_invert": True, "gpio_cos_pull": "up",     # SA818: SQ ist bei Empfang LOW
         "vox": False,                # VOX (Standard: aus) – nur ohne Squelch-Leitung

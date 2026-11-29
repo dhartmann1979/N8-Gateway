@@ -398,6 +398,16 @@ def _sunxi(pins: dict, notes: dict) -> list[tuple[int, int, str]]:
     return out
 
 
+def _rockchip(pins: dict, notes: dict) -> list[tuple[int, int, str]]:
+    """RK3288: jede Bank ist ein eigener gpiochip; Leitung = Gruppe (A–D) × 8 + Nummer."""
+    out = []
+    for p, name in sorted(pins.items()):
+        bank, grp, num = int(name[0]), name[1], int(name[2])
+        line = "ABCD".index(grp) * 8 + num
+        out.append((p, line, f"GPIO{bank}_{grp}{num} · gpiochip{bank}" + (f" · {notes[p]}" if p in notes else "")))
+    return out
+
+
 BOARDS = {
     "rpi": {"title": "Raspberry Pi (40-Pin-Header, alle Modelle ab B+)", "pins": _rpi40(),
             "i2c_port": 1, "spi_port": 0, "uart": "/dev/serial0",
@@ -405,10 +415,12 @@ BOARDS = {
     "opi-zero": {"title": "Orange Pi Zero / Zero LTS (H2+/H3, 26-Pin-Header)",
                  "pins": _sunxi({3: "PA12", 5: "PA11", 7: "PA6", 8: "PG6", 10: "PG7", 11: "PA1", 12: "PA7", 13: "PA0", 15: "PA3",
                                  16: "PA19", 18: "PA18", 19: "PA15", 21: "PA16", 22: "PA2", 23: "PA14", 24: "PA13", 26: "PA10"},
-                                {3: "I2C0 SDA", 5: "I2C0 SCL", 8: "UART1 TX", 10: "UART1 RX", 11: "UART2 RX", 13: "UART2 TX",
-                                 19: "SPI1 MOSI", 21: "SPI1 MISO", 23: "SPI1 CLK", 24: "SPI1 CS"}),
+                                {3: "I2C0 SDA", 5: "I2C0 SCL", 8: "UART1 TX · VoltNode SA818 RXD", 10: "UART1 RX · VoltNode SA818 TXD",
+                                 11: "UART2 RX", 12: "VoltNode PTT (aktiv high)", 13: "UART2 TX",
+                                 19: "SPI1 MOSI", 21: "SPI1 MISO", 23: "SPI1 CLK", 24: "SPI1 CS", 26: "VoltNode Squelch (aktiv high)"}),
                  "i2c_port": 0, "spi_port": 1, "uart": "/dev/ttyS1",
-                 "hint": "Leitung = (Bank − A) × 32 + Nummer, z. B. PA7 = 7, PG6 = 198. UART1/I2C0/SPI1 mit dietpi-config bzw. armbian-config einschalten."},
+                 "hint": "Leitung = (Bank − A) × 32 + Nummer, z. B. PA7 = 7, PG6 = 198. UART1/I2C0/SPI1 mit dietpi-config bzw. armbian-config einschalten. "
+                         "VoltNode-Aufsatz: PTT Leitung 7, Squelch Leitung 10, beide aktiv high, Ton über den analogen Codec."},
     "opi-zero3": {"title": "Orange Pi Zero 2 / Zero 3 (H616/H618, 26-Pin-Header) – bitte am Board prüfen",
                   "pins": _sunxi({3: "PH5", 5: "PH4", 7: "PC9", 8: "PH2", 10: "PH3", 11: "PC6", 12: "PC11", 13: "PC5", 15: "PC8",
                                   16: "PC15", 18: "PC14", 19: "PH7", 21: "PH8", 22: "PC7", 23: "PH6", 24: "PH9", 26: "PC10"},
@@ -416,6 +428,16 @@ BOARDS = {
                                   23: "SPI1 CLK", 24: "SPI1 CS0"}),
                   "i2c_port": 3, "spi_port": 1, "uart": "/dev/ttyS5",
                   "hint": "Leitung = (Bank − A) × 32 + Nummer, z. B. PC9 = 73. Overlays (uart5, i2c3, spi1) in dietpi-config einschalten."},
+    "tinker": {"title": "ASUS Tinker Board / Tinker Board S (RK3288, 40-Pin-Header) – bitte am Board prüfen",
+               "pins": _rockchip({3: "8A4", 5: "8A5", 7: "0C1", 8: "5B1", 10: "5B0", 11: "5B4", 12: "6A0", 13: "5B6", 15: "5B7", 16: "5B2",
+                                  18: "5B3", 19: "8B1", 21: "8B0", 22: "5C3", 23: "8A6", 24: "8A7", 26: "8A3", 27: "7C1", 28: "7C2",
+                                  29: "5B5", 31: "5C0", 32: "7C7", 33: "7C6", 35: "6A1", 36: "7A7", 37: "7B0", 38: "6A3", 40: "6A4"},
+                                 {3: "I2C1 SDA", 5: "I2C1 SCL", 8: "UART1 TX", 10: "UART1 RX", 19: "SPI2 MOSI", 21: "SPI2 MISO",
+                                  23: "SPI2 CLK", 24: "SPI2 CS0", 26: "SPI2 CS1", 27: "I2C4 SDA", 28: "I2C4 SCL",
+                                  32: "UART2 TX (Konsole)", 33: "UART2 RX (Konsole)"}),
+               "i2c_port": 1, "spi_port": 2, "uart": "/dev/ttyS1",
+               "hint": "Jede Bank ist ein eigener gpiochip – PTT und Squelch auf Pins derselben Bank legen und den Chip passend wählen. "
+                       "UART1/I2C1/SPI2 schaltet der Installer bzw. das Image ein (Overlays uart1 i2c1 spi2 spidev2)."},
     "other": {"title": "Anderes Gerät (Leitungsnummer direkt)", "pins": [], "i2c_port": 1, "spi_port": 0, "uart": "/dev/ttyS0",
               "hint": "Leitungsnummer laut `gpioinfo` eintragen."},
 }
@@ -430,7 +452,7 @@ def detect_board() -> dict:
         except OSError:
             continue
     m = model.lower()
-    key = "rpi" if "raspberry" in m else "opi-zero3" if ("zero 3" in m or "zero3" in m or "zero 2" in m or "zero2" in m or "h616" in m or "h618" in m) \
+    key = "rpi" if "raspberry" in m else "tinker" if ("tinker" in m or "rk3288" in m) else "opi-zero3" if ("zero 3" in m or "zero3" in m or "zero 2" in m or "zero2" in m or "h616" in m or "h618" in m) \
         else "opi-zero" if "orange" in m or "xunlong" in m else "other"
     return {"model": model or os.uname().machine, "board": key}
 

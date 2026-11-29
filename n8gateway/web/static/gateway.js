@@ -1189,7 +1189,7 @@ const RADIO_FIELDS = [
   F('cm108_gpio', 'CM108 PTT-GPIO', 'select', { options: [[1, 'GPIO1'], [2, 'GPIO2'], [3, 'GPIO3 (üblich)'], [4, 'GPIO4']] }), F('cm108_ptt_invert', 'CM108-PTT invertieren', 'bool'),
   F('cm108_cos', 'CM108 Squelch-Eingang', 'select', { options: [['voldn', 'Volume- (üblich)'], ['volup', 'Volume+'], ['mute', 'Mute'], ['gpio1', 'GPIO1'], ['gpio2', 'GPIO2'], ['gpio4', 'GPIO4']] }),
   F('cm108_cos_invert', 'CM108-Squelch invertieren', 'bool'),
-  F('board', 'Platine', 'select', { options: [['auto', 'automatisch erkennen'], ['rpi', 'Raspberry Pi (40 Pin)'], ['opi-zero', 'OrangePi Zero / Zero LTS (H2+/H3)'], ['opi-zero3', 'OrangePi Zero 2/3 (H616/H618)'], ['other', 'andere']] }),
+  F('board', 'Platine', 'select', { options: [['auto', 'automatisch erkennen'], ['rpi', 'Raspberry Pi (40 Pin)'], ['opi-zero', 'OrangePi Zero / Zero LTS (H2+/H3)'], ['opi-zero3', 'OrangePi Zero 2/3 (H616/H618)'], ['tinker', 'ASUS Tinker Board (RK3288)'], ['other', 'andere']] }),
   F('gpio_chip', 'GPIO-Chip', 'gpiochip', { help: 'auto = der Chip mit den Header-Pins' }),
   F('gpio_ptt_line', 'PTT-GPIO (Leitungsnummer)', 'number', { help: 'Leitungsnummer des Chips (Raspberry Pi: BCM-Nummer). Tabelle unten.' }), F('gpio_ptt_invert', 'PTT-GPIO invertieren', 'bool'),
   F('gpio_cos_line', 'Squelch-GPIO (Leitungsnummer)', 'number'), F('gpio_cos_invert', 'Squelch-GPIO invertieren (SA818: SQ = LOW bei Empfang)', 'bool'),
