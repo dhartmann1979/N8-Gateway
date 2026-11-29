@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>{{ title }}</title>
+  <!-- Site-Icons (Die N8schicht) -->
+  <link rel="icon" type="image/svg+xml" href="/static/n8gateway-favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/static/icons/favicon-16.png">
+  <link rel="shortcut icon" href="/favicon.ico">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <meta name="theme-color" content="#070b17">
+  <meta name="msapplication-TileColor" content="#0c1230">
+  <meta name="msapplication-TileImage" content="/static/icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="{{ title }}">
+  <meta name="application-name" content="{{ title }}">
+  <meta name="description" content="{{ title }} – {{ nets }} der N8schicht: FRN ⇄ Funk mit SA818">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Die N8schicht">
+  <meta property="og:title" content="{{ title }}">
+  <meta property="og:description" content="{{ nets }} – Live-Dashboard">
+  <meta property="og:image" content="/static/icons/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="/static/icons/og-image.png">
+  <link rel="stylesheet" href="/static/gateway.css?v={{ version }}">
+  <!-- N8 Theme 2 + N8 Kit: gleiche Farbtechnik, Sprache und Updates wie HBlink4-FreeRadioID, adn-frn-server und N8-HotSpot -->
+  <link rel="stylesheet" href="/static/n8-theme.css?v={{ version }}">
+  <link rel="stylesheet" href="/static/n8-light.css?v={{ version }}">
+  <link rel="stylesheet" href="/static/n8-kit.css?v={{ version }}">
+  <script src="/static/n8-theme.js?v={{ version }}"></script>
+  <script>N8Theme.apply({{ theme|tojson }});</script>
+  <script src="/static/n8-kit.js?v={{ version }}"></script>
+  <script src="/static/i18n-gateway.js?v={{ version }}"></script>
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    <header>
+      <div class="header-branding">
+        <img src="/static/n8gateway-icon.svg" alt="{{ title }}" class="logo">
+        <div>
+          <h1 id="title">{{ title }}</h1>
+          <div class="subtitle" id="serverName">{{ nets }} · {{ server_name }}</div>
+        </div>
+      </div>
+      <nav class="main-tabs" id="mainTabs" role="tablist">
+        <button type="button" data-tab="live" class="active">🎙️ <span class="t-long">Live</span><span class="t-short">Live</span></button>
+        <button type="button" data-tab="stats">📈 <span class="t-long">Statistik</span><span class="t-short">Stats</span></button>
+        <button type="button" data-tab="nets">📻 <span class="t-long">Gateway</span><span class="t-short">Gerät</span></button>
+        <button type="button" data-tab="admin" id="tabAdminBtn" hidden>⚙️ <span class="t-long">Admin</span><span class="t-short">Admin</span></button>
+      </nav>
+      <div class="hdr-right">
+        <div class="listen-menu" id="listenMenu" hidden>
+          <button type="button" class="hdr-btn listen-btn" id="listenBtn" title="Mithören (nur für angemeldete Admins)">🎧<span class="links-label" id="listenLbl"> Mithören</span></button><button type="button" class="hdr-btn listen-caret" id="listenCaret" title="Lautstärke" aria-label="Lautstärke">▾</button>
+          <div class="listen-pop" id="listenPop">
+            <div class="lp-head">🔊 Lautstärke <b id="listenVolVal">100 %</b></div>
+            <input type="range" id="listenVol" min="0" max="200" value="100" aria-label="Lautstärke Mithören">
+            <div class="lp-scale"><span>0</span><span>100 %</span><span>200 %</span></div>
+          </div>
+        </div>
+        <div class="links-menu" id="linksMenu">
+          <button type="button" class="links-btn" id="linksBtn"><span aria-hidden="true">🔗</span><span class="links-label"> Links</span> ▾</button>
+          <div class="links-pop" id="linksPop"></div>
+        </div>
+        <div id="userArea"></div>
+      </div>
+    </header>
+    <div class="status-strip" role="status">
+      <span class="ss" id="ssLive"><span class="hdr-lbl">Live-Daten</span><span class="hdr-sl">Live</span></span>
+      <span class="ss" id="ssFrn">FRN<span class="hdr-lbl" id="ssFrnLbl"></span></span>
+      <span class="ss" id="ssRadio">Funk<span class="hdr-lbl" id="ssRadioLbl"></span></span>
+      <span class="ss" id="ssSa">SA818<span class="hdr-lbl" id="ssSaLbl"></span></span>
+      <span class="ss" id="ssDisp">Display<span class="hdr-lbl" id="ssDispLbl"></span></span>
+      <span class="ss on" id="ssListen" hidden>🎧<span class="hdr-lbl">&nbsp;Mithören</span></span>
+      <span class="ss-spacer"></span>
+      <span class="ss-talk" id="ssTalk"><span class="ss-talker" id="ssTalker">Ruhe</span><span class="seg-meter" id="ssMeter" title="Pegel der sprechenden Station" aria-hidden="true"></span><span class="seg-db" id="ssMeterDb"></span></span>
+    </div>
+  </div>
+
+  <div class="banner" id="setupBanner" hidden>🧭 <span class="grow">Noch kein Superadmin angelegt – jetzt einrichten, um das Adminportal zu nutzen.</span>
+    <button class="btn" id="setupBtn">Superadmin anlegen</button></div>
+  <div class="banner warn" id="restartBanner" hidden>⚙️ <span class="grow">Einstellungen gespeichert. Für FRN, Funk, SA818 und Display ist ein Neustart des Gateways nötig.</span>
+    <button class="btn" id="restartNowBtn">Jetzt neu starten</button></div>
+  <div class="banner warn" id="pwBanner" hidden>🔑 <span class="grow">Standard-Login <b>n8schicht / n8schicht</b> ist noch aktiv – bitte unter Admin → Benutzer ein eigenes Passwort setzen.</span>
+    <button class="btn" id="pwChangeBtn">Passwort ändern</button></div>
+  <!-- ⚠️ Warntafel: nie ohne Antenne senden (SA818/Funkgerät) -->
+  <div class="antenna-warn" id="antennaBanner" hidden role="alert"><div class="aw-sign">⚠️</div>
+    <div class="grow"><b>Nie ohne Antenne senden!</b> <span>Ein SA818/SA868 oder Funkgerät ohne Antenne oder Dummy-Load kann beim Senden in Sekunden die Endstufe zerstören. Vor dem ersten Einschalten Antenne anschließen.</span></div>
+    <button class="btn" id="antennaAckBtn">✅ Antenne ist angeschlossen</button></div>
+  <div class="banner" id="wizardBanner" hidden>🧭 <span class="grow">Das Gateway ist installiert – jetzt Funkmodul, Band und Kanal festlegen.</span>
+    <button class="btn" id="wizardBtn">🧭 Einrichtung starten</button></div>
+  <div class="banner" id="dbcryptBanner" hidden></div>
+  <!-- Update-Hinweis (N8 Kit): nur für angemeldete Admins -->
+  <div class="n8-upd" id="updateBanner" hidden></div>
+  <div class="banner" id="announceBanner" hidden>📢 <span class="grow" id="announceText"></span></div>
+
+  <!-- ============================== LIVE ============================== -->
+  <section class="tab-pane" id="tab-live">
+    <!-- the gateway as one radio (template: N8 Hotspot): LEDs, on-air display, level display, instruments, channels, today -->
+    <div class="radio xl-radio onair" id="onair">
+      <div class="radio-bar">
+        <div class="radio-brand"><span class="radio-badge">N8</span><span class="radio-model">Gateway · FRN ⇄ Funk</span>
+          <small class="rd-note" id="oaKicker">On Air</small></div>
+        <div class="leds" role="status">
+          <span class="led" id="oaRx" title="Empfang (eine Station spricht)"><i></i>RX</span>
+          <span class="led" id="oaTx" title="Funkgerät sendet (PTT)"><i></i>TX</span>
+          <span class="led" id="ledSql" title="Squelch offen"><i></i>SQL</span>
+          <span class="led" id="ledFrn" title="FRN"><i></i>FRN</span>
+          <span class="led" id="ledRadio" title="Funk-Interface"><i></i>IF</span>
+          <span class="led" id="ledSa" title="SA818-Funkmodul"><i></i>SA818</span>
+        </div>
+      </div>
+      <div class="rd-main">
+        <div class="lcd lcd-onair">
+          <div class="lcd-top"><span class="lcd-call">ON AIR</span><span class="oa-route" id="oaRoute"></span><span class="lcd-clock" id="lcdClock">--:--:--</span></div>
+          <div class="oa-top">
+            <div class="big-av" id="oaAv">N8</div>
+            <div class="oa-main">
+              <div class="oa-name" id="oaName">Ruhe auf dem Kanal</div>
+              <div class="oa-sub" id="oaSub">Warte auf die nächste Durchsage …</div>
+            </div>
+            <div class="oa-timer" id="oaTimer">00:00</div>
+          </div>
+          <div class="lcd-bot"><span>Pegel</span><div class="vu" id="oaVu"></div><b id="oaDb">– dB</b></div>
+        </div>
+        <div class="lcd lcd-chart">
+          <div class="lcd-top"><span class="lcd-call">AUDIO-SPEKTRUM</span><span class="lcd-clock" id="oaGraphInfo">0–4 kHz</span></div>
+          <canvas class="oa-canvas oa-spec" id="oaSpec" aria-label="Audio-Spektrum der sprechenden Station"></canvas>
+          <div class="lcd-bot"><span id="oaLvlInfo">Spitze – · Ø –</span><span id="oaPkts" class="grow-r">–</span></div>
+        </div>
+      </div>
+      <div class="rd-inst">
+        <div class="inst">
+          <div class="inst-h"><span>Funkmodul</span><b id="oaVocQ">–</b></div>
+          <div class="oa-voc">
+            <svg class="ring" viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" class="ring-bg"/><circle cx="22" cy="22" r="18" class="ring-fg" id="oaVocRing"/></svg>
+            <div class="voc-t" id="oaVocT">–</div>
+          </div>
+          <div class="inst-f" id="oaVocF">–</div>
+        </div>
+        <div class="inst inst-disp" id="oaDispBox" hidden>
+          <div class="inst-h"><span>Display</span><b id="oaDispT">–</b></div>
+          <div class="disp-mirror"><img id="oaDisp" alt="Abbild des Gerätedisplays"></div>
+        </div>
+        <div class="inst">
+          <div class="inst-h"><span>Heute je Stunde</span><b id="oaTodayN">–</b></div>
+          <canvas class="oa-canvas" id="oaHours"></canvas>
+          <div class="inst-f" id="oaTodayF">–</div>
+        </div>
+      </div>
+      <div class="net-grid" id="netGrid"></div>
+      <div class="radio-today">
+        <span class="rt"><small>Verbindungen</small><b id="stNets">–</b></span>
+        <span class="rt hl"><small>Gerade aktiv</small><b id="stActive">–</b></span>
+        <span class="rt"><small>Durchgänge</small><b id="stTalks">–</b></span>
+        <span class="rt"><small>Sendezeit</small><b id="stAir">–</b></span>
+        <span class="rt"><small>Stationen</small><b id="stStations">–</b></span>
+        <span class="rt"><small>Blockiert</small><b id="stBlocked">–</b></span>
+      </div>
+    </div>
+
+    <h2 class="section-header collapsible" data-section="lh"><span class="collapse-caret">▾</span>Last Heard <span class="count" id="lhCount"></span><span class="grow"></span></h2>
+    <div class="card" data-body="lh">
+      <div class="lh-row lh-head"><div>Zeit</div><div>Station</div><div>Quelle</div><div class="lh-detail">Raum / Kanal</div><div class="lh-targets">Übertragen nach</div><div class="lh-dur">Dauer</div><div class="lh-status">Status</div></div>
+      <div id="lhList"><div class="empty">Noch nichts gehört.</div></div>
+      <button class="btn secondary show-more" id="lhMore">Mehr anzeigen ▾</button>
+    </div>
+
+    <h2 class="section-header collapsible" data-section="room"><span class="collapse-caret">▾</span>FRN-Raum <span class="count" id="roomCount"></span></h2>
+    <div class="card" data-body="room"><div id="roomList"><div class="empty">Keine FRN-Verbindung.</div></div></div>
+
+    <h2 class="section-header collapsible" data-section="ev"><span class="collapse-caret">▾</span>Ereignisse</h2>
+    <div class="card" data-body="ev"><div class="ev-list" id="evList"><div class="empty">Noch keine Ereignisse.</div></div></div>
+  </section>
+
+  <!-- ============================== STATISTIK ============================== -->
+  <section class="tab-pane hidden" id="tab-stats">
+    <div style="display:flex;justify-content:center;margin:2px 0 12px"><div class="seg" id="rangeSeg">
+      <button data-r="today" class="active">Heute</button><button data-r="24h">24 h</button><button data-r="7d">7 Tage</button>
+      <button data-r="30d">30 Tage</button><button data-r="90d">90 Tage</button></div></div>
+    <div class="stats-bar" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+      <div class="stat-card"><div class="stat-label">📞 Durchgänge</div><div class="stat-value" id="s2Talks">–</div></div>
+      <div class="stat-card"><div class="stat-label">⏱️ Sendezeit</div><div class="stat-value" id="s2Air">–</div></div>
+      <div class="stat-card"><div class="stat-label">👥 Stationen</div><div class="stat-value" id="s2Stations">–</div></div>
+      <div class="stat-card"><div class="stat-label">🚫 Blockiert</div><div class="stat-value" id="s2Blocked">–</div></div>
+    </div>
+    <div class="two-col">
+      <div>
+        <h2 class="section-header">Aktivität je Seite</h2>
+        <div class="card"><div class="bars" id="srcBars"></div></div>
+        <h2 class="section-header">Wann wird gesprochen</h2>
+        <div class="card"><div class="hours" id="hours"></div><div class="hours-lbl" id="hoursLbl"></div></div>
+      </div>
+      <div>
+        <h2 class="section-header">Aktivste Stationen</h2>
+        <div class="card"><table class="tbl"><thead><tr><th>Station</th><th>Meist über</th><th class="num">Durchg.</th><th class="num">Sendezeit</th></tr></thead><tbody id="topBody"></tbody></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== NETZE ============================== -->
+  <section class="tab-pane hidden" id="tab-nets">
+    <div class="two-col" id="netDetails"></div>
+  </section>
+
+  <!-- ============================== ADMIN ============================== -->
+  <section class="tab-pane hidden" id="tab-admin">
+    <div class="n8-admin">
+      <nav id="adminNav" aria-label="Admin"></nav>
+      <div class="n8-admin-main"><div class="card" id="adminBody"></div></div>
+    </div>
+  </section>
+
+  <footer>© Die N8schicht · N8 Gateway {{ version }} · <span id="footNets">{{ nets }}</span> ·
+    <a href="https://github.com/dhartmann1979/N8-Gateway" target="_blank" rel="noopener">GitHub</a></footer>
+</div>
+
+<div class="modal-overlay" id="statusModal">
+  <div class="modal-content status-pop" id="statusBox">
+    <div class="sp-icon" id="spIcon"><span class="spinner"></span></div>
+    <h2 id="spTitle">Bitte warten …</h2>
+    <p id="spText"></p>
+    <div class="form-actions" style="justify-content:center"><button class="btn" id="spOk" hidden>OK</button></div>
+  </div>
+</div>
+<div class="modal-overlay" id="wizModal">
+  <div class="modal-content wiz-pop" id="wizBox"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="/static/gateway.js?v={{ version }}"></script>
+<script>
+  // N8 Kit: DE | EN neben Links und Anmeldung (derselbe Umschalter auf allen N8schicht-Seiten)
+  N8Kit.langSwitch(document.querySelector('header .hdr-right'), { before: document.getElementById('userArea') });
+</script>
+</body>
+</html>

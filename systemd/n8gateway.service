@@ -1,0 +1,36 @@
+[Unit]
+Description=N8 Gateway – FRN-Gateway mit Funkmodul (Die N8schicht)
+Documentation=https://github.com/dhartmann1979/N8-Gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+NotifyAccess=main
+# systemd-Watchdog: meldet sich das Gateway 60 s nicht (Event-Loop hängt), wird sie neu gestartet
+WatchdogSec=60
+TimeoutStartSec=90
+User=n8gateway
+Group=n8gateway
+# Funk-Hardware: SA818/Serial (dialout), CM108 (audio), GPIO, I2C-/SPI-Display – die Gruppen
+# gpio, i2c, spi legt der Installer an und trägt den Dienstbenutzer ein (systemd übernimmt alle Gruppen des Benutzers)
+SupplementaryGroups=dialout audio
+WorkingDirectory=/opt/n8gateway
+Environment=N8G_DB=/opt/n8gateway/data/gateway.db
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/n8gateway/venv/bin/python -m n8gateway
+Restart=always
+RestartSec=3
+# Echtzeit-Audio: etwas höhere Priorität
+Nice=-5
+# Erlaubt Web-Ports unter 1024 (z. B. 80) ohne root-Rechte – nur dieses eine Recht
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+# NoNewPrivileges bewusst aus: das Webinterface nutzt sudo, beschränkt auf die
+# Befehle in /etc/sudoers.d/n8gateway (Update, Neustarts, Dienste, Berechtigungen).
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/n8gateway/data
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,9 @@
+[Unit]
+Description=N8 Gateway – wartet auf "Update jetzt" aus dem Adminportal
+
+[Path]
+PathExists=/opt/n8gateway/data/update.request
+Unit=n8gateway-update.service
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,456 @@
+"""Funkseite als Port des Routers: Funkgerät/SA818 an der Soundkarte.
+
+Empfang aus FRN → Funkgerät tasten (PTT), Ton über die Soundkarte ausgeben, nach dem Ende ``tail_ms`` Nachlauf.
+Squelch öffnet (COS) → Durchgang nach FRN; Ton von der Soundkarte. Ohne Squelch-Leitung nur mit eingeschalteter VOX
+(Standard: aus) – sonst wird nie nach FRN gesendet. Logik wie im N8 Client (lib/gateway/gateway.dart):
+
+* Squelch-Entprellung: offen erst nach ``attack`` (Leitung 30 ms, VOX ``vox_attack_ms``), zu nach ``sql_hang_ms`` bzw.
+  ``vox_hang_ms``;
+* eigene Aussendung: Squelch wird ignoriert, solange getastet ist und ``lockout_ms`` danach (das Funkgerät hört sich selbst);
+* ``radio_timeout_s``: Schutz gegen Dauersenden;
+* Interface abgezogen: Squelch zu, alle 5 s neuer Versuch.
+
+Zusätzlich: SA818 beim Start programmieren, Kennung (CW) im Abstand ``ident_interval_min``, Quittungston nach FRN-Durchgängen.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+
+from ..audio.dsp import gain, level_dbfs
+from ..core import Port, Talker
+from . import audio_io, control
+from .sa818 import Sa818, Sa818Error, tone_label
+
+log = logging.getLogger("radio")
+
+
+def band_string(radio: dict, sa: dict) -> str:
+    """Band-Angabe (BC) für den FRN-Server im Gateway-Betrieb: „446.00625FM CTC88.5“."""
+    if sa.get("enabled"):
+        from .sa818 import effective
+        e = effective(sa)
+        f, tt, tv = e.get("tx_freq", ""), e.get("tx_tone_type", "none"), e.get("tx_tone", "")
+    else:
+        f, tt, tv = radio.get("freq", ""), radio.get("tone_type", "none"), radio.get("tone", "")
+    try:
+        fs = f"{float(str(f).replace(',', '.')):.5f}".rstrip("0")
+        fs = fs + "0" if fs.endswith(".") else fs
+    except ValueError:
+        return "Crosslink"
+    t = tone_label(tt, tv)
+    return f"{fs}{radio.get('modulation', 'FM')}" + (f" {t}" if t else "")
+
+
+class RadioPort(Port):
+    key = "radio"
+    label = "Funk"
+
+    def __init__(self, router, cfg) -> None:  # noqa: ANN001
+        super().__init__(router, cfg)
+        self.sa = cfg.get("sa818", {})
+        self.audio = None
+        self.ctl = None
+        self.ctl_error = ""
+        self.audio_error = ""
+        self.ready = False
+        self.cos = self.cos_raw = False
+        self.ptt = False
+        self.level = -90.0
+        self.raw_since = 0.0
+        self.ptt_off_at = 0.0
+        self.ptt_on_at = 0.0
+        self.last_try = 0.0
+        self.io_fails = 0
+        self.tx_state = "idle"           # idle | tx | tail
+        self.tx_until = 0.0
+        self.tail_handle = None
+        self.timeout_handle = None
+        self.sa_state = {"enabled": bool(self.sa.get("enabled")), "ok": None, "version": "", "message": "", "log": [], "rssi": None}
+        self.last_activity = 0.0
+        self.last_ident = 0.0
+        self.ident_due = False
+        self.muted = False               # nur hören: Funkgerät wird nicht getastet
+
+    # ------------------------------------------------------------ Beschreibung
+    @property
+    def c(self) -> dict:
+        return self.section
+
+    @property
+    def no_cos_line(self) -> bool:
+        return self.c.get("cos_mode", "cm108") in ("none", "vox")
+
+    @property
+    def uses_vox(self) -> bool:
+        return bool(self.c.get("vox", False)) and self.no_cos_line
+
+    def ptt_desc(self) -> str:
+        m = self.c.get("ptt_mode", "cm108")
+        return {"serial": f"COM {self.c.get('ptt_line', 'rts').upper()}", "cm108": f"CM108 GPIO {self.c.get('cm108_gpio', 3)}",
+                "gpio": f"GPIO {self.c.get('gpio_ptt_line', -1)}", "none": "aus (VOX am Funkgerät)"}.get(m, m)
+
+    def cos_desc(self) -> str:
+        if self.uses_vox:
+            return f"VOX {float(self.c.get('vox_db', -38)):.0f} dBFS"
+        if self.no_cos_line:
+            return "aus (keine Leitung, VOX abgeschaltet)"
+        m = self.c.get("cos_mode")
+        return {"serial": f"COM {self.c.get('cos_line', 'cts').upper()}", "cm108": f"CM108 {self.c.get('cm108_cos', 'voldn')}",
+                "gpio": f"GPIO {self.c.get('gpio_cos_line', -1)}"}.get(m, m)
+
+    def freq_label(self) -> str:
+        if self.sa.get("enabled"):
+            from .sa818 import CHANNEL_LISTS, band_of, effective
+            e = effective(self.sa)
+            if (self.sa.get("op") or "free") == "free":
+                lst = CHANNEL_LISTS[band_of(self.sa)]
+                return f"{'PMR' if lst['id'] == 'pmr446' else 'Freenet'} K{e['channel']} · {e['tx_freq']} MHz"
+            return f"{e['tx_freq']} MHz"
+        f = self.c.get("freq")
+        return f"{f} MHz" if f else "Funk"
+
+    # ------------------------------------------------------------ Lebenszyklus
+    async def start(self) -> None:
+        if not self.enabled:
+            self.set_state(False, "deaktiviert")
+            return
+        loop = asyncio.get_running_loop()
+        self.set_state(False, "startet")
+        if self.sa.get("enabled") and self.sa.get("program_on_start", True) and not self.c.get("simulate"):
+            await self.program_sa818()
+        sim = bool(self.c.get("simulate"))
+        try:
+            if sim:
+                self.audio = audio_io.NullAudio(loop, self._on_frame)
+            else:
+                self.audio = audio_io.AlsaAudio(loop, self.c.get("audio_in", "default"), self.c.get("audio_out", "default"),
+                                                self._on_frame, int(self.c.get("audio_buffer_ms", 80)))
+                if self.c.get("set_mixer", True):
+                    done = await asyncio.to_thread(audio_io.set_mixer, self.c.get("audio_in", ""),
+                                                   self.c.get("mixer_capture_pct"), None)
+                    done += await asyncio.to_thread(audio_io.set_mixer, self.c.get("audio_out", ""), None,
+                                                    self.c.get("mixer_playback_pct"))
+                    if done:
+                        self.router.event("info", "Soundkarte: " + ", ".join(done))
+            self.audio.start()
+            self.audio_error = ""
+        except audio_io.AudioError as e:
+            self.audio_error = str(e)
+            self.router.event("warn", f"Funk: {e}")
+        await self._open_ctl(log_it=True)
+        self.last_ident = time.time()
+        self.main_task = self.spawn(self._tick())
+        if self.sa.get("enabled") and self.sa.get("rssi_poll", True) and not sim:
+            self.spawn(self._rssi_loop())
+        self._update_state()
+
+    async def stop(self) -> None:
+        self._cancel_timers()
+        if self.ptt:
+            self._write_ptt(False)
+        self.ptt = False
+        if self.cos and self.rx_active:
+            self.router.rx_end(self)
+        self.cos = self.cos_raw = False
+        await super().stop()
+        if self.audio:
+            self.audio.stop()
+            self.audio = None
+        self._close_ctl()
+
+    def _cancel_timers(self) -> None:
+        for h in (self.tail_handle, self.timeout_handle):
+            if h:
+                h.cancel()
+        self.tail_handle = self.timeout_handle = None
+
+    async def _open_ctl(self, log_it: bool = False) -> None:
+        self.last_try = time.time()
+        self.io_fails = 0
+        self._close_ctl()
+        try:
+            self.ctl = await asyncio.to_thread(control.open_control, self.c)
+            was = self.ready
+            self.ready = True
+            self.ctl_error = ""
+            self._write_ptt(self.ptt)
+            if log_it or not was:
+                self.router.event("info", f"Funk: Interface bereit (PTT {self.ptt_desc()}, Squelch {self.cos_desc()})")
+        except control.ControlError as e:
+            was = self.ready or not self.ctl_error
+            self.ready = False
+            self.ctl_error = str(e)
+            if log_it or was:
+                self.router.event("warn", f"Funk: {e}")
+        self._update_state()
+
+    def _close_ctl(self) -> None:
+        if self.ctl:
+            try:
+                self.ctl.close()
+            except Exception:  # noqa: BLE001
+                pass
+        self.ctl = None
+
+    def _lost(self, why: str) -> None:
+        if not self.ready:
+            return
+        self.ready = False
+        self.ctl_error = f"{why} – neuer Versuch alle 5 s"
+        self.router.event("warn", f"Funk: {self.ctl_error}")
+        self._close_ctl()
+        if self.cos:
+            self.cos = self.cos_raw = False
+            self.router.rx_end(self)
+        self._update_state()
+
+    def _update_state(self) -> None:
+        audio_ok = bool(self.audio and self.audio.alive)
+        if not audio_ok:
+            err = (self.audio.error if self.audio else "") or self.audio_error or "Soundkarte nicht bereit"
+            self.set_state(False, "Soundkarte fehlt", err)
+        elif not self.ready and self.c.get("ptt_mode") != "none":
+            self.set_state(False, "Interface fehlt", self.ctl_error)
+        else:
+            self.set_state(True, "online", f"{self.freq_label()} · PTT {self.ptt_desc()} · Squelch {self.cos_desc()}")
+
+    # ------------------------------------------------------------ SA818
+    async def program_sa818(self, force: bool = False) -> dict:
+        """Beim Start (und per Knopf): Modul suchen, Firmware lesen, Einstellung prüfen und nur bei Abweichung schreiben."""
+        s = self.sa
+        dev = Sa818(s.get("port", "/dev/ttyS1"), int(s.get("baud", 9600)))
+        try:
+            if force:
+                lines = await asyncio.wait_for(asyncio.to_thread(dev.program, s), 20)
+                changed = True
+            else:
+                r = await asyncio.wait_for(asyncio.to_thread(dev.verify, s), 25)
+                lines, changed = r["lines"], r["changed"]
+            self.sa_state.update(ok=True, version=dev.version, message="; ".join(lines), log=dev.log, changed=changed)
+            self.router.event("info", ("SA818 programmiert – " if changed else "SA818 geprüft – ") + "; ".join(lines))
+        except (Sa818Error, asyncio.TimeoutError) as e:
+            msg = str(e) or "keine Antwort (Zeitüberschreitung)"
+            self.sa_state.update(ok=False, message=msg, log=dev.log)
+            self.router.event("warn", f"SA818: {msg}")
+        finally:
+            await asyncio.to_thread(dev.close)
+        self.sa_state["at"] = time.time()
+        self.router.notify()
+        return dict(self.sa_state)
+
+    async def _rssi_loop(self) -> None:
+        while True:
+            await asyncio.sleep(2.0)
+            if self.ptt or self.tx_state != "idle":
+                continue
+            dev = Sa818(self.sa.get("port", "/dev/ttyS1"), int(self.sa.get("baud", 9600)), timeout=0.5)
+            try:
+                self.sa_state["rssi"] = await asyncio.to_thread(dev.rssi)
+            finally:
+                await asyncio.to_thread(dev.close)
+            await asyncio.sleep(3.0)
+
+    # ------------------------------------------------------------ PTT (Ton aus FRN zum Funkgerät)
+    def _write_ptt(self, on: bool) -> None:
+        if not self.ctl:
+            return
+        try:
+            self.ctl.set_ptt(on)
+        except Exception as e:  # noqa: BLE001
+            self.ctl_error = f"PTT: {e}"
+            log.warning("PTT: %s", e)
+
+    def set_ptt(self, on: bool) -> None:
+        if on == self.ptt:
+            return
+        if on and self.muted:
+            return
+        self.ptt = on
+        self._write_ptt(on)
+        if self.timeout_handle:
+            self.timeout_handle.cancel()
+            self.timeout_handle = None
+        now = time.time()
+        if on:
+            self.ptt_on_at = now
+            t = int(self.c.get("radio_timeout_s", 300))
+            if t > 0:
+                self.timeout_handle = asyncio.get_running_loop().call_later(t, self._radio_timeout, t)
+        else:
+            self.ptt_off_at = now
+            self.counters["tx_s"] += now - self.ptt_on_at if self.ptt_on_at else 0
+        self.tx_active = on
+        self.router.notify()
+
+    def _radio_timeout(self, t: int) -> None:
+        self.router.event("warn", f"Funk: Funkgerät {t} s getastet – zum Schutz abgeschaltet")
+        if self.audio:
+            self.audio.clear()
+        self._release()
+
+    def tx_begin(self, talker: Talker) -> None:
+        if self.tail_handle:
+            self.tail_handle.cancel()
+            self.tail_handle = None
+        self.tx_talker = talker
+        self.tx_state = "tx"
+        self.last_activity = time.time()
+        was = self.ptt
+        self.set_ptt(True)
+        if not was and self.audio:
+            ms = int(self.c.get("tx_delay_ms", 150))          # Funkgerät erst tasten, dann Ton (Einschwingen)
+            if ms > 0:
+                self.audio.write(b"\0" * (int(8 * ms) * 2))
+
+    def tx_audio(self, pcm: bytes) -> None:
+        if self.tx_state == "idle" or not self.audio:
+            return
+        g = float(self.c.get("tx_gain_db", 0))
+        out = gain(pcm, g) if g else pcm
+        self.tx_level = level_dbfs(out)
+        if not self.muted:
+            self.audio.write(out)
+
+    def tx_end(self) -> None:
+        if self.tx_state == "idle":
+            return
+        if self.c.get("courtesy_tone") and self.audio and not self.muted:
+            self.audio.write(b"\0" * 1600 + audio_io.tone(float(self.c.get("courtesy_hz", 1000)), int(self.c.get("courtesy_ms", 120)),
+                                                          float(self.c.get("courtesy_db", -14))))
+        self.tx_state = "tail"
+        self._schedule_release()
+
+    def _schedule_release(self) -> None:
+        """PTT erst lösen, wenn der Puffer ausgespielt ist, plus Nachlauf."""
+        left = (self.audio.pending_ms() if self.audio else 0) + int(self.c.get("audio_buffer_ms", 80))
+        delay = left / 1000 + int(self.c.get("tail_ms", 400)) / 1000
+        if self.tail_handle:
+            self.tail_handle.cancel()
+        self.tail_handle = asyncio.get_running_loop().call_later(delay, self._release_if_drained)
+
+    def _release_if_drained(self) -> None:
+        self.tail_handle = None
+        if self.tx_state == "tx":
+            return
+        if self.audio and self.audio.pending_ms() > 40:
+            self._schedule_release()
+            return
+        self._release()
+
+    def _release(self) -> None:
+        self.tx_state = "idle"
+        self.set_ptt(False)
+        self.tx_level = -90.0
+        if self.tx_talker is not None:
+            self.router.finished_tx(self)
+        self.tx_talker = None
+
+    def test_ptt(self, seconds: float = 2.0, tone_hz: float = 1000.0) -> None:
+        """PTT-Test aus dem Adminbereich: tasten und einen Ton ausgeben."""
+        if self.tx_state != "idle" or self.rx_active:
+            raise RuntimeError("Gateway ist gerade belegt")
+        self.tx_state = "tail"
+        self.set_ptt(True)
+        if self.audio:
+            self.audio.write(b"\0" * 2400 + audio_io.tone(tone_hz, int(seconds * 1000), -14))
+        self._schedule_release()
+
+    def send_ident(self) -> None:
+        txt = (self.c.get("ident_text") or self.cfg.get("frn", {}).get("callsign") or "").strip()
+        if not txt or not self.audio:
+            return
+        self.tx_state = "tail"
+        self.set_ptt(True)
+        self.audio.write(b"\0" * 3200 + audio_io.morse(txt, int(self.c.get("ident_wpm", 20)), float(self.c.get("ident_hz", 800)),
+                                                       float(self.c.get("ident_db", -16))))
+        self.last_ident = time.time()
+        self.ident_due = False
+        self.router.event("info", f"Funk: Kennung „{txt}“ gesendet (CW)")
+        self._schedule_release()
+
+    # ------------------------------------------------------------ Squelch (Funkgerät empfängt → nach FRN)
+    def _on_frame(self, frame: bytes) -> None:
+        self.level = level_dbfs(frame)
+        if self.rx_active and self.cos:
+            g = float(self.c.get("rx_gain_db", 0))
+            self.router.rx_audio(self, gain(frame, g) if g else frame)
+
+    def _read_raw(self) -> bool:
+        if self.no_cos_line:
+            return self.uses_vox and self.level > float(self.c.get("vox_db", -38))
+        if not self.ctl:
+            return False
+        v = self.ctl.read_cos()
+        if v is None or getattr(getattr(self.ctl, "cos_dev", None), "lost", False):
+            self.io_fails += 1
+            if self.io_fails > 50:
+                self._lost("Squelch-Leitung nicht mehr lesbar (Interface abgezogen?)")
+            return False
+        self.io_fails = 0
+        return v
+
+    def sim_cos(self, on: bool) -> None:
+        """Vorführung/Tests: Squelch von außen setzen."""
+        if self.ctl and isinstance(self.ctl, control.Simulated):
+            self.ctl.cos = on
+
+    async def _tick(self) -> None:
+        last_state = 0.0
+        while True:
+            await asyncio.sleep(0.02)
+            now = time.time()
+            if not self.ready and self.c.get("ptt_mode") != "none" and now - self.last_try > 5:
+                await self._open_ctl()
+            raw = self._read_raw()
+            if raw != self.cos_raw:
+                self.cos_raw = raw
+                self.raw_since = now
+                self.router.notify()
+            locked = self.ptt or now - self.ptt_off_at < int(self.c.get("lockout_ms", 600)) / 1000
+            attack = (int(self.c.get("vox_attack_ms", 80)) if self.uses_vox else 30) / 1000
+            hang = (int(self.c.get("vox_hang_ms", 1200)) if self.uses_vox else int(self.c.get("sql_hang_ms", 250))) / 1000
+            want = (not locked) and (now - self.raw_since >= attack if self.cos_raw else (self.cos and now - self.raw_since < hang))
+            if want != self.cos:
+                self.cos = want
+                if want:
+                    self.last_activity = now
+                    self.router.rx_begin(self, self._talker())
+                else:
+                    self.router.rx_end(self)
+                self.router.notify()
+            self._ident_check(now)
+            if now - last_state > 2:
+                last_state = now
+                self._update_state()
+
+    def _ident_check(self, now: float) -> None:
+        if not self.c.get("ident_enabled") or not self.online:
+            return
+        iv = max(1, int(self.c.get("ident_interval_min", 10))) * 60
+        if now - self.last_ident < iv:
+            return
+        if self.c.get("ident_after_activity", True) and self.last_activity < self.last_ident:
+            return
+        if self.tx_state == "idle" and not self.cos and not self.rx_active and self.router.active is None:
+            self.send_ident()
+
+    def _talker(self) -> Talker:
+        name = (self.c.get("rx_name") or "Funk").strip()
+        return Talker(source="radio", name=name, callsign=name, detail=self.freq_label(),
+                      extra={"via": self.cos_desc()})
+
+    def can_tx(self) -> bool:
+        return self.enabled and bool(self.audio and self.audio.alive) and (self.ready or self.c.get("ptt_mode") == "none")
+
+    def extra_info(self) -> dict:
+        a = self.audio
+        return {"ptt": self.ptt, "cos": self.cos, "cos_raw": self.cos_raw, "level": round(self.level, 1), "ready": self.ready,
+                "uses_vox": self.uses_vox, "vox": bool(self.c.get("vox")), "ptt_desc": self.ptt_desc(), "cos_desc": self.cos_desc(),
+                "error": self.ctl_error, "audio_error": (a.error if a else "") or self.audio_error, "muted": self.muted,
+                "tx_state": self.tx_state, "freq": self.freq_label(),
+                "audio": {"in": getattr(a, "cdev", ""), "out": getattr(a, "pdev", ""), "frames_in": getattr(a, "frames_in", 0),
+                          "frames_out": getattr(a, "frames_out", 0), "pending_ms": a.pending_ms() if a else 0} if a else None,
+                "sa818": self.sa_state if self.sa.get("enabled") else None, "antenna_ack": bool(self.sa.get("antenna_ack")),
+                "ident": {"enabled": bool(self.c.get("ident_enabled")), "last": self.last_ident}}
