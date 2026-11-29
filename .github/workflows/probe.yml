@@ -5,7 +5,31 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          curl -fsSL https://dietpi.com/downloads/images/ | grep -oE 'DietPi_[A-Za-z0-9_.+-]+' | sort -u
-          echo ----
-          curl -sI https://dietpi.com/downloads/images/DietPi_OrangePiZero-ARMv7-Trixie.img.xz | head -12
-          curl -fsSL https://dietpi.com/downloads/images/ | head -c 3000
+          sudo apt-get install -y -qq mtools >/dev/null
+          curl -fsSL https://dietpi.com/downloads/images/ > idx.html
+          grep -oE 'DietPi_[A-Za-z0-9_.+-]+\.img\.xz"' idx.html | tr -d '"' | sort -u | grep -Ei 'orange|asus|rpi|nanopineo-|zero' 
+          echo ---- sha
+          curl -fsSL https://dietpi.com/downloads/images/DietPi_RPi5-ARMv8-Trixie.img.xz.sha256; echo
+      - run: |
+          for n in $(grep -oE 'DietPi_OrangePiZero[^"]*-Trixie\.img\.xz"' idx.html | tr -d '"' | sort -u) DietPi_ASUSTB-ARMv7-Trixie.img.xz DietPi_RPi234-ARMv8-Trixie.img.xz; do
+            echo "=================== $n"
+            curl -fsSL "https://dietpi.com/downloads/images/$n" -o i.img.xz || continue
+            ls -l i.img.xz; xz -dc i.img.xz > i.img; ls -l i.img
+            sfdisk -d i.img
+            python3 - <<'PY'
+          import struct,subprocess
+          d=open('i.img','rb').read(512)
+          for k in range(4):
+              e=d[446+16*k:462+16*k]; t=e[4]; s=struct.unpack('<I',e[8:12])[0]; n=struct.unpack('<I',e[12:16])[0]
+              if t==0: continue
+              off=s*512; b=open('i.img','rb'); b.seek(off); bs=b.read(90)
+              print(k+1,hex(t),s,n,bs[3:11],bs[54:62],bs[82:90])
+              if t in (0xb,0xc,0xe,0x6,0x4,0x1):
+                  print(subprocess.run(['mdir','-a','-i',f'i.img@@{off}','::'],capture_output=True,text=True).stdout)
+                  print(subprocess.run(['minfo','-i',f'i.img@@{off}','::'],capture_output=True,text=True).stdout[:1500])
+                  for f in ['dietpiEnv.txt','cmdline.txt']:
+                      print('--',f); print(subprocess.run(['mtype','-i',f'i.img@@{off}','::'+f],capture_output=True,text=True).stdout)
+                  print(subprocess.run(['sh','-c',f"mtype -i i.img@@{off} ::config.txt | grep -v '^#' | grep -v '^$' | head -40"],capture_output=True,text=True).stdout)
+          PY
+            rm -f i.img i.img.xz
+          done
