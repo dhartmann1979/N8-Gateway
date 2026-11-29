@@ -46,7 +46,8 @@ jobs:
             # Tag zeigt auf einen anderen Stand als den Versions-Commit (z. B. doppelt vergebene Version) → umsetzen
             have=$(git rev-list -n1 "$tag" 2>/dev/null || true)
             if [[ -n "$have" && "$have" != "$sha" && "$v" != "$current" ]]; then
-              git push -f origin "$sha:refs/tags/$tag"; echo "🏷️ $tag → $sha (war $have)"
+              if git push -f origin "$sha:refs/tags/$tag"; then echo "🏷️ $tag → $sha (war $have)"
+              else echo "::warning::$tag zeigt auf $have statt $sha – Tag bitte von Hand umsetzen (GITHUB_TOKEN darf keine Workflow-Änderungen pushen)"; fi
             fi
             gh release view "$tag" --json body,name -q .body > alt.md
             name=$(gh release view "$tag" --json name -q .name)
