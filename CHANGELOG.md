@@ -4,45 +4,77 @@ Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/l
 
 ## [0.3.0] – 2026-11-29
 
-### 💡 Status-LEDs an GPIO · 🧷 Orange Pi Zero mit VoltNode-Belegung · 📌 Pinbelegung per Knopf
+### 💾 N8 Image-Builder: fertiges SD-Karten-Image per App – für Windows, macOS und Linux
 
-**💡 Status-LEDs**
-- Neue Seite **⚙️ Admin → Betrieb → 💡 Status-LEDs**: bis zu **8 LEDs** an freien GPIO-Pins, jede mit frei wählbarer
-  **Funktion**, **Leitung** (GPIO-Nummer wie bei PTT/Squelch), **Logik** (aktiv high/low) und Bezeichnung.
-- Funktionen: Betrieb (dauernd oder Herzschlag), Senden (PTT), Empfang (Squelch offen), FRN verbunden (blinkt beim
-  Verbinden), Funkseite bereit, SA818 in Ordnung, **RS232-/Seriell-Interface**, **CM108-Soundkarte**, GPIO-Interface,
-  Fehler, Antenne nicht bestätigt.
-- Interface-LEDs (RS232, CM108, GPIO): an = bereit, flackert bei PTT/Squelch über dieses Interface, blinkt = Fehler.
-- Fehler-LED: Verbindung länger als *Fehler-LED nach … s* (Standard 30) weg, Interface- oder Display-Fehler.
-- **💡 Test** je LED (3 s), Live-Anzeige aller Zustände, Warnung bei doppelt belegten Leitungen (PTT, Squelch, Display
-  DC/RST/Licht, andere LED) und bei Pins von UART/I2C/SPI. Änderungen wirken sofort, ohne Neustart des Gateways.
-- **Live-Ansicht:** die LED-Leiste im Funkgerät zeigt zusätzlich **RS232**, **CM108**, **GPIO** (nur die benutzten
-  Interfaces) und **ERR**. Die Live-Daten tragen die Zustände ohne Pin-Nummern.
-- Neuer Dienst `n8gateway/leds.py` (10 Hz, schaltet nur bei Änderung), vom Watchdog überwacht; Absturz-Zuordnung „Status-LEDs“.
+Neu ist der **N8 Image-Builder**, eine Desktop-App (Flutter/Dart) im Design der N8schicht. Sie baut ein SD-Karten-Image,
+das beim ersten Start **ohne Tastatur, Bildschirm und Shell** zum laufenden N8 Gateway wird. Anleitung mit Bildern:
+[docs/IMAGE.md](docs/IMAGE.md). Die Programme baut GitHub Actions und veröffentlicht sie als Release `v0.3.0`.
 
-**🧷 Orange Pi Zero: Belegung der VoltNode**
-- Die Vorbelegung für den Orange Pi Zero folgt der SA818-Platine [VoltNode](https://github.com/dhartmann1979/VoltNode)
-  (aus dem KiCad-Schaltplan gelesen): PTT an **Pin 12 (PA7, Leitung 7)** über NPN-Transistor, Squelch an **Pin 26 (PA10,
-  Leitung 10)** über PNP-Transistor mit 10 kΩ nach GND – beide nicht invertiert –, SA818 an **UART1 `/dev/ttyS1`**,
-  Ton über den Codec des Orange Pi. TX und RX haben auf der VoltNode eigene Hardware-LEDs.
-- Status-LEDs auf freien Pins: Pin 7 (PA6) Betrieb/Herzschlag, Pin 16 (PA19) FRN, Pin 18 (PA18) Fehler. I2C0 (Pin 3/5)
-  bleibt fürs OLED frei, Display-I2C-Bus 0.
+**🧭 Sieben Schritte mit Anleitung (Deutsch/Englisch)**
+- **Willkommen:** was man braucht, wie es abläuft, Warnung „nie ohne Antenne senden“, Hinweis auf lizenzfreien Betrieb.
+- **Platine:** Orange Pi Zero / Zero LTS, Zero 2, Zero 3, Raspberry Pi (1 bis 5, Zero) und ASUS Tinker Board – jeweils mit
+  schematischer Draufsicht, Anschlusstabelle für das SA818 und farbiger Stiftleiste (UART, PTT, Squelch, Spannung, Masse).
+- **Netzwerk:** Gerätename (`http://<name>.local/`), LAN oder LAN + WLAN mit Ländercode, DHCP oder feste Adresse.
+- **System:** System-Passwort (root/dietpi) mit Erklärung des Unterschieds zum Web-Login n8schicht/n8schicht, Zeitzone,
+  Sprache, Tastatur, Dropbear oder OpenSSH, Titel und Port; unter „Erweitert“ Debian-Version, Repo-Zweig, eigenes Image.
+- **Image bauen:** Zusammenfassung, Speicherort, Fortschritt je Schritt (Suchen, Laden, Prüfsumme, Entpacken, Bootloader,
+  Einstellungen), Abbrechen, Protokoll.
+- **SD-Karte:** Raspberry Pi Imager (empfohlen, inkl. „OS-Anpassungen: Nein“), balenaEtcher oder `dd`; Warnung vor dem
+  Formatieren-Dialog von Windows.
+- **Erster Start:** Antenne, Karte, Strom, 15–30 Minuten warten, Adresse zum Kopieren, Anmeldung, Hilfe bei Problemen.
 
-**📌 Pinbelegung per Knopf (Orange Pi Zero, Raspberry Pi)**
-- **📌 Belegung übernehmen** unter 📻 Funkgerät & Interface, 💡 Status-LEDs und im Assistenten (Schritt *Interface*):
-  PTT, Squelch, SA818-UART, Display-I2C-Bus und Status-LEDs für die erkannte Platine. Danach bleibt jeder Pin frei
-  einstellbar – auf dem Raspberry Pi jeder freie GPIO.
-- Raspberry Pi: PTT Pin 32 (GPIO12) und Squelch Pin 36 (GPIO16), beide **invertiert** (SA818 direkt: LOW-aktiv), SA818 an
-  `/dev/serial0`, LEDs Pin 29/33/37/31/13 (GPIO5 Herzschlag, GPIO13 TX, GPIO26 RX, GPIO6 FRN, GPIO27 Fehler).
-- Der Installer belegt bei einer **Neuinstallation** auf Orange Pi Zero und Raspberry Pi gleich passend vor.
-- Konsole: `n8gateway.cli board-preset [opi-zero|rpi]`; API `POST /api/admin/board-preset`, `GET /api/admin/leds`,
-  `POST /api/admin/leds/test`.
+**🛡️ Der robuste Weg**
+- Grundlage ist immer das **offizielle DietPi-Image** von dietpi.com (bevorzugt Trixie, sonst Bookworm). Es wird über
+  seine **SHA-256-Prüfsumme** kontrolliert und im Zwischenspeicher behalten; abgebrochene Downloads werden fortgesetzt.
+- Die App ändert nur Textdateien in der FAT-Partition des Images (`dietpi.txt`, `dietpi-wifi.txt`, `dietpiEnv.txt` bzw.
+  `config.txt`/`cmdline.txt`) und legt `Automation_Custom_Script.sh` dazu – mit einem eigenen FAT12/16/32-Treiber
+  (lange Dateinamen, alle FAT-Kopien, Wachsen des Stammverzeichnisses), **ohne Einhängen und ohne Administratorrechte**.
+  Getestet gegen `mkfs.fat`, `mtools` und `fsck.fat`.
+- Der Zeitstempel der Dateien wird auf „jetzt“ gesetzt – DietPi übernimmt Dateien aus der Partition DIETPISETUP nur,
+  wenn sie neuer sind.
+- Keine großen Dateien im Repo: Images und Bootloader kommen beim Bauen von den offiziellen Servern.
+- Auf die SD-Karte schreibt ein bewährtes Programm (Raspberry Pi Imager/balenaEtcher) – die App kann so nie
+  versehentlich eine falsche Festplatte löschen.
 
-**Doku & Tests**
-- [Handbuch](docs/HANDBUCH.md): 💡 Status-LEDs, 🧷 Orange Pi Zero mit VoltNode-Belegung, 📌 Belegung übernehmen;
-  README, Installation, Fehlersuche, Technik; Screenshots `admin-status-leds.png`, `live-leds.png`.
-- Übersetzungen der neuen Texte (EN vollständig, ES/FR/HU/IT/NL/SV die wichtigsten).
-- Neuer Test `tests/test_leds.py` (Zustände, Blinkmuster, Konflikte, VoltNode-Belegung, GPIO-Ansteuerung, API).
+**🍊 Orange Pi Zero 1 und Zero 2 – ohne eigenes DietPi-Image**
+- DietPi bietet für diese beiden Platinen kein Image mehr an. Der Image-Builder nimmt das offizielle Image der verwandten
+  Platine (NanoPi NEO bzw. Orange Pi Zero 3), schreibt den **offiziellen Armbian-U-Boot** der richtigen Platine ab 8 KiB
+  hinein (Paket aus `apt.armbian.com`, über SHA-256 geprüft) und stellt den passenden **Device Tree** ein
+  (`sun8i-h2-plus-orangepi-zero.dtb` bzw. `allwinner/sun50i-h616-orangepi-zero2.dtb`). Die Ersteinrichtung hält das
+  U-Boot-Paket des Spender-Boards fest, damit ein Update den Bootloader nicht zurücktauscht.
+- Dieser Weg ist inoffiziell und auf echter Hardware noch nicht erprobt.
+
+**📡 VoltNode-Belegung am Orange Pi Zero**
+- Aus [dhartmann1979/VoltNode](https://github.com/dhartmann1979/VoltNode) übernommen: SA818 an UART1 (Pin 8/10,
+  `/dev/ttyS1`), **PTT Pin 12 (PA7)**, **Squelch Pin 26 (PA10)**, beide aktiv high, Ton über den analogen Codec.
+- Als Vorbelegung im Image-Builder (Schalter auf der Platinen-Seite) und im Installer (`N8G_PRESET=voltnode`); in der
+  Pinbelegung des Webinterfaces beschriftet.
+
+**⌨️ Kommandozeile `n8image`**
+- Gleicher Kern wie die App: `n8image boards`, `n8image build --board … [Optionen]`, `n8image check`. Passwort über
+  `N8_PASSWORD` oder verdeckte Abfrage, Abbruch mit Strg+C.
+
+### 🧰 Installer
+
+- **Unbeaufsichtigter Modus** `install.sh --auto` bzw. `N8G_AUTO=1`: alle Fragen mit Vorgabe beantwortet, `N8G_TITLE`,
+  `N8G_PORT` und `N8G_PRESET` aus der Umgebung, Neustart-Wunsch als `/var/lib/n8gateway/reboot.request`.
+- **ASUS Tinker Board / S** (RK3288): Erkennung, Overlays `uart1 i2c1 spi2 spidev2`, SA818 an `/dev/ttyS1`; neu in der
+  Platinenauswahl des Webinterfaces mit Pinbelegung (Leitung = Gruppe × 8 + Nummer je `gpiochip`).
+- **Orange Pi Zero 2/3:** Overlay-Namen werden jetzt danach gewählt, was der Kernel wirklich mitbringt
+  (`i2c3-ph`/`i2c3`, `spidev1_1`/`spi1-cs1-spidev`/…), `overlay_path=allwinner` wird gesetzt.
+
+### 🔁 Ersteinrichtung (`image/firstboot/Automation_Custom_Script.sh`)
+- Läuft am Ende von DietPis eigener Einrichtung: wartet auf Netz, klont das Repo, startet `install.sh --auto`, startet bei
+  Bedarf nach 2 Minuten neu. Protokoll in `/var/lib/n8gateway/firstboot.log`, Status in der Anmeldemeldung.
+
+### ✅ Tests und CI
+- Dart-Tests (27): FAT-Treiber gegen echte Dateisysteme, Konfigurationsdateien (inkl. Bash-Gegenprobe für WLAN-Passwörter
+  mit Sonderzeichen), .deb/Paketindex, xz, kompletter Ablauf auf nachgebauten DietPi-Images für Orange Pi Zero (mit
+  Bootloader-Tausch) und Raspberry Pi.
+- Python-Tests für den Auto-Modus des Installers, die Overlay-Auswahl und die VoltNode-Vorgabe.
+- Workflow **Image-Builder**: Tests, App für Linux/Windows/macOS, `n8image`, Release.
+- Workflow **Image-Probebau** (bei Änderungen und wöchentlich): prüft alle Download-Quellen und baut für jede Platine ein
+  echtes Image aus dem offiziellen DietPi-Image, das anschließend kontrolliert wird (fsck, Device Tree, Overlays, Bootloader).
 
 ## [0.2.0] – 2026-11-29
 

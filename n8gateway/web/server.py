@@ -394,10 +394,6 @@ def create_app(bridge) -> FastAPI:  # noqa: ANN001, C901
             if any(old.get(k) != new["display"].get(k) for k in hw):
                 asyncio.create_task(bridge.display.start())
             data = {k: v for k, v in data.items() if k != "display"}
-        if "leds" in data:             # Status-LEDs: sofort neu aufbauen, ohne das Gateway neu zu starten
-            bridge.cfg["leds"] = new["leds"]
-            asyncio.create_task(bridge.leds.start())
-            data = {k: v for k, v in data.items() if k != "leds"}
         restart = any(s in data for s in ("frn", "radio", "sa818", "display")) or \
             "op_mode" in (data.get("general") or {})
         return {"ok": True, "restart_required": restart}

@@ -7,12 +7,15 @@ N8 Gateway wird in **zwei Teilen** eingerichtet:
 2. **Im Webinterface** – alles Weitere: Funkmodul, Band, Kanal, PTT/Squelch, FRN-Zugang, Display. Ein
    **Einrichtungsassistent** öffnet sich nach dem ersten Login von selbst.
 
+> 💾 **Ohne Shell:** Der [N8 Image-Builder](IMAGE.md) baut ein fertiges Image, das beim ersten Start genau diesen
+> Installer unbeaufsichtigt ausführt (`install.sh --auto`). Diese Seite beschreibt den Weg von Hand.
+
 ## Voraussetzungen
 
 | | |
 |---|---|
 | Betriebssystem | **DietPi** (empfohlen), Raspberry Pi OS, Armbian, Debian 12/13 |
-| Platine | **Orange Pi Zero / Zero LTS**, **Orange Pi Zero 2 / Zero 3**, **Raspberry Pi** mit 40-Pin-Header (B+, 2, 3, 4, 5, Zero / Zero 2) – x86 geht für Tests auch |
+| Platine | **Orange Pi Zero / Zero LTS**, **Orange Pi Zero 2 / Zero 3**, **Raspberry Pi** mit 40-Pin-Header (B+, 2, 3, 4, 5, Zero / Zero 2), **ASUS Tinker Board / S** – x86 geht für Tests auch |
 | Architektur | armhf, arm64, amd64 |
 | Funk | SA818/SA868-Modul am UART **oder** Funkgerät an CM108-USB-Soundkarte **oder** Funkgerät an Soundkarte + serielles Interface |
 | Netz | ausgehend: FRN-Server (TCP 10024), Updates (HTTPS zu github.com) |
@@ -40,11 +43,11 @@ sudo ./install.sh
 |---|---|
 | 1 **Netzwerk** | prüft IP-Adresse, Standard-Gateway und Internet. Fehlt etwas, bietet der Installer **dietpi-config** (bzw. nmtui / raspi-config) an und prüft danach erneut – erst wenn das Netz steht, geht es weiter |
 | 2 **Pakete** | python3, venv, libgsm (FRN), sqlite3, espeak-ng (Ansage), alsa-utils (CM108), i2c-tools, gpiod, Schriften |
-| 3 **Schnittstellen** | erkennt die Platine und schaltet **UART (SA818), I2C (OLED) und SPI (LCD)** ein: Raspberry Pi über `config.txt` (`enable_uart`, `i2c_arm`, `spi`) und nimmt die serielle Konsole von der UART; Orange Pi über Overlays in `dietpiEnv.txt` / `armbianEnv.txt` (`uart1 i2c0 spi-spidev` bzw. `uart5 i2c3 spi1`). Die Originale bleiben als `*.n8g-orig` liegen |
+| 3 **Schnittstellen** | erkennt die Platine und schaltet **UART (SA818), I2C (OLED) und SPI (LCD)** ein: Raspberry Pi über `config.txt` (`enable_uart`, `i2c_arm`, `spi`) und nimmt die serielle Konsole von der UART; Orange Pi über Overlays in `dietpiEnv.txt` / `armbianEnv.txt` (`uart1 i2c0 spi-spidev`, Zero 2/3: `uart5 i2c3-ph spidev1_1` – je nachdem, welche Overlays der Kernel hat; Tinker Board: `uart1 i2c1 spi2 spidev2`). Die Originale bleiben als `*.n8g-orig` liegen |
 | 4 **Benutzer & Dateien** | Dienstbenutzer `n8gateway` in den Gruppen `dialout audio gpio i2c spi plugdev` (fehlende Gruppen werden angelegt), **udev-Regeln** für GPIO, I2C, SPI, CM108 und Serial (`/etc/udev/rules.d/99-n8gateway.rules`), Programm nach `/opt/n8gateway`. **Orange Pi Zero / Zero LTS:** baut den gepflegten **WLAN-Treiber XR819** (DKMS) und richtet den **WLAN-Wächter** ein – siehe [WLAN am Orange Pi Zero](#wlan-am-orange-pi-zero-xr819) |
 | 5 **Python** | venv mit allen Paketen inkl. `luma.oled`/`luma.lcd` (Display) und **SQLCipher** (DB-Crypt), Selbsttest des GSM-Codecs |
 | 5a **Backup** | bei Neuinstallation optional eine `.n8gbak`-Datei + Superadmin-Passwort einspielen – dann ist alles wie vorher |
-| 6 **Webinterface** | Pinbelegung für die Platine (Orange Pi Zero = VoltNode, Raspberry Pi: PTT, Squelch, SA818-UART, Status-LEDs), Web-Port (Standard **80**; belegt → Vorschlag 8080), Name des Gateways. Standard-Login **n8schicht / n8schicht** – das Webinterface verlangt beim ersten Login ein eigenes Passwort (oder hier gleich setzen) |
+| 6 **Webinterface** | Web-Port (Standard **80**; belegt → Vorschlag 8080), Name des Gateways. Standard-Login **n8schicht / n8schicht** – das Webinterface verlangt beim ersten Login ein eigenes Passwort (oder hier gleich setzen) |
 | 7 **DB-Crypt** | optional: Datenbank mit SQLCipher verschlüsseln. Der Installer erzeugt ein **Salt**, zeigt es einmal an und lässt es zur Kontrolle eingeben – **aufschreiben!** Geht auch später im Webinterface |
 | 8 **Dienst** | systemd-Dienst mit Watchdog, Update-Auslöser, sudo-Freigaben fürs Webinterface (mit `visudo` geprüft), Keep-Alive, Berechtigungsprüfung; fragt, ob z. B. SvxLink abgeschaltet werden soll, damit nicht zwei Programme dasselbe Funkgerät nutzen |
 
@@ -60,7 +63,7 @@ Alle Einstellungen liegen danach in `/opt/n8gateway/data/gateway.db`.
 3. **🧭 Einrichtung starten** – der Assistent fragt in sechs Schritten:
    - **Funkmodul**: SA818 direkt steuern? **70 cm** (SA818-U, PMR446) oder **2 m** (SA818-V, Freenet); 🔎 Modul suchen liest die Firmware
    - **Kanal**: **Lizenzfrei (Standard)** mit Kanalliste oder **Amateurfunk** mit freier Frequenz; CTCSS, Squelch, Lautstärke
-   - **Interface**: PTT und Squelch über GPIO, CM108 oder seriell – **📌 Belegung übernehmen** für Orange Pi Zero (VoltNode) und Raspberry Pi
+   - **Interface**: PTT und Squelch über GPIO, CM108 oder seriell (mit Platinen-Vorschlag)
    - **FRN**: Rufzeichen, Name, Ort, Server, Raum, E-Mail, Passwort
    - **Fertig**: Zusammenfassung, Warntafel bestätigen, **Speichern und starten**
 
@@ -115,7 +118,6 @@ wenn das Netz über WLAN läuft – der Router 3 Runden nicht antwortet; höchst
 ```bash
 CLI="sudo -u n8gateway env N8G_DB=/opt/n8gateway/data/gateway.db /opt/n8gateway/venv/bin/python -m n8gateway.cli"
 $CLI board            # Platine, GPIO-Chips, serielle Schnittstellen
-$CLI board-preset     # Pinbelegung der erkannten Platine übernehmen (opi-zero = VoltNode, rpi)
 $CLI sa818-scan       # SA818 an allen seriellen Schnittstellen suchen, Firmware lesen, Port speichern
 $CLI sa818-program --verify   # Einstellung prüfen, bei Abweichung schreiben
 $CLI show sa818       # Einstellungen ansehen (Passwörter maskiert)
@@ -140,3 +142,15 @@ einfach laufen (FRN bleibt verbunden).
 Ab Werk liefert das Gateway das Webinterface selbst auf Port 80 aus. Für eine eigene Domain mit Let's Encrypt
 zuerst unter **🌐 Netz, Ports & Domains → 🔌 Ports** den Web-Port z. B. auf **8080** stellen, dann unter
 **🔒 Domains & HTTPS** die Domain anlegen – nginx übernimmt dann Port 80/443.
+
+## Unbeaufsichtigt (`--auto`)
+
+```bash
+sudo N8G_TITLE="Funkgateway" N8G_PORT=80 N8G_PRESET=voltnode ./install.sh --auto
+```
+
+Alle Fragen werden mit der Vorgabe beantwortet (Ausgabe „→ … (automatisch)“), Passwörter bleiben leer (das Webinterface
+verlangt beim ersten Anmelden ein eigenes). Statt nach einem Neustart zu fragen, legt der Installer
+`/var/lib/n8gateway/reboot.request` an. So arbeitet die Ersteinrichtung der Images vom [N8 Image-Builder](IMAGE.md).
+`N8G_PRESET=voltnode` setzt die Belegung des VoltNode-Aufsatzes (SA818 `/dev/ttyS1`, PTT Leitung 7, Squelch Leitung 10,
+Ton über den analogen Codec).

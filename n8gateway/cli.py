@@ -73,8 +73,6 @@ def main() -> int:
     sp = sub.add_parser("sa818-program")
     sp.add_argument("--verify", action="store_true", help="nur prüfen, bei Abweichung schreiben")
     sub.add_parser("board")
-    bp = sub.add_parser("board-preset", help="Vorbelegung (PTT, Squelch, SA818-UART, LEDs) für die Platine übernehmen")
-    bp.add_argument("board", nargs="?", default="auto")
     for c in ("db-status", "db-salt", "db-encrypt", "db-key-recover"):
         sub.add_parser(c)
     b = sub.add_parser("backup")
@@ -92,17 +90,6 @@ def main() -> int:
     from . import n8_dbcrypt
     db = Database(args.db, n8_dbcrypt.load_key(Path(args.db).parent))
 
-    if args.cmd == "board-preset":
-        from .radio import control
-        pre = control.board_preset(args.board)
-        if not pre:
-            print(f"Keine Vorbelegung für {args.board} – Leitungen im Webinterface eintragen", file=sys.stderr)
-            return 1
-        for section in ("radio", "sa818", "display", "leds"):
-            if pre.get(section):
-                db.save_section(section, pre[section])
-        print(f"Übernommen: {pre['title']}")
-        return 0
     if args.cmd == "set":
         if args.section not in DEFAULTS or args.key not in DEFAULTS[args.section]:
             print(f"Unbekannt: {args.section}.{args.key}", file=sys.stderr)

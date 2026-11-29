@@ -27,8 +27,6 @@ Logzeilen; gespeichert in `/tmp/n8gateway-diagnose.txt`, ohne Passwörter.
 | PTT über GPIO tut nichts | falsche **Leitungsnummer** (Raspberry Pi: BCM, Orange Pi: (Bank − A) × 32 + Nummer – Tabelle im Webinterface), Pin gehört zu UART/I2C/SPI, `gpio`-Gruppe fehlt (`--fix-perms`) |
 | CM108-PTT tut nichts | GPIO der Soundkarte (meist 3), `plugdev`-Rechte auf `/dev/hidraw*` (udev-Regel, `--fix-perms`) |
 | Gateway sendet dauernd | Squelch-Logik vertauscht (*invertieren*) oder VOX-Schwelle zu niedrig; *Sende-Höchstdauer* begrenzt das |
-| Status-LED bleibt dunkel | 💡 Status-LEDs → **💡 Test**; Meldung „nicht verfügbar“ = Pin von UART/I2C/SPI oder anderem Dienst belegt; LED verpolt oder *aktiv low* falsch; Vorwiderstand |
-| VoltNode (Orange Pi Zero) sendet nicht / Squelch tot | 📌 **Belegung übernehmen** (PTT Leitung 7, Squelch Leitung 10, beide nicht invertiert); Soundkarte = Codec des Orange Pi |
 | Echo / Ping-Pong | *Sperrzeit nach dem Senden* erhöhen, Squelch-Nachlauf prüfen |
 
 ## Display

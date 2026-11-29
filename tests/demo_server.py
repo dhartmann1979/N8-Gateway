@@ -57,15 +57,8 @@ async def main(port: int) -> None:
     db.save_section("frn", {"server": "127.0.0.1", "port": sim.FRN_PORT, "email": "n8gate@die-n8schicht.de", "password": "x",
                             "callsign": "N8GATE", "op_name": "N8 Gateway Minden", "net": "Krabbelgruppe",
                             "sysman_server": "127.0.0.1", "sysman_port": 20025})
-    from n8gateway.radio import control
-    class DemoLine:                                              # Status-LEDs ohne echte GPIO-Hardware
-        def __init__(self, *a, **k): pass
-        def set(self, on): pass
-        def close(self): pass
-    control.GpioLine = DemoLine
-    pre = control.board_preset("opi-zero")                       # VoltNode-Belegung inkl. Status-LEDs
-    db.save_section("radio", {**pre["radio"], "simulate": True, "rx_name": "Funk"})
-    db.save_section("leds", pre["leds"])
+    db.save_section("radio", {"simulate": True, "ptt_mode": "gpio", "cos_mode": "gpio", "board": "opi-zero", "gpio_ptt_line": 6,
+                              "gpio_cos_line": 7, "rx_name": "Funk"})
     db.save_section("sa818", {"enabled": True, "band": "70cm", "model": "SA818-U", "op": "free", "channel": 1, "port": "/dev/ttyS1",
                               "tx_tone_type": "ctcss", "tx_tone": "88.5", "rx_tone_type": "ctcss", "rx_tone": "88.5",
                               "firmware": "SA818_V4.2", "antenna_ack": os.environ.get("N8G_DEMO_ANT") != "1"})

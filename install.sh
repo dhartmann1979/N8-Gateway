@@ -14,6 +14,10 @@
 #    sudo ./install.sh --hw             UART, I2C und SPI (erneut) einschalten
 #    sudo ./install.sh --wlan           WLAN-Treiber XR819 (Orange Pi Zero) bauen/aktualisieren + Wächter
 #    sudo ./install.sh --diagnose       Fehlerbericht für den Entwickler
+#    sudo ./install.sh --auto           unbeaufsichtigt mit Vorgaben (erster Start eines Images vom N8 Image-Builder)
+#
+#  Unbeaufsichtigt (--auto bzw. N8G_AUTO=1): keine Rückfragen, alle Vorgaben. Optional:
+#    N8G_TITLE="Name"  N8G_PORT=80  N8G_PRESET=voltnode   (siehe image/README.md)
 # =============================================================================
 set -euo pipefail
 
@@ -22,6 +26,8 @@ DATA_DIR="$APP_DIR/data"
 DB="$DATA_DIR/gateway.db"
 SVC_USER="n8gateway"
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+AUTO="${N8G_AUTO:-0}"
+if [[ "${1:-}" == "--auto" ]]; then AUTO=1; shift; fi
 UDEV_RULES=/etc/udev/rules.d/99-n8gateway.rules
 STEPS=8
 # Gruppen für die Funk-Hardware (werden angelegt, falls das System sie nicht kennt)
@@ -39,13 +45,16 @@ ok()    { echo "  ${G}✔${R} $*"; }
 warn()  { echo "  ${Y}⚠${R} $*"; }
 fail()  { echo "  ${E}✖ $*${R}"; exit 1; }
 
+auto_answer() { echo "  ${B}?${R} $1 ${D}→ $2 (automatisch)${R}"; }
 ask() {        # ask VAR "Frage" "Vorgabe"
   local __v="$1" q="$2" def="${3:-}" a
+  if (( AUTO )); then auto_answer "$q" "${def:-leer}"; printf -v "$__v" '%s' "$def"; return 0; fi
   read -r -p "  ${B}?${R} $q ${D}[${def}]${R}: " a 2>/dev/null </dev/tty || true
   printf -v "$__v" '%s' "${a:-$def}"
 }
 ask_secret() { # ask_secret VAR "Frage" (leer erlaubt, wenn $3=optional)
   local __v="$1" q="$2" opt="${3:-}" a
+  if (( AUTO )); then printf -v "$__v" '%s' ""; return 0; fi
   while true; do
     read -r -s -p "  ${B}?${R} $q: " a 2>/dev/null </dev/tty || true; echo
     [[ -n "$a" || "$opt" == "optional" ]] && break
@@ -55,12 +64,14 @@ ask_secret() { # ask_secret VAR "Frage" (leer erlaubt, wenn $3=optional)
 }
 ask_yn() {     # ask_yn "Frage" j|n  -> Rückgabe 0 = ja
   local q="$1" def="${2:-j}" a hint="J/n"
+  if (( AUTO )); then auto_answer "$q" "$([[ "$def" == n ]] && echo nein || echo ja)"; [[ "$def" =~ ^[jJyY] ]]; return; fi
   [[ "$def" == "n" ]] && hint="j/N"
   read -r -p "  ${B}?${R} $q ${D}[$hint]${R}: " a 2>/dev/null </dev/tty || true
   a="${a:-$def}"; [[ "$a" =~ ^[jJyY] ]]
 }
 ask_choice() { # ask_choice VAR "Frage" "Vorgabe" opt1 opt2 ...
   local __v="$1" q="$2" def="$3"; shift 3
+  if (( AUTO )); then auto_answer "$q" "$def"; printf -v "$__v" '%s' "$def"; return 0; fi
   local i=1 o; for o in "$@"; do echo "     ${M}$i)${R} $o"; i=$((i+1)); done
   local a; read -r -p "  ${B}?${R} $q ${D}[$def]${R}: " a 2>/dev/null </dev/tty || true
   printf -v "$__v" '%s' "${a:-$def}"
@@ -135,6 +146,7 @@ detect_board() {
   BOARD_MODEL=$(tr -d '\0' 2>/dev/null </proc/device-tree/model || uname -m)
   case "${BOARD_MODEL,,}" in
     *raspberry*) BOARD=rpi ;;
+    *tinker*|*rk3288*) BOARD=tinker ;;
     *"zero 3"*|*zero3*|*"zero 2"*|*zero2*|*h616*|*h618*) BOARD=opi-zero3 ;;
     *orange*|*xunlong*) BOARD=opi-zero ;;
     *) BOARD=other ;;
@@ -167,30 +179,56 @@ hw_rpi() {
   modprobe i2c-dev 2>/dev/null || true
   ok "Raspberry Pi: UART (/dev/serial0), I2C-1 und SPI-0 eingeschaltet ($cfg)"
 }
-hw_sunxi() {
-  local env="" prefix overlays o cur
+overlay_dir() {   # Verzeichnis mit den Overlays des Kernels (DietPi: /boot/dtb/[allwinner/]overlay)
+  local d
+  for d in /boot/dtb/allwinner/overlay /boot/dtb/overlay /boot/dtb/rockchip/overlay; do [[ -d $d ]] && { echo "$d"; return; }; done
+}
+pick_overlay() {  # pick_overlay PREFIX KANDIDAT… – erstes Overlay, das es im Kernel gibt (sonst der erste Name)
+  local pre="$1" dir o; shift; dir=$(overlay_dir)
+  for o in "$@"; do [[ -n $dir && -e "$dir/$pre-$o.dtbo" ]] && { echo "$o"; return; }; done
+  echo "$1"
+}
+hw_env_overlays() {   # hw_env_overlays PREFIX "overlay …" [param=wert …] – trägt Overlays in dietpiEnv/armbianEnv ein
+  local prefix="$1" overlays="$2" env="" o cur kv; shift 2
   for f in /boot/dietpiEnv.txt /boot/armbianEnv.txt /boot/orangepiEnv.txt; do [[ -f $f ]] && { env=$f; break; }; done
-  if [[ "$BOARD" == opi-zero3 ]]; then
-    prefix=sun50i-h616; overlays="uart5 i2c3 spi1-cs1-spidev"
-  else
-    prefix=sun8i-h3; overlays="uart1 i2c0 spi-spidev"
-  fi
   if [[ -z $env ]]; then
     warn "Keine dietpiEnv.txt/armbianEnv.txt – bitte UART, I2C und SPI mit dietpi-config bzw. armbian-config einschalten ($overlays)"
-    return 0
+    return 1
   fi
   cp -n "$env" "$env.n8g-orig" 2>/dev/null || true
-  grep -q '^overlay_prefix=' "$env" || { echo "overlay_prefix=$prefix" >> "$env"; REBOOT_NEEDED=1; }
+  cur=$(sed -n 's/^overlay_prefix=//p' "$env" | head -1)
+  if [[ " $cur " != *" $prefix "* ]]; then
+    if grep -q '^overlay_prefix=' "$env"; then sed -i "s|^overlay_prefix=.*|overlay_prefix=${cur:+$cur }$prefix|" "$env"; else echo "overlay_prefix=$prefix" >> "$env"; fi
+    REBOOT_NEEDED=1
+  fi
   cur=$(sed -n 's/^overlays=//p' "$env" | head -1)
   for o in $overlays; do
     [[ " $cur " == *" $o "* ]] || { cur="${cur:+$cur }$o"; REBOOT_NEEDED=1; }
   done
   if grep -q '^overlays=' "$env"; then sed -i "s|^overlays=.*|overlays=$cur|" "$env"; else echo "overlays=$cur" >> "$env"; fi
-  [[ "$overlays" == *spidev* ]] && { cfg_line "$env" "param_spidev_spi_bus=1" && REBOOT_NEEDED=1 || true; }
+  for kv in "$@"; do cfg_line "$env" "$kv" && REBOOT_NEEDED=1 || true; done
   grep -qx i2c-dev /etc/modules 2>/dev/null || echo i2c-dev >> /etc/modules
   modprobe i2c-dev 2>/dev/null || true
-  ok "Orange Pi: Overlays ${overlays} in $env eingetragen"
-  [[ "$BOARD" == opi-zero3 ]] && warn "Zero 2/3: Overlay-Namen je nach Image verschieden – nach dem Neustart mit „ls /dev/ttyS* /dev/i2c-* /dev/spidev*“ prüfen, sonst in dietpi-config einschalten"
+  HW_ENV=$env
+}
+hw_sunxi() {
+  local overlays
+  if [[ "$BOARD" == opi-zero3 ]]; then
+    # Zero 2 / Zero 3 (H616/H618): Namen unterscheiden sich je nach Kernel – vorhandenes Overlay nehmen
+    overlays="$(pick_overlay sun50i-h616 uart5) $(pick_overlay sun50i-h616 i2c3-ph i2c3) $(pick_overlay sun50i-h616 spidev1_1 spi1-cs1-spidev spidev1_0 spi-spidev)"
+    hw_env_overlays sun50i-h616 "$overlays" || return 0
+    grep -q '^overlay_path=' "$HW_ENV" || echo "overlay_path=allwinner" >> "$HW_ENV"
+    ok "Orange Pi Zero 2/3: Overlays ${overlays} in $HW_ENV eingetragen (UART5 Pin 8/10, I2C3 Pin 3/5, SPI1 Pin 19/21/23/24)"
+  else
+    overlays="uart1 i2c0 spi-spidev"
+    hw_env_overlays sun8i-h3 "$overlays" "param_spidev_spi_bus=1" || return 0
+    ok "Orange Pi Zero: Overlays ${overlays} in $HW_ENV eingetragen (UART1 Pin 8/10, I2C0 Pin 3/5, SPI1 Pin 19/21/23/24)"
+  fi
+  return 0
+}
+hw_rockchip() {   # ASUS Tinker Board / S (RK3288): UART1 Pin 8/10, I2C1 Pin 3/5, SPI2 Pin 19/21/23/24 – Konsole bleibt auf UART2
+  hw_env_overlays rockchip "uart1 i2c1 spi2 spidev2" || return 0
+  ok "Tinker Board: Overlays uart1 i2c1 spi2 spidev2 in $HW_ENV eingetragen (SA818 an /dev/ttyS1)"
   return 0
 }
 setup_hw() {
@@ -199,6 +237,7 @@ setup_hw() {
   case "$BOARD" in
     rpi) hw_rpi ;;
     opi-zero|opi-zero3) hw_sunxi ;;
+    tinker) hw_rockchip ;;
     *) info "Unbekannte Platine – UART, I2C und SPI bitte selbst einschalten (z. B. dietpi-config → Advanced Options)" ;;
   esac
   return 0
@@ -485,6 +524,21 @@ repair_perms() {   # prüfen → gezielt korrigieren → erneut prüfen; Rückga
 
 cli() { (cd "$APP_DIR" && runuser -u "$SVC_USER" -- env N8G_DB="$DB" ${N8G_DBSALT:+N8G_DBSALT="$N8G_DBSALT"} "$APP_DIR/venv/bin/python" -m n8gateway.cli "$@"); }
 setcfg() { cli set "$1" "$2" "$3" >/dev/null; }
+# Vorgaben für bekannte Platinen-Aufsätze (nur bei der Neueinrichtung; alles bleibt im Webinterface änderbar)
+apply_preset() {
+  case "${1:-}" in
+    "") return 0 ;;
+    voltnode)   # VoltNode (SA818-Aufsatz für den Orange Pi Zero, github.com/dhartmann1979/VoltNode)
+      setcfg radio board opi-zero
+      setcfg sa818 port /dev/ttyS1
+      setcfg radio ptt_mode gpio;  setcfg radio gpio_ptt_line 7;  setcfg radio gpio_ptt_invert false   # Pin 12 = PA7, aktiv high
+      setcfg radio cos_mode gpio;  setcfg radio gpio_cos_line 10; setcfg radio gpio_cos_invert false   # Pin 26 = PA10, aktiv high
+      setcfg radio gpio_cos_pull none
+      setcfg radio audio_in "plughw:CARD=Codec,DEV=0"; setcfg radio audio_out "plughw:CARD=Codec,DEV=0"   # analoger Codec (MIC1 / LINEOUT)
+      ok "Vorgabe VoltNode: SA818 an /dev/ttyS1, PTT Pin 12 (PA7), Squelch Pin 26 (PA10), Ton über den analogen Codec" ;;
+    *) warn "Unbekannte Vorgabe „$1“ – ignoriert" ;;
+  esac
+}
 
 # Aus dem Webinterface (sudo) läuft das in der Sandbox des Dienstes: ProtectSystem=full macht /etc und /usr schreibgeschützt,
 # das erbt auch sudo. Root-Aufgaben deshalb als eigener kurzlebiger systemd-Dienst außerhalb der Sandbox neu starten
@@ -551,7 +605,7 @@ if [[ "${1:-}" == "--diagnose" ]]; then
   echo; echo "(gespeichert in /tmp/n8gateway-diagnose.txt – enthält keine Passwörter)"; exit 0
 fi
 
-[[ "${N8G_UPDATE:-0}" == "1" ]] || clear || true
+[[ "${N8G_UPDATE:-0}" == "1" || "$AUTO" == "1" ]] || clear || true
 cat <<BANNER
 ${C}${B}
      _   _  ___      ____       _
@@ -675,19 +729,17 @@ if [[ "$MODE" == "neu" ]]; then
 step 6 "Webinterface und Superadmin"
 FREE=80; while ss -ltn "( sport = :$FREE )" 2>/dev/null | grep -q LISTEN; do [[ $FREE == 80 ]] && FREE=8080 || FREE=$((FREE+1)); done
 [[ $FREE -ne 80 ]] && warn "Port 80 ist belegt (z. B. lighttpd/nginx von DietPi) – Vorschlag: $FREE"
+if [[ -n "${N8G_PORT:-}" ]] && ! ss -ltn "( sport = :$N8G_PORT )" 2>/dev/null | grep -q LISTEN; then FREE=$N8G_PORT; fi
 ask WEB_PORT "Web-Port für das Webinterface" "$FREE"
 if (( WEB_PORT < 1024 )) && ss -ltn "( sport = :$WEB_PORT )" 2>/dev/null | grep -q LISTEN; then
   warn "Port $WEB_PORT ist bereits belegt – nehme $FREE"; WEB_PORT=$FREE
 fi
 (( WEB_PORT < 1024 )) && info "Port $WEB_PORT < 1024: der Dienst erhält dafür nur das Recht CAP_NET_BIND_SERVICE (kein root)"
-ask TITLE "Name des Gateways (Titel im Webinterface)" "N8 Gateway"
+ask TITLE "Name des Gateways (Titel im Webinterface)" "${N8G_TITLE:-N8 Gateway}"
 setcfg general web_port "$WEB_PORT"; setcfg general title "$TITLE"; setcfg general server_name "$(hostname -f 2>/dev/null || hostname)"
 setcfg general setup_done false
 [[ -n "$BOARD" ]] && setcfg radio board "$BOARD"
-# Neuinstallation: PTT, Squelch, SA818-UART und Status-LEDs für die Platine vorbelegen (Orange Pi Zero = VoltNode-Belegung)
-if [[ "$MODE" == "neu" && ( "$BOARD" == "opi-zero" || "$BOARD" == "rpi" ) ]]; then
-  cli board-preset "$BOARD" >/dev/null && ok "Pinbelegung für $BOARD vorbelegt (PTT, Squelch, SA818, Status-LEDs) – änderbar unter ⚙️ Admin" || true
-fi
+apply_preset "${N8G_PRESET:-}"
 echo
 info "${B}Adminportal${R}: Standard-Login ist ${B}n8schicht / n8schicht${R} (Superadmin) – beim ersten Login muss es geändert werden."
 if ask_yn "Jetzt schon ein eigenes Passwort für n8schicht setzen?" n; then
@@ -802,6 +854,8 @@ echo "    Doku:        https://github.com/dhartmann1979/N8-Gateway"
 if (( REBOOT_NEEDED )); then
   echo
   warn "UART/I2C/SPI bzw. der WLAN-Treiber wurden eingerichtet – damit das wirkt, ist ein ${B}Neustart${R} nötig."
-  if [[ "${N8G_UPDATE:-0}" != "1" ]] && ask_yn "Jetzt neu starten?" j; then reboot; fi
+  if (( AUTO )); then
+    mkdir -p /var/lib/n8gateway; touch /var/lib/n8gateway/reboot.request   # Ersteinrichtung startet selbst neu, wenn DietPi fertig ist
+  elif [[ "${N8G_UPDATE:-0}" != "1" ]] && ask_yn "Jetzt neu starten?" j; then reboot; fi
 fi
 echo

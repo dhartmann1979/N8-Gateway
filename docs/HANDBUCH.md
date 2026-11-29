@@ -8,7 +8,7 @@ Links steht das **Baum-Menü** wie in allen N8-Systemen:
 
 | Gruppe | Seiten |
 |---|---|
-| 📡 **Betrieb** | 🏠 Allgemein · 🧭 Einrichtung · 🔀 Betriebsart & Routing · 🌐 FRN · 📻 Funkgerät & Interface · 📡 SA818 Funkmodul · 🎙️ VOX & Kennung · 💡 Status-LEDs · 🎚️ Audio & AGC |
+| 📡 **Betrieb** | 🏠 Allgemein · 🧭 Einrichtung · 🔀 Betriebsart & Routing · 🌐 FRN · 📻 Funkgerät & Interface · 📡 SA818 Funkmodul · 🎙️ VOX & Kennung · 🎚️ Audio & AGC |
 | 🖥️ **Display** | 🔌 Hardware · 🎨 Stil & Optik |
 | 👥 **Benutzer & Zugang** | Benutzer · Sitzungen · Protokoll |
 | 🎨 **Darstellung** | Aussehen (N8 Theme) |
@@ -18,6 +18,9 @@ Links steht das **Baum-Menü** wie in allen N8-Systemen:
 Alle Werte liegen in SQLite (`/opt/n8gateway/data/gateway.db`, mit DB-Crypt verschlüsselt). Passwörter werden nie im
 Klartext angezeigt (Feld leer lassen = unverändert).
 
+> 💾 Neu einrichten ohne Shell: **[N8 Image-Builder](IMAGE.md)** – fertiges SD-Karten-Image für Orange Pi Zero,
+> Raspberry Pi und Tinker Board.
+
 ## Inhalt
 
 - [⚠️ Warntafel: nie ohne Antenne senden](#️-warntafel-nie-ohne-antenne-senden)
@@ -26,9 +29,7 @@ Klartext angezeigt (Feld leer lassen = unverändert).
 - [📡 SA818 Funkmodul](#-sa818-funkmodul)
 - [📻 Funkgerät & Interface](#-funkgerät--interface)
 - [🔌 Anschluss am 40-Pin-Header](#-anschluss-am-40-pin-header)
-- [🧷 Orange Pi Zero mit VoltNode-Belegung](#-orange-pi-zero-mit-voltnode-belegung)
 - [🎙️ VOX & Kennung](#️-vox--kennung)
-- [💡 Status-LEDs](#-status-leds)
 - [🖥️ Display](#️-display)
 - [🎚️ Audio & AGC](#️-audio--agc)
 - [🌐 FRN](#-frn)
@@ -173,12 +174,22 @@ beim Senden (eigene Versorgung oder kräftiger 5-V-Pin über Regler).
 |---|---|---|---|---|
 | RXD | UART vom Gateway | Pin 8 (TXD, GPIO14) | Pin 8 (UART1 TX, PG6) | Pin 8 (UART5 TX, PH2) |
 | TXD | UART zum Gateway | Pin 10 (RXD, GPIO15) | Pin 10 (UART1 RX, PG7) | Pin 10 (UART5 RX, PH3) |
-| PTT | Senden (LOW = senden) | Pin 32 (GPIO12), *invertieren* an | Pin 12 (PA7 = 7) – VoltNode, über Transistor | z. B. Pin 7 (PC9 = 73) |
-| SQ | Squelch (LOW = Empfang) | Pin 36 (GPIO16), *invertieren* an | Pin 26 (PA10 = 10) – VoltNode, über Transistor | z. B. Pin 11 (PC6 = 70) |
+| PTT | Senden (LOW = senden) | z. B. Pin 32 (GPIO12) | z. B. Pin 12 (PA7 = 7) | z. B. Pin 7 (PC9 = 73) |
+| SQ | Squelch (LOW = Empfang) | z. B. Pin 36 (GPIO16) | z. B. Pin 22 (PA2 = 2) | z. B. Pin 11 (PC6 = 70) |
 | AF_OUT | NF zum Mikrofoneingang der USB-Soundkarte | – | – | – |
 | MIC_IN | NF vom Kopfhörerausgang der USB-Soundkarte (über Spannungsteiler) | – | – | – |
 | H/L | Leistung (offen = hoch, GND = niedrig) | – | – | – |
 | PD | Power-Down (HIGH = an) | 3,3 V | 3,3 V | 3,3 V |
+
+**VoltNode** (SA818-Aufsatz für den Orange Pi Zero, [github.com/dhartmann1979/VoltNode](https://github.com/dhartmann1979/VoltNode)):
+UART1 an Pin 8/10 (`/dev/ttyS1`), **PTT an Pin 12 (PA7 = Leitung 7)** und **Squelch an Pin 26 (PA10 = Leitung 10)**,
+beide über Transistorstufen und damit **aktiv high** (nicht invertieren). Ton über den analogen Codec des Orange Pi Zero
+(Line-Out → MIC_IN, AF_OUT → MIC1), keine USB-Soundkarte nötig. Diese Werte setzt die Vorbelegung „VoltNode“ im
+[Image-Builder](IMAGE.md) bzw. `N8G_PRESET=voltnode` im Installer.
+
+**ASUS Tinker Board / S:** SA818 an UART1 Pin 8/10 (`/dev/ttyS1`), I2C1 Pin 3/5, SPI2 Pin 19/21/23/24; die serielle
+Konsole bleibt auf UART2 (Pin 32/33). Jede GPIO-Bank ist ein eigener `gpiochip`, Leitung = Gruppe × 8 + Nummer
+(z. B. GPIO5_B2 = gpiochip5, Leitung 10).
 
 **Leitungsnummer:** Raspberry Pi = BCM-Nummer. Orange Pi: (Bank − A) × 32 + Nummer, z. B. PA7 = 7, PG6 = 6 × 32 + 6 = 198,
 PC9 = 2 × 32 + 9 = 73. Die Tabelle im Webinterface rechnet das für jeden Pin aus. Pins von UART, I2C und SPI nicht für
@@ -186,32 +197,6 @@ PTT/Squelch verwenden.
 
 **Display:** I2C an Pin 3 (SDA) und 5 (SCL), 3,3 V an Pin 1, GND an Pin 6. SPI an Pin 19 (MOSI), 23 (SCLK), 24 (CE0)
 plus DC und RST an freie GPIOs (Standard 24/25 = Raspberry Pi Pin 18/22).
-
-### 📌 Belegung übernehmen
-
-Für den **Orange Pi Zero** (VoltNode-Belegung, siehe unten) und den **Raspberry Pi** gibt es eine fertige Vorbelegung:
-PTT, Squelch, SA818-UART, I2C-Bus fürs Display und die Status-LEDs. Der Installer setzt sie bei einer Neuinstallation von
-selbst, der Assistent bietet sie im Schritt *Interface* an, und unter 📻 Funkgerät & Interface bzw. 💡 Status-LEDs steht
-der Knopf **📌 Belegung übernehmen**. Danach ist jede Leitung weiter frei einstellbar – auf dem Raspberry Pi kann jeder
-freie GPIO für PTT, Squelch und LEDs genommen werden. Konsole: `$CLI board-preset` (erkannte Platine) oder
-`$CLI board-preset rpi`.
-
-## 🧷 Orange Pi Zero mit VoltNode-Belegung
-
-Die Vorbelegung für den Orange Pi Zero folgt der Platine **[VoltNode](https://github.com/dhartmann1979/VoltNode)**
-(SA818-Platine, die auf den Orange Pi Zero gesteckt wird; Belegung wie bei SVXLink/ROLink). Damit läuft eine VoltNode ohne
-weitere Einstellungen:
-
-| Signal | Header-Pin | Leitung | Schaltung auf der VoltNode | Einstellung |
-|---|---|---|---|---|
-| PTT | 12 (PA7) | 7 | NPN-Transistor zieht PTT des SA818 auf GND, Hardware-LED „TX“ | GPIO, nicht invertiert (HIGH = senden) |
-| Squelch (COS) | 26 (PA10) | 10 | PNP-Transistor am SQ-Ausgang, 10 kΩ nach GND, Hardware-LED „RX“ | GPIO, nicht invertiert (HIGH = Empfang), Pull-down |
-| SA818 RXD/TXD | 8 / 10 | UART1 | direkt | `/dev/ttyS1`, 9600 Baud |
-| NF Funk → Gateway | Audio-Stiftleiste MIC1P | – | AF_OUT über Koppelkondensator | Soundkarte des Orange Pi (Codec) |
-| NF Gateway → Funk | Audio-Stiftleiste LINEOUT_R | – | über Spannungsteiler an MIC_IN | Soundkarte des Orange Pi (Codec) |
-| Status-LEDs | 7 (PA6), 16 (PA19), 18 (PA18) | 6, 19, 18 | an freien Pins nachrüsten (LED + 330 Ω nach GND) | Betrieb (Herzschlag), FRN, Fehler |
-
-I2C0 an Pin 3/5 bleibt frei fürs OLED (I2C-Bus **0**).
 
 ## 🎙️ VOX & Kennung
 
@@ -223,36 +208,6 @@ Funkgerät lauter als die **VOX-Schwelle** (dBFS) ist, mit **Ansprechzeit** und 
 
 **Kennung:** optional das Rufzeichen in Morse (CW) aufs Funkgerät, *Alle … Minuten* / *Nur nach Betrieb*, Tempo (WpM),
 Tonhöhe, Pegel. Leer = FRN-Rufzeichen. **📢 Kennung jetzt senden** (mit Warntafel).
-
-## 💡 Status-LEDs
-
-![Status-LEDs](screenshots/admin-status-leds.png)
-
-Bis zu **8 LEDs** an freien GPIO-Pins. Jede LED bekommt eine **Funktion**, eine **Leitung** (GPIO-Nummer wie bei
-PTT/Squelch; −1 = nur in der Oberfläche) und die **Logik** (*aktiv low*, wenn die LED zwischen 3,3 V und Pin hängt).
-LED immer mit Vorwiderstand (330 Ω–1 kΩ) anschließen, ein GPIO liefert höchstens wenige mA.
-
-| Funktion | Leuchtet … |
-|---|---|
-| Betrieb / Betrieb (Herzschlag) | dauernd bzw. zweimal kurz pro Sekunde, solange das Gateway läuft |
-| Senden (PTT) | während das Gateway das Funkgerät tastet |
-| Empfang (Squelch offen) | solange der Squelch offen ist |
-| FRN verbunden | an = verbunden, blinkt = verbindet gerade |
-| Funkseite bereit | an = Soundkarte und Steuerleitungen bereit, blinkt = startet bzw. offline |
-| SA818 in Ordnung | an = Modul geprüft, blinkt = Fehler, flackert = Prüfung läuft |
-| **RS232-/Seriell-Interface** | an = Schnittstelle offen, flackert bei PTT/Squelch über RTS/DTR/CTS …, blinkt = Fehler |
-| **CM108-Soundkarte** | an = CM108 bereit, flackert bei PTT/Squelch über die Soundkarte, blinkt = Fehler |
-| GPIO-Interface | wie oben, für PTT/Squelch über GPIO |
-| Fehler | eine Verbindung ist länger als *Fehler-LED nach … s* weg, Interface- oder Display-Fehler |
-| Antenne nicht bestätigt | blinkt, bis die Warntafel bestätigt ist |
-
-**💡 Test** lässt eine LED 3 s leuchten. Die Seite warnt, wenn eine Leitung schon für PTT, Squelch oder das Display belegt
-ist oder zu UART/I2C/SPI gehört. Gespeicherte Änderungen wirken sofort, ohne Neustart.
-
-Dieselben Zustände zeigt die **Live-Ansicht** oben rechts im Funkgerät (RS232, CM108, GPIO, ERR – nur die Interfaces, die
-tatsächlich benutzt werden):
-
-![LEDs in der Live-Ansicht](screenshots/live-leds.png)
 
 ## 🖥️ Display
 

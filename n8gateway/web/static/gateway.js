@@ -292,12 +292,6 @@ function renderOnAir() {
   led('ledSql', ports.radio?.cos ? 'on m' : ports.radio?.cos_raw ? 'on a' : '');
   ORDER.forEach(k => { const p = ports[k] || {}; led('led' + k[0].toUpperCase() + k.slice(1), !p.enabled ? 'dim' : p.online ? 'on g' : 'on r'); });
   const sa = ports.radio?.sa818; led('ledSa', !sa ? 'dim' : sa.ok ? 'on g' : sa.ok === false ? 'on r' : 'on a');
-  // Status-LEDs (gleiche Zustände wie an den GPIO-LEDs): RS232, CM108, GPIO, Fehler – an = bereit, flackert = PTT/Squelch, blinkt rot = Fehler
-  const ls = S.state?.leds?.state || {};
-  const ifc = v => v === 'on' ? 'on g' : v === 'fast' ? 'on b fast' : v === 'blink' ? 'on r blink' : 'dim';
-  led('ledSer', ifc(ls.serial)); led('ledCm', ifc(ls.cm108)); led('ledGpio', ifc(ls.gpio));
-  led('ledErr', ls.error === 'on' ? 'on r' : '');
-  ['ledSer', 'ledCm', 'ledGpio'].forEach(id => { const e = $('#' + id); if (e) e.hidden = !ls[{ ledSer: 'serial', ledCm: 'cm108', ledGpio: 'gpio' }[id]] || ls[{ ledSer: 'serial', ledCm: 'cm108', ledGpio: 'gpio' }[id]] === 'off'; });
   if (!a) {
     box.classList.remove('live');
     $('#stActive').textContent = '–';
@@ -645,7 +639,6 @@ const SCHEMA = {
   radio: { title: '📻 Funkgerät & Interface', custom: renderRadio },
   sa818: { title: '📡 SA818 Funkmodul', custom: renderSa818 },
   vox: { title: '🎙️ VOX & Kennung', custom: renderVox },
-  leds: { title: '💡 Status-LEDs', custom: renderLeds },
   'disp-hw': { title: '🔌 Hardware', custom: renderDisplayHw },
   'disp-style': { title: '🎨 Stil & Optik', custom: renderDisplayStyle },
   appearance: { title: '🎨 Aussehen', custom: renderAppearance },
@@ -664,7 +657,7 @@ const SCHEMA = {
   'sys-crashes': { title: '💥 Abstürze', custom: () => sysView('crashes') },
 };
 // Admin-Menü: derselbe Baum wie in allen N8-Systemen (N8 Kit) – Betrieb · Display · Benutzer & Zugang · Darstellung · Netz & Domains · System
-const ADMIN_GROUPS = [['betrieb', ['general', 'setup', 'routes', 'frn', 'radio', 'sa818', 'vox', 'leds', 'audio']], ['display', ['disp-hw', 'disp-style']], ['zugang', ['users', 'sessions', 'audit']], ['darstellung', ['appearance']],
+const ADMIN_GROUPS = [['betrieb', ['general', 'setup', 'routes', 'frn', 'radio', 'sa818', 'vox', 'audio']], ['display', ['disp-hw', 'disp-style']], ['zugang', ['users', 'sessions', 'audit']], ['darstellung', ['appearance']],
   ['netz', ['ports', 'domains']], ['system', ['system', 'sys-dbcrypt', 'sys-update', 'sys-services', 'sys-perms', 'sys-keepalive', 'sys-crashes', 'backup']]];
 const GROUP_LABELS = { display: '🖥️ Display' };
 const ADMIN_OLD = { update: 'sys-update' };
@@ -1157,78 +1150,6 @@ async function renderAppearance() {
 /* ====================================================================== N8 Gateway: Funk, SA818, Display, DB-Crypt, Einrichtung */
 const ANT_TEXT = 'Nie ohne Antenne senden! Ein SA818/SA868 oder Funkgerät ohne Antenne oder Dummy-Load kann beim Senden in Sekunden die Endstufe zerstören.';
 // ⚠️ Warntafel – überall, wo gesendet werden kann (Einrichtung, SA818-Seite, PTT-Test)
-/* ---------- 💡 Status-LEDs an GPIO – jede LED mit freier Funktion, Leitung und Logik; ohne Leitung nur in der Oberfläche ---------- */
-const LED_CLS = { on: 'on g', blink: 'on a blink', fast: 'on b fast', beat: 'on g pulse', off: '' };
-function ledCls(func, v) {
-  if (v === 'off' || !v) return '';
-  if (func === 'error' || func === 'antenna') return 'on r' + (v === 'blink' ? ' blink' : '');
-  if (func === 'tx') return 'on r';
-  if (func === 'rx') return 'on m';
-  if (['serial', 'cm108', 'gpio', 'sa818'].includes(func) && v === 'blink') return 'on r blink';
-  return LED_CLS[v] || '';
-}
-async function applyBoardPreset(board, after) {
-  if (!confirm('Pinbelegung für diese Platine übernehmen? PTT, Squelch, SA818-UART und Status-LEDs werden überschrieben.')) return;
-  try {
-    const r = await api('/api/admin/board-preset', { method: 'POST', body: { board } });
-    toast('📌 ' + r.title + ' übernommen'); $('#restartBanner').hidden = false;
-    S.cfg = (await api('/api/admin/config')).config; if (after) after(r);
-  } catch (e) { toast('⚠️ ' + e.message); }
-}
-function presetButton(dev, board) {
-  const key = board === 'auto' ? dev.detected?.board : board, title = dev.presets?.[key];
-  return title ? `<button class="btn secondary" type="button" data-preset="${esc(key)}">📌 Belegung übernehmen: ${esc(title)}</button>` : '';
-}
-async function renderLeds() {
-  let d = {}; try { d = await api('/api/admin/leds'); } catch (e) { toast(e.message); return; }
-  const c = S.cfg.leds, rc = S.cfg.radio, det = d.detected || {};
-  const bkey = rc.board === 'auto' ? det.board : rc.board, board = d.boards?.[bkey];
-  const fopts = v => Object.entries(d.funcs).map(([k, l]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(l)}</option>`).join('');
-  const rows = d.slots.map(s => `<tr data-slot="${s.slot}">
-      <td><span class="led ${ledCls(s.func, s.state)}" id="lv${s.slot}"><i></i>${s.slot}</span></td>
-      <td><select id="lf${s.slot}">${fopts(s.func)}</select></td>
-      <td><input type="number" id="ll${s.slot}" value="${s.line}" min="-1" max="1023" style="width:90px"></td>
-      <td><label class="switch"><input type="checkbox" id="li${s.slot}" ${s.invert ? 'checked' : ''}><span></span>aktiv low</label></td>
-      <td><input type="text" id="ln${s.slot}" value="${esc(s.name)}" placeholder="z. B. Pin 29 grün"></td>
-      <td>${s.hw ? '🟢 GPIO' : s.line >= 0 && c.enabled ? '🔴' : '<small>nur Oberfläche</small>'} <button class="btn secondary" type="button" data-test="${s.slot}">💡 Test</button></td></tr>`).join('');
-  const ledLines = Object.fromEntries(d.slots.filter(s => s.func !== 'off' && s.line >= 0).map(s => [s.line, s]));
-  const pins = board?.pins?.length ? `<table class="tbl pin-tbl"><thead><tr><th>Pin</th><th>Leitung</th><th>Hinweis</th></tr></thead><tbody>${board.pins.map(([pin, line, note]) => {
-      const l = ledLines[line], ptt = rc.ptt_mode === 'gpio' && line == rc.gpio_ptt_line, sql = rc.cos_mode === 'gpio' && line == rc.gpio_cos_line;
-      return `<tr ${l || ptt || sql ? 'class="hl"' : ''}><td class="num">${pin}</td><td><code>${line}</code>${ptt ? ' <span class="badge tx">PTT</span>' : ''}${sql ? ' <span class="badge rx">SQL</span>' : ''}${l ? ` <span class="badge">LED ${l.slot}</span>` : ''}</td><td>${esc(note)}</td></tr>`; }).join('')}</tbody></table>` : '';
-  $('#adminBody').innerHTML = `<h2 class="section-header">💡 Status-LEDs</h2>
-    <p class="intro">LEDs an freien GPIO-Pins zeigen Betrieb, Senden, Empfang, FRN, die Interfaces (<b>RS232</b>, <b>CM108</b>, GPIO), das SA818 und Fehler – dieselben Zustände leuchten oben in der Live-Ansicht.
-      Jede LED: Funktion, <b>Leitung</b> (GPIO-Nummer wie bei PTT/Squelch, −1 = nur in der Oberfläche) und Logik. LED mit Vorwiderstand (z. B. 330 Ω) zwischen Pin und GND, bei „aktiv low“ zwischen 3,3 V und Pin.</p>
-    <div class="kv-strip">🖥️ <b>${esc(det.model || '–')}</b> · ${esc(board?.title || bkey || '–')} · ${c.enabled ? '🟢 eingeschaltet' : '○ aus'}</div>
-    ${(d.errors || []).concat(d.conflicts || []).map(e => `<div class="banner warn">⚠️ <span class="grow">${esc(e)}</span></div>`).join('')}
-    <div class="form">
-      ${fieldHtml('leds', F('enabled', 'Status-LEDs an GPIO schalten', 'bool'), c.enabled)}
-      ${fieldHtml('leds', F('gpio_chip', 'GPIO-Chip', 'text', { help: 'auto = Chip mit den Header-Pins' }), c.gpio_chip)}
-      ${fieldHtml('leds', F('error_after_s', 'Fehler-LED nach … s Verbindungsausfall', 'number'), c.error_after_s)}
-    </div>
-    <div class="card" style="overflow-x:auto"><table class="tbl led-tbl"><thead><tr><th></th><th>Funktion</th><th>Leitung</th><th>Logik</th><th>Bezeichnung</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="form-actions">${presetButton(d, rc.board)}<button class="btn" id="saveBtn">💾 Speichern</button></div>
-    <h2 class="section-header">🔆 Alle Zustände (live)</h2>
-    <div class="led-grid" id="ledAll">${d.ui.map(f => `<span class="led ${ledCls(f, d.state[f])}" data-f="${f}"><i></i>${esc(d.funcs[f].split(' (')[0])}</span>`).join('')}</div>
-    <p class="intro">Blinkt langsam = verbindet bzw. Fehler am Interface, flackert = PTT oder Squelch über dieses Interface, Herzschlag = Gateway läuft.</p>
-    ${pins ? `<h2 class="section-header">📌 Pinbelegung ${esc(board.title)}</h2><p class="intro">${esc(board.hint || '')}</p><div class="card">${pins}</div>` : ''}`;
-  $('#saveBtn').onclick = async () => {
-    const v = { enabled: $('#f_leds_enabled').checked, gpio_chip: $('#f_leds_gpio_chip').value, error_after_s: $('#f_leds_error_after_s').value };
-    d.slots.forEach(s => { const i = s.slot; v[`led${i}_func`] = $('#lf' + i).value; v[`led${i}_line`] = $('#ll' + i).value; v[`led${i}_invert`] = $('#li' + i).checked; v[`led${i}_name`] = $('#ln' + i).value; });
-    try { await api('/api/admin/config', { method: 'POST', body: { leds: v } }); toast('✅ Gespeichert – LEDs neu geschaltet'); S.cfg = (await api('/api/admin/config')).config; setTimeout(renderLeds, 400); }
-    catch (e) { toast('⚠️ ' + e.message); }
-  };
-  $$('[data-test]').forEach(b => b.onclick = async () => { const r = await api('/api/admin/leds/test', { method: 'POST', body: { slot: Number(b.dataset.test) } });
-    toast(r.hw ? '💡 LED ' + b.dataset.test + ' leuchtet 3 s' : 'LED ' + b.dataset.test + ' ist nicht an einen GPIO geschaltet (speichern, eingeschaltet?)'); });
-  $$('[data-preset]').forEach(b => b.onclick = () => applyBoardPreset(b.dataset.preset, () => renderLeds()));
-  clearInterval(S.ledTimer);
-  S.ledTimer = setInterval(async () => {
-    if (S.adminSec !== 'leds' || !$('#ledAll')) { clearInterval(S.ledTimer); return; }
-    try { const x = await api('/api/admin/leds');
-      x.slots.forEach(s => { const e = $('#lv' + s.slot); if (e) e.className = 'led ' + ledCls(s.func, s.state); });
-      $$('#ledAll [data-f]').forEach(e => { e.className = 'led ' + ledCls(e.dataset.f, x.state[e.dataset.f]); }); } catch { /* weiter */ }
-  }, 1000);
-}
-
 function antennaPanel(extra = '') {
   return `<div class="antenna-warn big" role="alert"><div class="aw-sign">⚠️</div><div class="grow"><b>Nie ohne Antenne senden!</b>
     <span>Ein SA818/SA868 oder Funkgerät ohne Antenne oder Dummy-Load kann beim Senden in Sekunden die Endstufe zerstören.
@@ -1268,7 +1189,7 @@ const RADIO_FIELDS = [
   F('cm108_gpio', 'CM108 PTT-GPIO', 'select', { options: [[1, 'GPIO1'], [2, 'GPIO2'], [3, 'GPIO3 (üblich)'], [4, 'GPIO4']] }), F('cm108_ptt_invert', 'CM108-PTT invertieren', 'bool'),
   F('cm108_cos', 'CM108 Squelch-Eingang', 'select', { options: [['voldn', 'Volume- (üblich)'], ['volup', 'Volume+'], ['mute', 'Mute'], ['gpio1', 'GPIO1'], ['gpio2', 'GPIO2'], ['gpio4', 'GPIO4']] }),
   F('cm108_cos_invert', 'CM108-Squelch invertieren', 'bool'),
-  F('board', 'Platine', 'select', { options: [['auto', 'automatisch erkennen'], ['rpi', 'Raspberry Pi (40 Pin)'], ['opi-zero', 'OrangePi Zero / Zero LTS (H2+/H3)'], ['opi-zero3', 'OrangePi Zero 2/3 (H616/H618)'], ['other', 'andere']] }),
+  F('board', 'Platine', 'select', { options: [['auto', 'automatisch erkennen'], ['rpi', 'Raspberry Pi (40 Pin)'], ['opi-zero', 'OrangePi Zero / Zero LTS (H2+/H3)'], ['opi-zero3', 'OrangePi Zero 2/3 (H616/H618)'], ['tinker', 'ASUS Tinker Board (RK3288)'], ['other', 'andere']] }),
   F('gpio_chip', 'GPIO-Chip', 'gpiochip', { help: 'auto = der Chip mit den Header-Pins' }),
   F('gpio_ptt_line', 'PTT-GPIO (Leitungsnummer)', 'number', { help: 'Leitungsnummer des Chips (Raspberry Pi: BCM-Nummer). Tabelle unten.' }), F('gpio_ptt_invert', 'PTT-GPIO invertieren', 'bool'),
   F('gpio_cos_line', 'Squelch-GPIO (Leitungsnummer)', 'number'), F('gpio_cos_invert', 'Squelch-GPIO invertieren (SA818: SQ = LOW bei Empfang)', 'bool'),
@@ -1306,7 +1227,7 @@ async function renderRadio() {
     <div class="kv-strip">🖥️ <b>${esc(det.model || '–')}</b> · erkannt als <b>${esc(dev.boards?.[det.board]?.title || det.board || '–')}</b> · ${(dev.audio?.capture || []).length} Aufnahme- / ${(dev.audio?.playback || []).length} Wiedergabegeräte · ${(dev.serial || []).length} seriell · ${(dev.cm108 || []).length} CM108 · ${(dev.gpiochips || []).length} GPIO-Chips</div>
     <div class="form">${RADIO_FIELDS.map(field).join('')}</div>
     <div class="form-actions"><button class="btn secondary" id="rdRescan">🔄 Geräte neu suchen</button><button class="btn" id="saveBtn">💾 Speichern</button></div>
-    ${pins ? `<h2 class="section-header">📌 Pinbelegung ${esc(board.title)}</h2><p class="intro">${esc(board.hint || '')}</p><div class="form-actions" style="justify-content:flex-start">${presetButton(dev, c.board)}</div><div class="card">${pins}</div>` : ''}
+    ${pins ? `<h2 class="section-header">📌 Pinbelegung ${esc(board.title)}</h2><p class="intro">${esc(board.hint || '')}</p><div class="card">${pins}</div>` : ''}
     <h2 class="section-header">🧪 Test</h2>
     ${antennaPanel()}
     <div class="form-actions" style="justify-content:flex-start;flex-wrap:wrap">
@@ -1331,7 +1252,6 @@ async function renderRadio() {
   $('#f_radio_ptt_mode').onchange = vis; $('#f_radio_cos_mode').onchange = vis; vis();
   $('#saveBtn').onclick = () => saveSection('radio', RADIO_FIELDS);
   $('#rdRescan').onclick = () => renderRadio();
-  $$('[data-preset]').forEach(b => b.onclick = () => applyBoardPreset(b.dataset.preset, () => renderRadio()));
   $('#rdPtt').onclick = async () => {
     if (!await ensureAntenna()) return;
     try { await api('/api/admin/radio/ptt-test', { method: 'POST', body: { seconds: 2, antenna: true } }); toast('📡 PTT 2 s …'); } catch (e) { toast('⚠️ ' + e.message); }
@@ -1734,8 +1654,7 @@ function drawWizard() {
     <div class="form">${['ptt_mode', 'cos_mode'].map(k => `<div class="field"><label>${k === 'ptt_mode' ? 'PTT' : 'Squelch'}</label><select id="wz_${k}">${(k === 'ptt_mode' ? PTT_MODES : COS_MODES).map(([o, l]) => `<option value="${o}" ${v.radio[k] === o ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`).join('')}
     <div class="field"><label>PTT-GPIO (Leitung)</label><input type="number" id="wz_gpio_ptt_line" value="${esc(v.radio.gpio_ptt_line)}"></div>
     <div class="field"><label>Squelch-GPIO (Leitung)</label><input type="number" id="wz_gpio_cos_line" value="${esc(v.radio.gpio_cos_line)}"></div></div>
-    ${d.presets?.[d.board?.board] ? `<div class="banner">📌 <span class="grow">Erkannt: <b>${esc(d.presets[d.board.board])}</b> – PTT, Squelch, SA818-UART und Status-LEDs vorbelegen?</span><button class="btn secondary" type="button" id="wzPreset">Belegung übernehmen</button></div>` : ''}
-    <p class="intro">VOX bleibt aus (Standard). Die Pinbelegung deiner Platine steht unter 📻 Funkgerät & Interface, die Status-LEDs unter 💡 Status-LEDs.</p>`;
+    <p class="intro">VOX bleibt aus (Standard). Die Pinbelegung deiner Platine steht unter 📻 Funkgerät & Interface.</p>`;
   if (WIZ.step === 4) b = `<h2>🌐 FRN-Zugang</h2><div class="form">
     ${['callsign:Rufzeichen', 'op_name:Name / Bezeichnung', 'city:Ort – Locator', 'country:Land', 'server:FRN-Server', 'port:Port', 'net:Raum', 'email:E-Mail (FRN-Konto)'].map(x => { const [k, l] = x.split(':'); return `<div class="field"><label>${esc(l)}</label><input type="text" id="wzf_${k}" value="${esc(v.frn[k] ?? '')}"></div>`; }).join('')}
     <div class="field"><label>FRN-Passwort</label><input type="password" id="wzf_password" autocomplete="new-password" placeholder="leer = unverändert"></div></div>
@@ -1766,9 +1685,6 @@ function drawWizard() {
         else $('#wzScanNote').textContent = 'Kein Modul gefunden – Verkabelung und UART prüfen (dietpi-config → Advanced → Serial)'; } catch (err) { $('#wzScanNote').textContent = '⚠️ ' + err.message; }
       e.target.disabled = false; };
   }
-  if (WIZ.step === 3 && $('#wzPreset')) $('#wzPreset').onclick = async () => {
-    try { const r = await api('/api/admin/board-preset', { method: 'POST', body: { board: d.board.board } });
-      Object.assign(v.radio, r.radio); if (r.sa818?.port) sa.port = r.sa818.port; toast('📌 ' + r.title + ' übernommen'); drawWizard(); } catch (e) { toast('⚠️ ' + e.message); } };
   if (WIZ.step === 2) {
     $$('#wzOp button').forEach(x => x.onclick = () => { collectWizard(); if (x.dataset.o === 'afu' && !confirm('Amateurfunk-Betrieb nur mit gültiger Zulassung. Weiter?')) return;
       sa.op = x.dataset.o; if (sa.op === 'afu' && (Number(sa.tx_freq) < lo || Number(sa.tx_freq) > hi)) sa.tx_freq = sa.rx_freq = ((lo + hi) / 2).toFixed(5); drawWizard(); });

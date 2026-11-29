@@ -1,0 +1,198 @@
+{
+  "schema": 1,
+  "updated": "2026-11-29",
+  "dietpi_images": "https://dietpi.com/downloads/images/",
+  "distros": ["Trixie", "Bookworm"],
+  "armbian_apt": "https://apt.armbian.com/",
+  "repo": "https://github.com/dhartmann1979/N8-Gateway.git",
+  "branch": "main",
+  "boards": [
+    {
+      "id": "opi-zero",
+      "name": "Orange Pi Zero / Zero LTS",
+      "soc": "Allwinner H2+ / H3 · 256/512 MB · 26-Pin-Header",
+      "picture": "opi-zero",
+      "recommended": true,
+      "gateway_board": "opi-zero",
+      "variants": [
+        {"id": "opi-zero", "label": "Orange Pi Zero / Zero LTS (H2+/H3)", "dietpi": "NanoPiNEO-ARMv7"}
+      ],
+      "config": "setup",
+      "uboot": {
+        "package": "linux-u-boot-orangepizero-current",
+        "arch": "armhf",
+        "file": "u-boot-sunxi-with-spl.bin",
+        "offset": 8192,
+        "hold": "linux-u-boot-nanopineo-current"
+      },
+      "env": {
+        "fdtfile": "sun8i-h2-plus-orangepi-zero.dtb",
+        "overlay_prefix": "sun8i-h3",
+        "overlays": ["uart1", "i2c0", "spi-spidev"],
+        "params": {"param_spidev_spi_bus": "1"}
+      },
+      "serial_console": 1,
+      "uart": "/dev/ttyS1",
+      "wifi": "XR819 – beim ersten Start baut N8 Gateway seinen gepflegten WLAN-Treiber (dauert ca. 10 Minuten)",
+      "presets": ["voltnode"],
+      "note": "DietPi bietet für den Orange Pi Zero kein eigenes Image mehr an. Grundlage ist deshalb das offizielle DietPi-Image für den NanoPi NEO (gleicher Chip H3). Der Image-Builder schreibt den offiziellen Armbian-U-Boot für den Orange Pi Zero hinein und stellt dessen Device Tree ein.",
+      "pins": [
+        {"pin": 1, "name": "3,3 V"}, {"pin": 2, "name": "5 V"},
+        {"pin": 3, "name": "PA12 · I2C0 SDA"}, {"pin": 4, "name": "5 V"},
+        {"pin": 5, "name": "PA11 · I2C0 SCL"}, {"pin": 6, "name": "GND"},
+        {"pin": 7, "name": "PA6"}, {"pin": 8, "name": "PG6 · UART1 TX → SA818 RXD", "use": "uart"},
+        {"pin": 9, "name": "GND"}, {"pin": 10, "name": "PG7 · UART1 RX ← SA818 TXD", "use": "uart"},
+        {"pin": 11, "name": "PA1"}, {"pin": 12, "name": "PA7 · PTT (VoltNode)", "use": "ptt"},
+        {"pin": 13, "name": "PA0"}, {"pin": 14, "name": "GND"},
+        {"pin": 15, "name": "PA3"}, {"pin": 16, "name": "PA19"},
+        {"pin": 17, "name": "3,3 V"}, {"pin": 18, "name": "PA18"},
+        {"pin": 19, "name": "PA15 · SPI1 MOSI"}, {"pin": 20, "name": "GND"},
+        {"pin": 21, "name": "PA16 · SPI1 MISO"}, {"pin": 22, "name": "PA2"},
+        {"pin": 23, "name": "PA14 · SPI1 CLK"}, {"pin": 24, "name": "PA13 · SPI1 CS"},
+        {"pin": 25, "name": "GND"}, {"pin": 26, "name": "PA10 · Squelch (VoltNode)", "use": "sql"}
+      ]
+    },
+    {
+      "id": "opi-zero2",
+      "name": "Orange Pi Zero 2",
+      "soc": "Allwinner H616 · 512 MB / 1 GB · 26-Pin-Header",
+      "picture": "opi-zero3",
+      "gateway_board": "opi-zero3",
+      "variants": [
+        {"id": "opi-zero2", "label": "Orange Pi Zero 2 (H616)", "dietpi": "OrangePiZero3-ARMv8"}
+      ],
+      "config": "setup",
+      "uboot": {
+        "package": "linux-u-boot-orangepizero2-current",
+        "arch": "arm64",
+        "file": "u-boot-sunxi-with-spl.bin",
+        "offset": 8192,
+        "hold": "linux-u-boot-orangepizero3-current"
+      },
+      "env": {
+        "fdtfile": "allwinner/sun50i-h616-orangepi-zero2.dtb",
+        "overlay_prefix": "sun50i-h616",
+        "overlays": ["uart5", "i2c3-ph", "spidev1_1"]
+      },
+      "serial_console": 1,
+      "uart": "/dev/ttyS5",
+      "wifi": "Onboard-WLAN wird vom DietPi-Kernel betrieben",
+      "note": "DietPi bietet für den Zero 2 kein eigenes Image an. Grundlage ist das offizielle DietPi-Image für den Zero 3 (gleiche Familie) mit dem offiziellen Armbian-U-Boot für den Zero 2.",
+      "pins": [
+        {"pin": 3, "name": "PH5 · I2C3 SDA"}, {"pin": 5, "name": "PH4 · I2C3 SCL"},
+        {"pin": 8, "name": "PH2 · UART5 TX → SA818 RXD", "use": "uart"}, {"pin": 10, "name": "PH3 · UART5 RX ← SA818 TXD", "use": "uart"},
+        {"pin": 12, "name": "PC11 · z. B. PTT", "use": "ptt"}, {"pin": 26, "name": "PC10 · z. B. Squelch", "use": "sql"},
+        {"pin": 19, "name": "PH7 · SPI1 MOSI"}, {"pin": 21, "name": "PH8 · SPI1 MISO"},
+        {"pin": 23, "name": "PH6 · SPI1 CLK"}, {"pin": 24, "name": "PH9 · SPI1 CS1"}
+      ]
+    },
+    {
+      "id": "opi-zero3",
+      "name": "Orange Pi Zero 3",
+      "soc": "Allwinner H618 · 1–4 GB · 26-Pin-Header",
+      "picture": "opi-zero3",
+      "gateway_board": "opi-zero3",
+      "variants": [
+        {"id": "opi-zero3", "label": "Orange Pi Zero 3 (H618)", "dietpi": "OrangePiZero3-ARMv8"}
+      ],
+      "config": "setup",
+      "env": {
+        "overlay_prefix": "sun50i-h616",
+        "overlays": ["uart5", "i2c3-ph", "spidev1_1"]
+      },
+      "serial_console": 1,
+      "uart": "/dev/ttyS5",
+      "wifi": "Onboard-WLAN wird vom DietPi-Kernel betrieben",
+      "pins": [
+        {"pin": 3, "name": "PH5 · I2C3 SDA"}, {"pin": 5, "name": "PH4 · I2C3 SCL"},
+        {"pin": 8, "name": "PH2 · UART5 TX → SA818 RXD", "use": "uart"}, {"pin": 10, "name": "PH3 · UART5 RX ← SA818 TXD", "use": "uart"},
+        {"pin": 12, "name": "PC11 · z. B. PTT", "use": "ptt"}, {"pin": 26, "name": "PC10 · z. B. Squelch", "use": "sql"},
+        {"pin": 19, "name": "PH7 · SPI1 MOSI"}, {"pin": 21, "name": "PH8 · SPI1 MISO"},
+        {"pin": 23, "name": "PH6 · SPI1 CLK"}, {"pin": 24, "name": "PH9 · SPI1 CS1"}
+      ]
+    },
+    {
+      "id": "rpi",
+      "name": "Raspberry Pi",
+      "soc": "alle Modelle mit 40-Pin-Header",
+      "picture": "rpi",
+      "gateway_board": "rpi",
+      "variants": [
+        {"id": "rpi234", "label": "Raspberry Pi 3 / 4 / 400 / Zero 2 W (64 Bit)", "dietpi": "RPi234-ARMv8"},
+        {"id": "rpi5", "label": "Raspberry Pi 5 / 500", "dietpi": "RPi5-ARMv8"},
+        {"id": "rpi2", "label": "Raspberry Pi 2", "dietpi": "RPi2-ARMv7"},
+        {"id": "rpi1", "label": "Raspberry Pi 1 B+ / Zero / Zero W", "dietpi": "RPi1-ARMv6"}
+      ],
+      "config": "rpi",
+      "rpi_config": ["enable_uart=1", "dtparam=i2c_arm=on", "dtparam=spi=on"],
+      "serial_console": 0,
+      "uart": "/dev/serial0",
+      "wifi": "Onboard-WLAN (ab Raspberry Pi 3 / Zero W)",
+      "pins": [
+        {"pin": 1, "name": "3,3 V"}, {"pin": 2, "name": "5 V"},
+        {"pin": 3, "name": "GPIO2 · I2C1 SDA"}, {"pin": 5, "name": "GPIO3 · I2C1 SCL"},
+        {"pin": 6, "name": "GND"},
+        {"pin": 8, "name": "GPIO14 · UART TX → SA818 RXD", "use": "uart"}, {"pin": 10, "name": "GPIO15 · UART RX ← SA818 TXD", "use": "uart"},
+        {"pin": 32, "name": "GPIO12 · PTT (Vorgabe)", "use": "ptt"}, {"pin": 36, "name": "GPIO16 · Squelch (Vorgabe)", "use": "sql"},
+        {"pin": 19, "name": "GPIO10 · SPI0 MOSI"}, {"pin": 21, "name": "GPIO9 · SPI0 MISO"},
+        {"pin": 23, "name": "GPIO11 · SPI0 CLK"}, {"pin": 24, "name": "GPIO8 · SPI0 CE0"}
+      ]
+    },
+    {
+      "id": "tinker",
+      "name": "ASUS Tinker Board / S",
+      "soc": "Rockchip RK3288 · 2 GB · 40-Pin-Header",
+      "picture": "tinker",
+      "gateway_board": "tinker",
+      "variants": [
+        {"id": "tinker", "label": "ASUS Tinker Board / Tinker Board S", "dietpi": "ASUSTB-ARMv7"}
+      ],
+      "config": "setup",
+      "env": {
+        "overlay_prefix": "rockchip",
+        "overlays": ["uart1", "i2c1", "spi2", "spidev2"]
+      },
+      "serial_console": 1,
+      "uart": "/dev/ttyS1",
+      "wifi": "Onboard-WLAN (RTL8723BS)",
+      "note": "Die serielle Konsole bleibt auf UART2 (Pin 32/33). Das SA818 hängt an UART1 (Pin 8/10).",
+      "pins": [
+        {"pin": 3, "name": "GPIO8_A4 · I2C1 SDA"}, {"pin": 5, "name": "GPIO8_A5 · I2C1 SCL"},
+        {"pin": 8, "name": "GPIO5_B1 · UART1 TX → SA818 RXD", "use": "uart"}, {"pin": 10, "name": "GPIO5_B0 · UART1 RX ← SA818 TXD", "use": "uart"},
+        {"pin": 16, "name": "GPIO5_B2 · z. B. PTT", "use": "ptt"}, {"pin": 18, "name": "GPIO5_B3 · z. B. Squelch", "use": "sql"},
+        {"pin": 19, "name": "GPIO8_B1 · SPI2 MOSI"}, {"pin": 21, "name": "GPIO8_B0 · SPI2 MISO"},
+        {"pin": 23, "name": "GPIO8_A6 · SPI2 CLK"}, {"pin": 24, "name": "GPIO8_A7 · SPI2 CS0"},
+        {"pin": 32, "name": "GPIO7_C7 · UART2 TX (Konsole)"}, {"pin": 33, "name": "GPIO7_C6 · UART2 RX (Konsole)"}
+      ]
+    }
+  ],
+  "presets": {
+    "voltnode": {
+      "name": "VoltNode (SA818-Aufsatz)",
+      "boards": ["opi-zero"],
+      "text": "SA818 an UART1 (Pin 8/10), PTT an Pin 12 (PA7), Squelch an Pin 26 (PA10), Ton über den analogen Ein-/Ausgang. Quelle: github.com/dhartmann1979/VoltNode"
+    }
+  },
+  "dietpi": {
+    "AUTO_SETUP_AUTOMATED": "1",
+    "AUTO_SETUP_GLOBAL_PASSWORD": "{{PASSWORD}}",
+    "AUTO_SETUP_LOCALE": "{{LOCALE}}",
+    "AUTO_SETUP_KEYBOARD_LAYOUT": "{{KEYBOARD}}",
+    "AUTO_SETUP_TIMEZONE": "{{TIMEZONE}}",
+    "AUTO_SETUP_NET_ETHERNET_ENABLED": "1",
+    "AUTO_SETUP_NET_WIFI_ENABLED": "{{WIFI}}",
+    "AUTO_SETUP_NET_WIFI_COUNTRY_CODE": "{{COUNTRY}}",
+    "AUTO_SETUP_NET_USESTATIC": "{{STATIC}}",
+    "AUTO_SETUP_NET_STATIC_IP": "{{STATIC_IP}}",
+    "AUTO_SETUP_NET_STATIC_GATEWAY": "{{STATIC_GATEWAY}}",
+    "AUTO_SETUP_NET_STATIC_DNS": "{{STATIC_DNS}}",
+    "AUTO_SETUP_NET_HOSTNAME": "{{HOSTNAME}}",
+    "AUTO_SETUP_BOOT_WAIT_FOR_NETWORK": "1",
+    "AUTO_SETUP_SSH_SERVER_INDEX": "{{SSH}}",
+    "AUTO_SETUP_WEB_SERVER_INDEX": "0",
+    "AUTO_SETUP_APT_INSTALLS": "git ca-certificates curl avahi-daemon",
+    "AUTO_SETUP_CUSTOM_SCRIPT_EXEC": "0",
+    "CONFIG_SERIAL_CONSOLE_ENABLE": "{{SERIAL_CONSOLE}}",
+    "SURVEY_OPTED_IN": "0"
+  }
+}

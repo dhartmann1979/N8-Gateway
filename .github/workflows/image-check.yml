@@ -1,0 +1,51 @@
+# Baut mit dem Kommandozeilen-Werkzeug des Image-Builders echte Images aus den offiziellen DietPi-Images
+# und prüft sie (Konfig-Partition, Device Tree, Overlays, Bootloader). Läuft bei Änderungen am
+# Image-Builder, wöchentlich (neue DietPi-Namen fallen so sofort auf) und von Hand.
+name: Image-Probebau
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"
+  push:
+    paths: ["builder/lib/**", "builder/bin/**", "image/**", ".github/workflows/image-check.yml"]
+permissions:
+  contents: read
+jobs:
+  quellen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - name: Werkzeug bauen
+        working-directory: builder
+        run: flutter pub get && dart compile exe bin/n8image.dart -o n8image
+      - name: Alle DietPi-Images und Armbian-Bootloader erreichbar?
+        working-directory: builder
+        run: ./n8image check
+  probebau:
+    needs: quellen
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { board: opi-zero, extra: "--preset voltnode --wifi-ssid N8-Test --wifi-key testtest1" }
+          - { board: opi-zero2, extra: "" }
+          - { board: opi-zero3, extra: "--wifi-ssid N8-Test --wifi-key testtest1" }
+          - { board: rpi, extra: "--variant rpi234 --wifi-ssid N8-Test --wifi-key testtest1" }
+          - { board: tinker, extra: "--static 192.168.1.50/24 --gateway 192.168.1.1" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: sudo apt-get install -y -qq dosfstools mtools jq >/dev/null
+      - name: Werkzeug bauen
+        working-directory: builder
+        run: flutter pub get && dart compile exe bin/n8image.dart -o n8image
+      - name: Image bauen (${{ matrix.board }})
+        working-directory: builder
+        env: { N8_PASSWORD: "ci-probe-123" }
+        run: ./n8image build --board ${{ matrix.board }} --hostname n8probe ${{ matrix.extra }} --cache "$RUNNER_TEMP/cache" --out "$RUNNER_TEMP/n8.img"
+      - name: Image prüfen
+        run: sudo bash image/ci-verify.sh "$RUNNER_TEMP/n8.img" ${{ matrix.board }}

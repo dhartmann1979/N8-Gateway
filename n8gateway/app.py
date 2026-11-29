@@ -13,7 +13,6 @@ from .core import Router
 from .db import DB_NAME, Database
 from .display.service import DisplayService
 from .frn import FrnPort
-from .leds import LedService
 from .n8_crash import CrashWatch
 from .radio.port import RadioPort
 from .system import System
@@ -24,7 +23,7 @@ log = logging.getLogger("app")
 # Welcher Teil des Gateways steckt in einem Stack? (Absturz-Befunde: „hängt in Datenbank ← Funk“)
 SERVICES = [
     (r"/n8gateway/frn(_errorlog|_cluster|_rooms)?\.py$", "FRN"), (r"/n8gateway/radio/sa818\.py$", "SA818"),
-    (r"/n8gateway/radio/", "Funk"), (r"/n8gateway/display/", "Display"), (r"/n8gateway/leds\.py$", "Status-LEDs"), (r"/(luma|smbus2|spidev)/", "Display"),
+    (r"/n8gateway/radio/", "Funk"), (r"/n8gateway/display/", "Display"), (r"/(luma|smbus2|spidev)/", "Display"),
     (r"/n8gateway/audio/", "Audio (GSM/DSP)"), (r"/n8gateway/(db|n8_dbcrypt)\.py$", "Datenbank"),
     (r"/n8gateway/updater\.py$", "Update-Prüfung"), (r"/n8gateway/announce\.py$", "Ansage (espeak)"),
     (r"/n8gateway/backup\.py$", "Backup"), (r"/n8gateway/core\.py$", "Router"), (r"/n8gateway/web/", "Webinterface"),
@@ -60,8 +59,6 @@ class Gateway:
         self.display = DisplayService(self.router)
         self.router.updater = self.updater
         self.router.display = self.display
-        self.leds = LedService(self)
-        self.router.leds = self.leds
         self.wd_interval = 10.0
         self.bg_tasks: list[asyncio.Task] = []
         self.crash: CrashWatch | None = None
@@ -89,7 +86,6 @@ class Gateway:
         for p in r.ports.values():
             await p.start()
         await self.display.start()
-        await self.leds.start()
         if self.pub_task is None or self.pub_task.done():
             self.pub_task = asyncio.create_task(r.publisher())
         r.notify()
@@ -101,7 +97,6 @@ class Gateway:
         for p in r.ports.values():
             await p.stop()
         await self.display.stop()
-        await self.leds.stop()
 
     async def restart(self) -> None:
         async with self.lock:
@@ -151,9 +146,6 @@ class Gateway:
                 if d.o.get("enabled") and d.task is not None and d.task.done():
                     self.crash_note("Display", "Display-Schleife beendet – wird neu gestartet")
                     await asyncio.wait_for(d.start(), 30)
-                if self.leds.task is not None and self.leds.task.done():
-                    self.crash_note("LEDs", "LED-Schleife beendet – wird neu gestartet")
-                    await asyncio.wait_for(self.leds.start(), 10)
                 if self.pub_task is not None and self.pub_task.done():
                     exc = None if self.pub_task.cancelled() else self.pub_task.exception()
                     self.crash_note("Router", f"Live-Daten (Publisher) beendet: {exc!r}" if exc else "Live-Daten (Publisher) beendet")

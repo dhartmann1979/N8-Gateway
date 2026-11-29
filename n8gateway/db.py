@@ -82,7 +82,7 @@ DEFAULTS: dict = {
         "cos_mode": "cm108",         # cm108 | serial | gpio | none (dann nur mit VOX)
         "serial_port": "/dev/ttyUSB0", "ptt_line": "rts", "ptt_invert": False, "cos_line": "cts", "cos_invert": False,
         "cm108_device": "", "cm108_gpio": 3, "cm108_ptt_invert": False, "cm108_cos": "voldn", "cm108_cos_invert": False,
-        "board": "auto",             # rpi | opi-zero | opi-zero3 | other | auto
+        "board": "auto",             # rpi | opi-zero | opi-zero3 | tinker | other | auto
         "gpio_chip": "auto", "gpio_ptt_line": 12, "gpio_ptt_invert": False,
         "gpio_cos_line": 16, "gpio_cos_invert": True, "gpio_cos_pull": "up",     # SA818: SQ ist bei Empfang LOW
         "vox": False,                # VOX (Standard: aus) – nur ohne Squelch-Leitung
@@ -111,18 +111,6 @@ DEFAULTS: dict = {
         "antenna_ack": False,        # Warnhinweis „nie ohne Antenne senden“ bestätigt
     },
     # Gerätedisplay (display/): I2C-OLED oder SPI-LCD
-    # Status-LEDs an GPIO (n8gateway/leds.py): bis zu 8 LEDs, Funktion, Leitung und Logik frei wählbar
-    "leds": {
-        "enabled": False, "gpio_chip": "auto", "error_after_s": 30,
-        "led1_func": "power", "led1_line": -1, "led1_invert": False, "led1_name": "",
-        "led2_func": "tx", "led2_line": -1, "led2_invert": False, "led2_name": "",
-        "led3_func": "rx", "led3_line": -1, "led3_invert": False, "led3_name": "",
-        "led4_func": "frn", "led4_line": -1, "led4_invert": False, "led4_name": "",
-        "led5_func": "error", "led5_line": -1, "led5_invert": False, "led5_name": "",
-        "led6_func": "serial", "led6_line": -1, "led6_invert": False, "led6_name": "",
-        "led7_func": "cm108", "led7_line": -1, "led7_invert": False, "led7_name": "",
-        "led8_func": "antenna", "led8_line": -1, "led8_invert": False, "led8_name": "",
-    },
     "display": {
         "enabled": False,
         "driver": "ssd1306", "bus": "i2c", "width": 128, "height": 64, "rotate": 0,
