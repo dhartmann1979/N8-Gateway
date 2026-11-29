@@ -1,83 +1,88 @@
-# 📘 N8 Crosslink – Passo dopo passo
+# 📘 N8 Gateway – Passo dopo passo
 
 <sub>Lingua: [🇩🇪 Deutsch](../de/README.md) · [🇬🇧 English](../en/README.md) · [🇫🇷 Français](../fr/README.md) · [🇧🇪 Français (Belgique)](../fr-BE/README.md) · [🇭🇺 Magyar](../hu/README.md) · [🇸🇪 Svenska](../sv/README.md) · [🇳🇱 Nederlands](../nl/README.md) · **🇮🇹 Italiano** · [🇪🇸 Español](../es/README.md)</sub>
 
-N8 Crosslink collega FRN, DMR e Zello in un’unica rete radio comune. Questa guida ti accompagna nei primi passi.
+N8 Gateway collega una radio o un modulo SA818 a una stanza FRN. Questa guida ti accompagna dalla scheda SD vuota al gateway in funzione.
 
-> 💡 I numeri gialli nelle immagini corrispondono ai numeri nel testo.
+> ⚠️ **Mai trasmettere senza antenna!** Collega un’antenna o un carico fittizio da 50 Ω prima della prima trasmissione.
 
 ## Indice
 
 1. [Installare](#1-installare)
-2. [Creare il superadmin](#2-creare-il-superadmin)
-3. [Scegliere la lingua](#3-scegliere-la-lingua)
-4. [Collegare FRN](#4-collegare-frn)
-5. [Collegare DMR](#5-collegare-dmr)
-6. [Impostare l’instradamento](#6-impostare-linstradamento)
-7. [Dominio proprio con HTTPS](#7-dominio-proprio-con-https)
+2. [Accedere e impostare la password](#2-accedere-e-impostare-la-password)
+3. [Confermare il cartello di avviso](#3-confermare-il-cartello-di-avviso)
+4. [Procedura guidata](#4-procedura-guidata)
+5. [SA818: canale o frequenza radioamatoriale](#5-sa818-canale-o-frequenza-radioamatoriale)
+6. [Configurare il display](#6-configurare-il-display)
+7. [Vista live](#7-vista-live)
 8. [Aggiornare](#8-aggiornare)
-9. [Backup e nuovo inizio](#9-backup-e-nuovo-inizio)
+9. [Backup](#9-backup)
 
 ## 1. Installare
 
-Su un computer Debian o Ubuntu (anche Raspberry Pi) con diritti sudo:
+Scrivi DietPi sulla scheda SD, completa la configurazione iniziale e installa `git`. Poi:
 
 ```bash
-git clone https://github.com/dhartmann1979/N8Crosslink.git
-cd N8Crosslink
+apt-get install -y git
+git clone https://github.com/dhartmann1979/N8-Gateway.git
+cd N8-Gateway
 sudo ./install.sh
 ```
 
-L’installer configura programma, servizio, vocoder e permessi in `/opt/n8crosslink`. Dopo l’interfaccia è raggiungibile su `http://<computer>:8080`.
+L’installer controlla prima la **rete** (con dietpi-config se serve), attiva **UART, I2C e SPI**, crea il servizio e infine mostra l’indirizzo, ad es. `http://192.168.1.50/`. Se sono state attivate interfacce, riavvia una volta.
 
-## 2. Creare il superadmin
+## 2. Accedere e impostare la password
 
-<p align="center"><img src="../img/it/setup.webp" alt="Creare il superadmin" width="70%"></p>
+<p align="center"><img src="../../screenshots/anmeldung.png" alt="Accedere e impostare la password" width="60%"></p>
 
-Alla prima apertura compare **Crea superadmin** ①: nome utente e una password di almeno 8 caratteri, poi ripetila. Questo account può fare tutto, anche ripristinare i backup. In seguito accedi nella stessa finestra.
+In alto a destra **🔐 Accedi** con **n8schicht / n8schicht**. L’interfaccia web chiede subito una password propria (almeno 8 caratteri).
 
-## 3. Scegliere la lingua
+## 3. Confermare il cartello di avviso
 
-<p align="center"><img src="../img/it/lang.webp" alt="Scegliere la lingua" width="70%"></p>
+<p align="center"><img src="../../screenshots/banner-antenne-assistent.png" alt="Confermare il cartello di avviso" width="90%"></p>
 
-In alto a destra **🌐 IT ▾** ① apre il menu delle lingue ② con nove lingue. La scelta vale subito e per tutte le interfacce N8 di questo server. Alla prima visita viene usata la lingua del browser.
+Finché nessuna antenna è confermata, la pagina mostra il **cartello di avviso** rosso e il gateway non trasmette. Collega prima l’antenna o il carico fittizio, poi conferma. Accanto, **🧭 Avvia configurazione** apre la procedura guidata.
 
-## 4. Collegare FRN
+## 4. Procedura guidata
 
-<p align="center"><img src="../img/it/frn.webp" alt="Collegare FRN" width="100%"></p>
+<p align="center"><img src="../../screenshots/assistent-2.png" alt="Procedura guidata" width="60%"></p>
 
-Nell’area admin, in **📡 Esercizio → 📻 FRN** ①, inserisci server, porta, e-mail e password FRN ②. La **stanza** si sceglie dalla lista letta direttamente dal server FRN. Ancora nessuna password FRN? Si può richiedere qui al SystemManager.
+La procedura chiede in sei passi: **modulo radio** (SA818 70 cm o 2 m, 🔎 la ricerca legge il firmware), **canale**, **interfaccia** (PTT/squelch tramite GPIO, CM108 o seriale), account **FRN** e infine un riepilogo con **Salva e avvia**.
 
-## 5. Collegare DMR
+<p align="center"><img src="../../screenshots/assistent-3.png" alt="Procedura guidata" width="60%"></p>
 
-<p align="center"><img src="../img/it/dmr.webp" alt="Collegare DMR" width="100%"></p>
+## 5. SA818: canale o frequenza radioamatoriale
 
-In **📡 DMR** ① trovi server DMR, ID peer, password e talkgroup ②. Con HBlink4-FreeRadioID la password è la tua password FreeRadioID personale – con la passphrase del server il bridge è solo ospite e non può trasmettere su tutti i talkgroup.
+<p align="center"><img src="../../screenshots/admin-sa818.png" alt="SA818: canale o frequenza radioamatoriale" width="90%"></p>
 
-## 6. Impostare l’instradamento
+In **⚙️ Admin → 📻 SA818** è preimpostato **senza licenza**: elenco canali **PMR446** (70 cm) o **Freenet** (2 m). La modalità **radioamatore** offre un cursore di frequenza e l’inserimento diretto (144–146 / 430–440 MHz). CTCSS/DCS, squelch, volume e filtri si regolano singolarmente. A ogni avvio il gateway controlla il modulo e lo riscrive solo in caso di differenze.
 
-<p align="center"><img src="../img/it/routes.webp" alt="Impostare l’instradamento" width="100%"></p>
+## 6. Configurare il display
 
-In **🔀 Instradamento** ① stabilisci quale sorgente va in quale rete ②, p. es. FRN → DMR e DMR → FRN. Un tempo di blocco dopo la trasmissione evita il ping-pong tra le reti. Le modifiche hanno effetto subito.
+<p align="center"><img src="../../screenshots/admin-display-stil.png" alt="Configurare il display" width="90%"></p>
 
-## 7. Dominio proprio con HTTPS
+In **🖥️ Display → Hardware** scegli driver (ad es. SSD1306, SH1107, ST7789, ILI9341), bus e dimensione. In **🎨 Stile e aspetto** colori, carattere e layout – l’anteprima si aggiorna subito.
 
-<p align="center"><img src="../img/it/domains.webp" alt="Dominio proprio con HTTPS" width="100%"></p>
+<p align="center"><img src="../../screenshots/display-ssd1306-128x64.png" width="30%"> <img src="../../screenshots/display-st7789-240x240.png" width="30%"></p>
 
-In **🌐 Rete, porte e domini → 🔒 Domini e HTTPS** ① inserisci un dominio che punta al server tramite DNS e un indirizzo e-mail per Let’s Encrypt ②. Il certificato viene ottenuto e rinnovato automaticamente. Le porte 80 e 443 devono essere raggiungibili da Internet.
+## 7. Vista live
+
+<p align="center"><img src="../../screenshots/live-funk.png" alt="Vista live" width="90%"></p>
+
+La scheda **Live** mostra chi sta parlando (FRN o radio), livelli, spettro audio, intensità del segnale e ultimi ascoltati.
 
 ## 8. Aggiornare
 
-<p align="center"><img src="../img/it/update.webp" alt="Aggiornare" width="100%"></p>
+<p align="center"><img src="../../screenshots/admin-update.png" alt="Aggiornare" width="90%"></p>
 
-In **🖥️ Sistema → ⬆️ Aggiornamento** ① vedi la versione installata e se GitHub ne ha una più recente ②. **⬆️ Installa ora l’aggiornamento** la scarica, poi controlla l’interfaccia web e in caso di errore ripristina automaticamente la versione precedente. Non serve alcuna password.
+**⚙️ Admin → 🖥️ Sistema → ⬆️ Aggiornamento**: il gateway cerca aggiornamenti ogni ora. **Aggiorna ora** lo installa; se la nuova versione non parte, quella precedente viene ripristinata automaticamente.
 
-## 9. Backup e nuovo inizio
+## 9. Backup
 
-<p align="center"><img src="../img/it/backup.webp" alt="Backup e nuovo inizio" width="100%"></p>
+<p align="center"><img src="../../screenshots/admin-backup.png" alt="Backup" width="90%"></p>
 
-In **🖥️ Sistema → 💾 Backup e nuovo inizio** ① crei un backup cifrato ② – la chiave è la password del superadmin al momento del backup. Qui si possono anche reimpostare le statistiche o tutte le impostazioni.
+**💾 Backup** scarica un file `.n8gbak` con tutte le impostazioni. In una nuova installazione l’installer propone di ripristinarlo.
 
 ---
 
-📖 Descrizione dettagliata (tedesco): [docs/INSTALLATION.md](../../../docs/INSTALLATION.md)
+Tutte le impostazioni in dettaglio: [Manuale (tedesco)](../../HANDBUCH.md) · Problemi: [Risoluzione problemi (tedesco)](../../FEHLERSUCHE.md)

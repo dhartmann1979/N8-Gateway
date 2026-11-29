@@ -3,71 +3,78 @@
 ## Aufbau
 
 ```
-n8crosslink/
-  app.py          Start: Bridge + Webserver (uvicorn) in einem asyncio-Prozess
-  core.py         Router: aktive Quelle, Ziele, Sperrzeit, Time-Out, Last Heard
-  frn.py          FRN-Client (TCP) – GSM 06.10 WAV49 über libgsm
-  zello.py        Zello Channel API (WebSocket) – Opus über libopus
-  dmr/port.py     HomeBrew-Peer (UDP), RX/TX-Streams, ID-Datenbank
-  dmr/burst.py    DMR-Bursts, AMBE-Extraktion, Talker Alias
-  dmr/fec.py      BPTC(196,96), RS(12,9), Embedded LC, Golay(20,8), QR(16,7)
-  vocoder.py      N8schicht-Vocoder (Client, Profile, Regler) · AMBE3000-Paketprotokoll: USB / AMBEserver
-  ambe_worker.py  eigener Prozess: lib/libn8vocoder.so per ctypes (absturzsicher)
-  preview.py      Probehören/Messen (Eingang ↔ Ausgang, Bandbreite, ESTOI/PESQ)
-  db.py           SQLite: Einstellungen, Benutzer, Sitzungen, Last Heard, Ereignisse, DMR-IDs
-  web/            FastAPI, WebSocket, Dashboard (HTML/CSS/JS)
+n8gateway/
+  app.py            Start: Gateway (Router + FRN + Funk + Display) und Webserver (uvicorn) in einem asyncio-Prozess
+  core.py           Router: aktive Quelle, Ziele, Sperrzeit, Time-Out, Last Heard, Live-Daten
+  frn.py            FRN-Client (TCP) – GSM 06.10 WAV49 über libgsm; Gateway: CL 1, Crosslink: CL 0
+  frn_cluster.py    Master & Backup erkennen, Rückkehr zum Master
+  radio/port.py     Funkseite: Soundkarte, PTT/Squelch, VOX, Kennung, SA818-Prüfung beim Start
+  radio/control.py  PTT/Squelch über GPIO (gpiod-ABI über ioctl), CM108-HID, seriell (RTS/DTR, CTS/DSR/DCD/RI); Platinen und Pinbelegung
+  radio/sa818.py    SA818/SA868: AT-Befehle, Kanallisten PMR446/Freenet, AFU-Grenzen, Suche, Prüfen & Schreiben
+  radio/audio_io.py ALSA-Soundkarte (Aufnahme/Wiedergabe 8 kHz), Vorführmodus
+  display/render.py Bild für das Gerätedisplay (Pillow): Stile, Schriften, Aufteilungen, Treiber und Größen
+  display/service.py Display-Dienst: luma.oled/luma.lcd über I2C/SPI, Abdunkeln, Pixelversatz, Vorschau
+  audio/            AGC, Limiter, Filter, Spektrum
+  n8_dbcrypt.py     N8 DB-Crypt (SQLCipher), gleich in allen N8-Systemen
+  db.py             SQLite: Einstellungen, Benutzer, Sitzungen, Last Heard, Ereignisse
+  web/              FastAPI, WebSocket, Webinterface (HTML/CSS/JS, N8 Theme, N8 Kit)
 ```
 
 Internes Audioformat: 8 kHz, 16 Bit mono, Rahmen zu 20 ms (160 Samples).
 
-### 📊 Live-Anzeige: Pegel und Audio-Spektrum in Echtzeit (seit 1.30.0)
+## Ablauf eines Durchgangs
 
-Für **jeden 20-ms-Tonrahmen** der sprechenden Station rechnet der Router (`SpectrumMeter` in `audio/dsp.py`):
+```
+FRN-Station spricht ─▶ FRN (GSM, 200-ms-Pakete) ─▶ Router ─▶ Funk: PTT an, Vorlauf, Ton, Nachlauf, PTT aus ─▶ Funkgerät/SA818
+Funkgerät empfängt ─▶ Squelch (GPIO/CM108/seriell) bzw. VOX ─▶ Soundkarte ─▶ Router ─▶ FRN: TX-Anfrage, GSM ─▶ Raum
+```
 
-- Pegel (RMS) und Spitze des Rahmens in dBFS (nach der Eingangs-Aufbereitung),
-- das Spektrum: Hann-Fenster über die letzten 256 Abtastwerte (32 ms), FFT mit 512 Punkten, **48 Bänder von 0 Hz bis 4 kHz**
-  auf der Mel-Skala (unten feiner, oben gröber – wie man hört), je ein Zeichen `0-9A-Za-z-_` = 0…63 (0 = −72 dB, 63 = 0 dBFS).
-
-Rahmen, die zusammen ankommen, gehen als **eine** Meldung über `/ws` hinaus:
-`{"type":"meter","src":"frn","ms":20,"fmax":4000,"f":[[-24.3,-9.8,"…48 Zeichen…"], …]}` – bei FRN 10 Rahmen je 200-ms-Paket,
-bei DMR und Zello 3 Rahmen je 60 ms. Die Seite spielt sie **im 20-ms-Takt** ab (wie der Ton), zeichnet mit der Bildwiederholrate,
-übernimmt jeden neuen Wert sofort und lässt nur nach unten kurz ausklingen (Pegel 60 dB/s, Bänder volle Höhe in ~0,35 s).
-Liegt sie mehr als ~250 ms zurück, springt sie auf den neuesten Stand. Schneller als das Netz liefert geht es nicht:
-FRN schickt Ton immer in 200-ms-Paketen.
-
-**Warum 0–4 kHz und nicht mehr?** Alle drei Netze kommen mit **8 kHz Abtastrate** in die Bridge (FRN: GSM 06.10, DMR: AMBE+2,
-Zello wird schon beim Dekodieren auf 8 kHz gebracht). Nach Nyquist enthält ein 8-kHz-Signal nur Frequenzen bis **4 kHz** –
-das ist der ganze mögliche Bereich. 16 kHz würde eine Abtastrate von 32 kHz voraussetzen, die es in keinem dieser Funknetze gibt.
-
-Die Werte sind reine Anzeige – geschaltet wird nie über den Pegel. Sie enthalten keine Adressen und gehen an alle Besucher
-(hören lässt sich daraus nichts). Kommt ein Client nicht hinterher, werden Spektrum-Meldungen ausgelassen (Warteschlange > 60),
-Statusmeldungen nie. Ist alles in Ruhe, zeichnet die Seite nichts.
-
-| Netz | Codec | Paket |
-|---|---|---|
-| FRN | GSM 06.10 (MS-GSM/WAV49) | 325 Byte = 10 Rahmen = 200 ms |
-| DMR | AMBE+2 (72 Bit inkl. FEC) | Burst = 3 Rahmen = 60 ms |
-| Zello | Opus, 16 kHz (8→16 kHz FIR-Resampler) | 60 ms |
+* genau eine aktive Quelle; die Gegenseite ist während der Durchsage gesperrt (Last-Heard-Status „blockiert“)
+* nach jeder Aussendung gilt die Sperrzeit (kein Echo über Squelch-Nachlauf)
+* Sende-Höchstdauer beendet überlange Durchgänge
 
 ## FRN
 
-Login `CT:<VX>2014003</VX><EA>…</EA><PW>…</PW><ON>Call, Name</ON><CL>0</CL><BC>Crosslink</BC>…<NT>Raum</NT>`, Antwort Protokollversion + `<AL>OK|ADMIN|OWNER|NETOWNER|WRONG|BLOCK</AL>`. Danach `RX0`, `ST:0` und Polling mit `P`. Der Server antwortet mit einem Typ-Byte: 0 Idle, 1 DO_TX (+2 Byte), 2 Voice (+2 Byte Client-Index + 325 Byte), 3 Client-Liste (+2 Byte, Zähler, Zeilen), 4–10 weitere Listen. Der Sprechername kommt über den Client-Index aus der Raumliste (`<ON>Call, Name</ON>`).
+Login `CT:<VX>2014003</VX><EA>…</EA><PW>…</PW><ON>Call, Name</ON><CL>1</CL><BC>446.00625FM CTC88.5</BC>…<NT>Raum</NT>`,
+Antwort Protokollversion + `<AL>OK|ADMIN|OWNER|NETOWNER|WRONG|BLOCK</AL>`. Danach `RX0`, `ST:0` und Polling mit `P`.
 
-## DMR (HomeBrew)
+| Betriebsart | `<CL>` | `<BC>` |
+|---|---|---|
+| Gateway | 1 | aus Frequenz und Ton: SA818 (Kanalliste bzw. AFU-Frequenz) oder Funkgerät-Einstellung, z. B. `149.025FM`, `446.00625FM CTC88.5` |
+| Crosslink | 0 | frei eingetragen (Standard `Crosslink`) |
 
-`RPTL` → `RPTACK`+Salt → `RPTK` sha256(Salt+Passwort) → `RPTACK` → `RPTC` (302 Byte, Felder wie DMRGateway) → `RPTACK` → optional `RPTO` → verbunden; Keepalive `RPTPING`/`MSTPONG` alle 5 s, nach 30 s ohne Pong neuer Login. `DMRD`-Pakete (55 Byte) mit Slot/Calltype/Frametype/dtype-vseq im Byte 15.
+## SA818
 
-Gesendet wird: 3× Voice-LC-Header (BPTC + RS(12,9) mit Maske 0x969696, Slot-Type Golay(20,8), Data-Sync), Superframes A–F (A mit Voice-Sync, B–E mit EMB QR(16,7) und Embedded-LC-Fragmenten, F mit Null-Embedded), jedes zweite Superframe trägt statt des LC einen Talker-Alias-Block (FLCO 0x04–0x07, wie MMDVMHost), zum Schluss Terminator-with-LC (Maske 0x999999). Alle FEC-Routinen sind gegen eine unabhängige Implementierung (dmr_utils3) geprüft.
+UART 9600 Baud 8N1, Befehle mit `\r\n`:
 
-Empfangen: Talker Alias aus dem Embedded LC wird dekodiert und ersetzt den Namen aus der ID-Datenbank, sobald er vollständig ist.
+| Befehl | Antwort | Wofür |
+|---|---|---|
+| `AT+DMOCONNECT` | `+DMOCONNECT:0` | Verbindung |
+| `AT+VERSION` | `+VERSION:SA818_V4.2` | Firmware |
+| `AT+DMOREADGROUP` | `+DMOREADGROUP:0,446.0062,446.0062,0008,4,0008` | Einstellung zurücklesen (ab V4) |
+| `AT+DMOSETGROUP=BW,TX,RX,TXT,SQ,RXT` | `+DMOSETGROUP:0` | Kanal: BW 0 = 12,5 kHz, Töne `0000` / CTCSS `0001`–`0038` / DCS `023N`, `023I` |
+| `AT+SETFILTER=PRE,HPF,LPF` | `+DMOSETFILTER:0` | Filter |
+| `AT+DMOSETVOLUME=1…8` | `+DMOSETVOLUME:0` | Lautstärke |
+| `AT+SETTAIL=0/1` | `+DMOSETTAIL:0` | Squelch-Tail |
+| `AT+RSSI?` | `RSSI=034` | Feldstärke |
 
-## Zello
+Beim Vergleich gilt für Frequenzen eine Toleranz von 0,7 kHz (Rundung der Firmware auf 4 Stellen).
 
-`logon` (Token, JWT RS256 aus Issuer + Key, oder Benutzer/Passwort bei Zello Work), `on_channel_status`, `on_stream_start`/Binärpakete `0x01|stream_id|packet_id|opus`/`on_stream_stop`; Senden mit `send_text_message` (Sprechername), `start_stream` (Codec-Header `{rate LE16, 1, 60}`), Binärpaketen im 60-ms-Takt und `stop_stream`.
+## PTT und Squelch
 
-## Router
+* **GPIO:** Linux-GPIO-Zeichengerät (`/dev/gpiochip*`, v1-ABI per ioctl, keine Zusatzbibliothek); „auto“ wählt den Chip mit den
+  Header-Pins. Pull-up/-down für den Squelch-Eingang.
+* **CM108/CM119:** HID-Report an `/dev/hidraw*` (GPIO 1–8), Squelch über die Lautstärketasten (Volume−/Volume+) des Chips.
+* **Seriell:** PTT über RTS oder DTR, Squelch über CTS, DSR, DCD oder RI (pyserial).
 
-* genau eine aktive Quelle; Ziele = alle anderen Netze, die online sind und deren Route eingeschaltet ist
-* während einer Durchsage wird jeder andere Beginn **blockiert** (Last-Heard-Status „blockiert“)
-* ein Netz, in das gerade noch gesendet wird (Puffer läuft leer), nimmt nichts an; danach gilt die Sperrzeit
-* Time-Out-Timer beendet überlange Durchgänge
+## Display
+
+Jedes Bild wird mit Pillow in der Größe und Farbtiefe des Displays gerechnet (`1` einfarbig, `L` Graustufen, `RGB`) und über
+luma.oled/luma.lcd ausgegeben. Beim Sprechen bis zu 8 Bilder/s, in Ruhe 1 Bild/s; unverändert wird nichts übertragen.
+Auf Platinen ohne RPi.GPIO steuert ein kleiner Ersatz (`GpioShim`) DC, RST und Hintergrundlicht über das GPIO-Zeichengerät.
+
+## Live-Anzeige: Pegel und Audio-Spektrum
+
+Für jeden 20-ms-Tonrahmen rechnet der Router Pegel (RMS, Spitze) und ein Spektrum mit 48 Bändern von 0–4 kHz (Mel-Skala),
+das über `/ws` an die Seite geht (`{"type":"meter",…}`). Die Werte sind reine Anzeige – geschaltet wird nie über den Pegel
+(außer bei eingeschalteter VOX).

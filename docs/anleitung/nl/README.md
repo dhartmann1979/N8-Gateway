@@ -1,83 +1,88 @@
-# 📘 N8 Crosslink – Stap voor stap
+# 📘 N8 Gateway – Stap voor stap
 
 <sub>Taal: [🇩🇪 Deutsch](../de/README.md) · [🇬🇧 English](../en/README.md) · [🇫🇷 Français](../fr/README.md) · [🇧🇪 Français (Belgique)](../fr-BE/README.md) · [🇭🇺 Magyar](../hu/README.md) · [🇸🇪 Svenska](../sv/README.md) · **🇳🇱 Nederlands** · [🇮🇹 Italiano](../it/README.md) · [🇪🇸 Español](../es/README.md)</sub>
 
-N8 Crosslink verbindt FRN, DMR en Zello tot één gemeenschappelijk radionetwerk. Deze handleiding leidt u door de eerste stappen.
+N8 Gateway verbindt een portofoon of een SA818-module met een FRN-kamer. Deze handleiding brengt je van een lege SD-kaart naar een werkende gateway.
 
-> 💡 De gele cijfers in de afbeeldingen horen bij de cijfers in de tekst.
+> ⚠️ **Nooit zenden zonder antenne!** Sluit een antenne of een 50 Ω dummyload aan voordat de gateway voor het eerst zendt.
 
 ## Inhoud
 
 1. [Installeren](#1-installeren)
-2. [Superadmin aanmaken](#2-superadmin-aanmaken)
-3. [Taal kiezen](#3-taal-kiezen)
-4. [FRN verbinden](#4-frn-verbinden)
-5. [DMR verbinden](#5-dmr-verbinden)
-6. [De routering vastleggen](#6-de-routering-vastleggen)
-7. [Eigen domein met HTTPS](#7-eigen-domein-met-https)
+2. [Inloggen en wachtwoord instellen](#2-inloggen-en-wachtwoord-instellen)
+3. [Waarschuwingsbord bevestigen](#3-waarschuwingsbord-bevestigen)
+4. [Installatieassistent](#4-installatieassistent)
+5. [SA818: kanaal of amateurfrequentie](#5-sa818-kanaal-of-amateurfrequentie)
+6. [Display instellen](#6-display-instellen)
+7. [Live-weergave](#7-live-weergave)
 8. [Bijwerken](#8-bijwerken)
-9. [Back-up en opnieuw beginnen](#9-back-up-en-opnieuw-beginnen)
+9. [Back-up maken](#9-back-up-maken)
 
 ## 1. Installeren
 
-Op een Debian- of Ubuntu-computer (ook Raspberry Pi) met sudo-rechten:
+Schrijf DietPi naar de SD-kaart, rond de basisinstelling af en installeer `git`. Daarna:
 
 ```bash
-git clone https://github.com/dhartmann1979/N8Crosslink.git
-cd N8Crosslink
+apt-get install -y git
+git clone https://github.com/dhartmann1979/N8-Gateway.git
+cd N8-Gateway
 sudo ./install.sh
 ```
 
-Het installatieprogramma richt programma, dienst, vocoder en rechten in onder `/opt/n8crosslink`. Daarna is de interface bereikbaar op `http://<computer>:8080`.
+Het installatieprogramma controleert eerst het **netwerk** (zo nodig met dietpi-config), schakelt **UART, I2C en SPI** in, maakt de dienst aan en toont tot slot het adres, bijv. `http://192.168.1.50/`. Zijn er interfaces ingeschakeld, herstart dan één keer.
 
-## 2. Superadmin aanmaken
+## 2. Inloggen en wachtwoord instellen
 
-<p align="center"><img src="../img/nl/setup.webp" alt="Superadmin aanmaken" width="70%"></p>
+<p align="center"><img src="../../screenshots/anmeldung.png" alt="Inloggen en wachtwoord instellen" width="60%"></p>
 
-Bij het eerste bezoek verschijnt **Superadmin aanmaken** ①: gebruikersnaam en een wachtwoord van minstens 8 tekens, daarna herhalen. Dit account mag alles, ook back-ups herstellen. Later meldt u zich in hetzelfde venster aan.
+Rechtsboven **🔐 Inloggen** met **n8schicht / n8schicht**. De webinterface vraagt meteen om een eigen wachtwoord (minstens 8 tekens).
 
-## 3. Taal kiezen
+## 3. Waarschuwingsbord bevestigen
 
-<p align="center"><img src="../img/nl/lang.webp" alt="Taal kiezen" width="70%"></p>
+<p align="center"><img src="../../screenshots/banner-antenne-assistent.png" alt="Waarschuwingsbord bevestigen" width="90%"></p>
 
-Rechtsboven opent **🌐 NL ▾** ① het taalmenu ② met negen talen. De keuze geldt direct en voor alle N8-interfaces op deze server. Bij het eerste bezoek wordt de taal van de browser gebruikt.
+Zolang er geen antenne is bevestigd, toont de pagina het rode **waarschuwingsbord** en zendt de gateway niet. Sluit eerst antenne of dummyload aan en bevestig dan. Ernaast opent **🧭 Instelling starten** de assistent.
 
-## 4. FRN verbinden
+## 4. Installatieassistent
 
-<p align="center"><img src="../img/nl/frn.webp" alt="FRN verbinden" width="100%"></p>
+<p align="center"><img src="../../screenshots/assistent-2.png" alt="Installatieassistent" width="60%"></p>
 
-In het beheergedeelte onder **📡 Bedrijf → 📻 FRN** ① voert u server, poort, e-mail en FRN-wachtwoord in ②. De **kamer** kiest u uit de lijst die direct van de FRN-server wordt gelezen. Nog geen FRN-wachtwoord? Dat kunt u hier bij de SystemManager aanvragen.
+De assistent vraagt in zes stappen: **radiomodule** (SA818 70 cm of 2 m, 🔎 zoeken leest de firmware), **kanaal**, **interface** (PTT/squelch via GPIO, CM108 of serieel), **FRN**-account en tot slot een samenvatting met **Opslaan en starten**.
 
-## 5. DMR verbinden
+<p align="center"><img src="../../screenshots/assistent-3.png" alt="Installatieassistent" width="60%"></p>
 
-<p align="center"><img src="../img/nl/dmr.webp" alt="DMR verbinden" width="100%"></p>
+## 5. SA818: kanaal of amateurfrequentie
 
-Onder **📡 DMR** ① staan DMR-server, peer-ID, wachtwoord en talkgroups ②. Bij HBlink4-FreeRadioID is het wachtwoord uw persoonlijke FreeRadioID-wachtwoord – met de passphrase van de server is de brug alleen gast en mag hij niet op alle talkgroups zenden.
+<p align="center"><img src="../../screenshots/admin-sa818.png" alt="SA818: kanaal of amateurfrequentie" width="90%"></p>
 
-## 6. De routering vastleggen
+Onder **⚙️ Admin → 📻 SA818** is **licentievrij** voorgeselecteerd: kanaallijst **PMR446** (70 cm) of **Freenet** (2 m). De modus **zendamateur** biedt een frequentieschuif en directe invoer (144–146 / 430–440 MHz). CTCSS/DCS, squelch, volume en filters zijn apart instelbaar. Bij elke start controleert de gateway de module en schrijft hem alleen bij afwijking opnieuw.
 
-<p align="center"><img src="../img/nl/routes.webp" alt="De routering vastleggen" width="100%"></p>
+## 6. Display instellen
 
-Onder **🔀 Routering** ① legt u vast welke bron naar welk netwerk gaat ②, bv. FRN → DMR en DMR → FRN. Een vergrendeltijd na het zenden voorkomt pingpong tussen de netwerken. Wijzigingen werken direct.
+<p align="center"><img src="../../screenshots/admin-display-stil.png" alt="Display instellen" width="90%"></p>
 
-## 7. Eigen domein met HTTPS
+Onder **🖥️ Display → Hardware** kies je driver (bijv. SSD1306, SH1107, ST7789, ILI9341), bus en formaat. Onder **🎨 Stijl & uiterlijk** kleuren, lettertype en indeling – het voorbeeld werkt meteen bij.
 
-<p align="center"><img src="../img/nl/domains.webp" alt="Eigen domein met HTTPS" width="100%"></p>
+<p align="center"><img src="../../screenshots/display-ssd1306-128x64.png" width="30%"> <img src="../../screenshots/display-st7789-240x240.png" width="30%"></p>
 
-Onder **🌐 Netwerk, poorten en domeinen → 🔒 Domeinen en HTTPS** ① voert u een domein in dat via DNS naar de server wijst, plus een e-mailadres voor Let’s Encrypt ②. Het certificaat wordt automatisch opgehaald en vernieuwd. Poorten 80 en 443 moeten vanaf internet bereikbaar zijn.
+## 7. Live-weergave
+
+<p align="center"><img src="../../screenshots/live-funk.png" alt="Live-weergave" width="90%"></p>
+
+Het tabblad **Live** toont wie er spreekt (FRN of radio), niveaus, audiospectrum, signaalsterkte en laatst gehoord.
 
 ## 8. Bijwerken
 
-<p align="center"><img src="../img/nl/update.webp" alt="Bijwerken" width="100%"></p>
+<p align="center"><img src="../../screenshots/admin-update.png" alt="Bijwerken" width="90%"></p>
 
-Onder **🖥️ Systeem → ⬆️ Update** ① ziet u de geïnstalleerde versie en of GitHub een nieuwere heeft ②. **⬆️ Update nu installeren** downloadt hem, controleert daarna de webinterface en zet bij een fout automatisch de vorige versie terug. Hiervoor is geen wachtwoord nodig.
+**⚙️ Admin → 🖥️ Systeem → ⬆️ Update**: de gateway zoekt elk uur naar updates. **Nu bijwerken** installeert; start de nieuwe versie niet, dan wordt de vorige automatisch hersteld.
 
-## 9. Back-up en opnieuw beginnen
+## 9. Back-up maken
 
-<p align="center"><img src="../img/nl/backup.webp" alt="Back-up en opnieuw beginnen" width="100%"></p>
+<p align="center"><img src="../../screenshots/admin-backup.png" alt="Back-up maken" width="90%"></p>
 
-Onder **🖥️ Systeem → 💾 Back-up en opnieuw beginnen** ① maakt u een versleutelde back-up ② – de sleutel is het superadmin-wachtwoord op het moment van de back-up. Hier kunt u ook statistieken of alle instellingen terugzetten.
+**💾 Back-up** downloadt een `.n8gbak`-bestand met alle instellingen. Bij een nieuwe installatie biedt het installatieprogramma aan het terug te zetten.
 
 ---
 
-📖 Uitgebreide beschrijving (Duits): [docs/INSTALLATION.md](../../../docs/INSTALLATION.md)
+Alle instellingen in detail: [Handboek (Duits)](../../HANDBUCH.md) · Problemen: [Probleemoplossing (Duits)](../../FEHLERSUCHE.md)

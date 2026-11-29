@@ -1,83 +1,88 @@
-# 📘 N8 Crosslink – Step by step
+# 📘 N8 Gateway – Step by step
 
 <sub>Language: [🇩🇪 Deutsch](../de/README.md) · **🇬🇧 English** · [🇫🇷 Français](../fr/README.md) · [🇧🇪 Français (Belgique)](../fr-BE/README.md) · [🇭🇺 Magyar](../hu/README.md) · [🇸🇪 Svenska](../sv/README.md) · [🇳🇱 Nederlands](../nl/README.md) · [🇮🇹 Italiano](../it/README.md) · [🇪🇸 Español](../es/README.md)</sub>
 
-N8 Crosslink connects FRN, DMR and Zello into one common radio network. This guide takes you through the first steps.
+N8 Gateway connects a radio or an SA818 module to an FRN room. This guide takes you from an empty SD card to a running gateway.
 
-> 💡 The yellow numbers in the pictures belong to the numbers in the text.
+> ⚠️ **Never transmit without an antenna!** Connect an antenna or a 50 Ω dummy load before the gateway transmits for the first time.
 
 ## Contents
 
 1. [Install](#1-install)
-2. [Create the superadmin](#2-create-the-superadmin)
-3. [Choose the language](#3-choose-the-language)
-4. [Connect FRN](#4-connect-frn)
-5. [Connect DMR](#5-connect-dmr)
-6. [Set the routing](#6-set-the-routing)
-7. [Own domain with HTTPS](#7-own-domain-with-https)
+2. [Log in and set a password](#2-log-in-and-set-a-password)
+3. [Confirm the warning sign](#3-confirm-the-warning-sign)
+4. [Setup wizard](#4-setup-wizard)
+5. [SA818: channel or amateur frequency](#5-sa818-channel-or-amateur-frequency)
+6. [Set up the display](#6-set-up-the-display)
+7. [Live view](#7-live-view)
 8. [Update](#8-update)
-9. [Back up and start over](#9-back-up-and-start-over)
+9. [Back up](#9-back-up)
 
 ## 1. Install
 
-On a Debian or Ubuntu computer (also Raspberry Pi) with sudo rights:
+Write DietPi to the SD card, finish the first-run setup and install `git`. Then:
 
 ```bash
-git clone https://github.com/dhartmann1979/N8Crosslink.git
-cd N8Crosslink
+apt-get install -y git
+git clone https://github.com/dhartmann1979/N8-Gateway.git
+cd N8-Gateway
 sudo ./install.sh
 ```
 
-The installer sets up program, service, vocoder and permissions under `/opt/n8crosslink`. Afterwards the interface is at `http://<computer>:8080`.
+The installer first checks the **network** (using dietpi-config if needed), enables **UART, I2C and SPI**, sets up the service and finally shows the address, e.g. `http://192.168.1.50/`. If interfaces were enabled, reboot once.
 
-## 2. Create the superadmin
+## 2. Log in and set a password
 
-<p align="center"><img src="../img/en/setup.webp" alt="Create the superadmin" width="70%"></p>
+<p align="center"><img src="../../screenshots/anmeldung.png" alt="Log in and set a password" width="60%"></p>
 
-On the first visit **Create superadmin** ① appears: username and a password of at least 8 characters, then repeat it. This account may do everything, including restoring backups. Later you log in in the same window.
+Top right **🔐 Log in** with **n8schicht / n8schicht**. The web interface asks for your own password right away (at least 8 characters).
 
-## 3. Choose the language
+## 3. Confirm the warning sign
 
-<p align="center"><img src="../img/en/lang.webp" alt="Choose the language" width="70%"></p>
+<p align="center"><img src="../../screenshots/banner-antenne-assistent.png" alt="Confirm the warning sign" width="90%"></p>
 
-At the top right, **🌐 EN ▾** ① opens the language menu ② with nine languages. The choice applies at once and to all N8 interfaces on this server. On the first visit the language of the browser is used.
+Until an antenna is confirmed, the page shows the red **warning sign** and the gateway does not transmit. Connect the antenna or dummy load first, then confirm. Next to it, **🧭 Start setup** opens the wizard.
 
-## 4. Connect FRN
+## 4. Setup wizard
 
-<p align="center"><img src="../img/en/frn.webp" alt="Connect FRN" width="100%"></p>
+<p align="center"><img src="../../screenshots/assistent-2.png" alt="Setup wizard" width="60%"></p>
 
-In the admin area under **📡 Operation → 📻 FRN** ① enter server, port, e-mail and FRN password ②. Choose the **room** from the list that is read directly from the FRN server. No FRN password yet? It can be requested from the SystemManager here.
+The wizard asks in six steps: **radio module** (SA818 70 cm or 2 m, 🔎 search module reads the firmware), **channel**, **interface** (PTT/squelch via GPIO, CM108 or serial), **FRN** account and finally a summary with **Save and start**.
 
-## 5. Connect DMR
+<p align="center"><img src="../../screenshots/assistent-3.png" alt="Setup wizard" width="60%"></p>
 
-<p align="center"><img src="../img/en/dmr.webp" alt="Connect DMR" width="100%"></p>
+## 5. SA818: channel or amateur frequency
 
-Under **📡 DMR** ① you find DMR server, peer ID, password and talkgroups ②. With HBlink4-FreeRadioID the password is your personal FreeRadioID password – with the server passphrase the bridge is only a guest and may not transmit on all talkgroups.
+<p align="center"><img src="../../screenshots/en-admin-sa818.png" alt="SA818: channel or amateur frequency" width="90%"></p>
 
-## 6. Set the routing
+Under **⚙️ Admin → 📻 SA818**, **licence-free** is the default: channel list **PMR446** (70 cm) or **Freenet** (2 m). **Amateur radio** mode offers a frequency slider and direct entry (144–146 / 430–440 MHz). CTCSS/DCS, squelch, volume and filters can each be adjusted. On every start the gateway checks the module and only rewrites it if something differs.
 
-<p align="center"><img src="../img/en/routes.webp" alt="Set the routing" width="100%"></p>
+## 6. Set up the display
 
-Under **🔀 Routing** ① decide which source goes into which network ②, e.g. FRN → DMR and DMR → FRN. A lock time after transmitting prevents ping-pong between the networks. Changes apply at once.
+<p align="center"><img src="../../screenshots/admin-display-stil.png" alt="Set up the display" width="90%"></p>
 
-## 7. Own domain with HTTPS
+Under **🖥️ Display → Hardware** pick the driver (e.g. SSD1306, SH1107, ST7789, ILI9341), bus and size. Under **🎨 Style & look** choose colours, font and layout – the preview updates instantly.
 
-<p align="center"><img src="../img/en/domains.webp" alt="Own domain with HTTPS" width="100%"></p>
+<p align="center"><img src="../../screenshots/display-ssd1306-128x64.png" width="30%"> <img src="../../screenshots/display-st7789-240x240.png" width="30%"></p>
 
-Under **🌐 Network, ports & domains → 🔒 Domains & HTTPS** ① enter a domain that points to the server by DNS, plus an e-mail address for Let’s Encrypt ②. The certificate is fetched and renewed automatically. Ports 80 and 443 must be reachable from the internet.
+## 7. Live view
+
+<p align="center"><img src="../../screenshots/en-live.png" alt="Live view" width="90%"></p>
+
+The **Live** tab shows who is talking (FRN or radio), levels, audio spectrum, signal strength and last heard.
 
 ## 8. Update
 
-<p align="center"><img src="../img/en/update.webp" alt="Update" width="100%"></p>
+<p align="center"><img src="../../screenshots/admin-update.png" alt="Update" width="90%"></p>
 
-Under **🖥️ System → ⬆️ Update** ① you see the installed version and whether GitHub has a newer one ②. **⬆️ Install update now** downloads it, then checks the web interface and restores the previous version automatically if something goes wrong. No password is needed for this.
+**⚙️ Admin → 🖥️ System → ⬆️ Update**: the gateway checks for updates every hour. **Update now** installs it; if the new version does not start, the previous one is restored automatically.
 
-## 9. Back up and start over
+## 9. Back up
 
-<p align="center"><img src="../img/en/backup.webp" alt="Back up and start over" width="100%"></p>
+<p align="center"><img src="../../screenshots/admin-backup.png" alt="Back up" width="90%"></p>
 
-Under **🖥️ System → 💾 Backup & start over** ① create an encrypted backup ② – the key is the superadmin password at the time of the backup. Statistics or all settings can also be reset here.
+**💾 Backup** downloads an `.n8gbak` file with all settings. On a fresh install the installer offers to restore it.
 
 ---
 
-📖 Detailed description (German): [docs/INSTALLATION.md](../../../docs/INSTALLATION.md)
+All settings in detail: [Manual (German)](../../HANDBUCH.md) · Problems: [Troubleshooting (German)](../../FEHLERSUCHE.md)

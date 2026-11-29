@@ -1,83 +1,88 @@
-# 📘 N8 Crosslink – Schritt für Schritt
+# 📘 N8 Gateway – Schritt für Schritt
 
 <sub>Sprache: **🇩🇪 Deutsch** · [🇬🇧 English](../en/README.md) · [🇫🇷 Français](../fr/README.md) · [🇧🇪 Français (Belgique)](../fr-BE/README.md) · [🇭🇺 Magyar](../hu/README.md) · [🇸🇪 Svenska](../sv/README.md) · [🇳🇱 Nederlands](../nl/README.md) · [🇮🇹 Italiano](../it/README.md) · [🇪🇸 Español](../es/README.md)</sub>
 
-N8 Crosslink verbindet FRN, DMR und Zello zu einem gemeinsamen Funknetz. Diese Anleitung führt durch die ersten Schritte.
+N8 Gateway verbindet ein Funkgerät oder ein SA818-Modul mit einem FRN-Raum. Diese Anleitung führt von der leeren Speicherkarte bis zum laufenden Gateway.
 
-> 💡 Die gelben Ziffern im Bild gehören zu den Ziffern im Text.
+> ⚠️ **Nie ohne Antenne senden!** Antenne oder 50-Ω-Dummy-Load anschließen, bevor das Gateway zum ersten Mal sendet.
 
 ## Inhalt
 
 1. [Installieren](#1-installieren)
-2. [Superadmin anlegen](#2-superadmin-anlegen)
-3. [Sprache wählen](#3-sprache-wählen)
-4. [FRN verbinden](#4-frn-verbinden)
-5. [DMR verbinden](#5-dmr-verbinden)
-6. [Routing festlegen](#6-routing-festlegen)
-7. [Eigene Domain mit HTTPS](#7-eigene-domain-mit-https)
+2. [Anmelden und Passwort setzen](#2-anmelden-und-passwort-setzen)
+3. [Warntafel bestätigen](#3-warntafel-bestätigen)
+4. [Einrichtungsassistent](#4-einrichtungsassistent)
+5. [SA818: Kanal oder AFU-Frequenz](#5-sa818-kanal-oder-afu-frequenz)
+6. [Display einrichten](#6-display-einrichten)
+7. [Live-Ansicht](#7-live-ansicht)
 8. [Aktualisieren](#8-aktualisieren)
-9. [Sichern und neu anfangen](#9-sichern-und-neu-anfangen)
+9. [Sichern](#9-sichern)
 
 ## 1. Installieren
 
-Auf einem Debian- oder Ubuntu-Rechner (auch Raspberry Pi) mit sudo-Rechten:
+DietPi auf die Speicherkarte schreiben, Grundeinrichtung abschließen und `git` installieren. Dann:
 
 ```bash
-git clone https://github.com/dhartmann1979/N8Crosslink.git
-cd N8Crosslink
+apt-get install -y git
+git clone https://github.com/dhartmann1979/N8-Gateway.git
+cd N8-Gateway
 sudo ./install.sh
 ```
 
-Der Installer richtet Programm, Dienst, Vocoder und Rechte unter `/opt/n8crosslink` ein. Danach ist die Oberfläche unter `http://<rechner>:8080` erreichbar.
+Der Installer prüft zuerst das **Netzwerk** (bei Bedarf mit dietpi-config), schaltet **UART, I2C und SPI** ein, legt den Dienst an und nennt am Ende die Adresse, z. B. `http://192.168.1.50/`. Wurden Schnittstellen eingeschaltet, einmal neu starten.
 
-## 2. Superadmin anlegen
+## 2. Anmelden und Passwort setzen
 
-<p align="center"><img src="../img/de/setup.webp" alt="Superadmin anlegen" width="70%"></p>
+<p align="center"><img src="../../screenshots/anmeldung.png" alt="Anmelden und Passwort setzen" width="60%"></p>
 
-Beim ersten Aufruf erscheint **Superadmin anlegen** ①: Benutzername und ein Passwort mit mindestens 8 Zeichen, dann wiederholen. Dieses Konto darf alles, auch Sicherungen wiederherstellen. Später meldest du dich im selben Fenster an.
+Oben rechts **🔐 Anmelden** mit **n8schicht / n8schicht**. Das Webinterface verlangt sofort ein eigenes Passwort (mindestens 8 Zeichen).
 
-## 3. Sprache wählen
+## 3. Warntafel bestätigen
 
-<p align="center"><img src="../img/de/lang.webp" alt="Sprache wählen" width="70%"></p>
+<p align="center"><img src="../../screenshots/banner-antenne-assistent.png" alt="Warntafel bestätigen" width="90%"></p>
 
-Oben rechts öffnet **🌐 DE ▾** ① das Sprachmenü ② mit neun Sprachen. Die Wahl gilt sofort und für alle N8-Oberflächen auf diesem Server. Beim ersten Besuch gilt die Sprache des Browsers.
+Solange keine Antenne bestätigt ist, zeigt die Seite die rote **Warntafel** und das Gateway sendet nicht. Erst Antenne bzw. Dummy-Load anschließen, dann bestätigen. Daneben startet **🧭 Einrichtung starten** den Assistenten.
 
-## 4. FRN verbinden
+## 4. Einrichtungsassistent
 
-<p align="center"><img src="../img/de/frn.webp" alt="FRN verbinden" width="100%"></p>
+<p align="center"><img src="../../screenshots/assistent-2.png" alt="Einrichtungsassistent" width="60%"></p>
 
-Im Adminbereich unter **📡 Betrieb → 📻 FRN** ① trägst du Server, Port, E-Mail und FRN-Passwort ein ②. Den **Raum** wählst du aus der Liste, die direkt vom FRN-Server gelesen wird. Noch kein FRN-Passwort? Es lässt sich hier beim SystemManager anfordern.
+Der Assistent fragt in sechs Schritten: **Funkmodul** (SA818 70 cm oder 2 m, 🔎 Modul suchen liest die Firmware), **Kanal**, **Interface** (PTT/Squelch über GPIO, CM108 oder seriell), **FRN**-Zugang und zum Schluss eine Zusammenfassung mit **Speichern und starten**.
 
-## 5. DMR verbinden
+<p align="center"><img src="../../screenshots/assistent-3.png" alt="Einrichtungsassistent" width="60%"></p>
 
-<p align="center"><img src="../img/de/dmr.webp" alt="DMR verbinden" width="100%"></p>
+## 5. SA818: Kanal oder AFU-Frequenz
 
-Unter **📡 DMR** ① stehen DMR-Server, Peer-ID, Passwort und Talkgroups ②. Bei HBlink4-FreeRadioID ist das Passwort dein persönliches FreeRadioID-Passwort – mit der Server-Passphrase ist die Brücke nur Gast und darf nicht in alle Talkgroups senden.
+<p align="center"><img src="../../screenshots/admin-sa818.png" alt="SA818: Kanal oder AFU-Frequenz" width="90%"></p>
 
-## 6. Routing festlegen
+Unter **⚙️ Admin → 📻 SA818** ist **Lizenzfrei** voreingestellt: Kanalliste **PMR446** (70 cm) bzw. **Freenet** (2 m). Im **Amateurfunk**-Modus gibt es einen Frequenzregler und die direkte Eingabe (144–146 / 430–440 MHz). CTCSS/DCS, Squelch, Lautstärke und Filter sind einzeln einstellbar. Bei jedem Start prüft das Gateway das Modul und schreibt es nur bei Abweichung neu.
 
-<p align="center"><img src="../img/de/routes.webp" alt="Routing festlegen" width="100%"></p>
+## 6. Display einrichten
 
-Unter **🔀 Routing** ① legst du fest, welche Quelle in welches Netz geht ②, z. B. FRN → DMR und DMR → FRN. Eine Sperrzeit nach dem Senden verhindert Ping-Pong zwischen den Netzen. Änderungen gelten sofort.
+<p align="center"><img src="../../screenshots/admin-display-stil.png" alt="Display einrichten" width="90%"></p>
 
-## 7. Eigene Domain mit HTTPS
+Unter **🖥️ Display → Hardware** Treiber (z. B. SSD1306, SH1107, ST7789, ILI9341), Bus und Größe wählen. Unter **🎨 Stil & Optik** Farben, Schrift und Aufteilung – die Vorschau zeigt das Bild sofort.
 
-<p align="center"><img src="../img/de/domains.webp" alt="Eigene Domain mit HTTPS" width="100%"></p>
+<p align="center"><img src="../../screenshots/display-ssd1306-128x64.png" width="30%"> <img src="../../screenshots/display-st7789-240x240.png" width="30%"></p>
 
-Unter **🌐 Netz, Ports & Domains → 🔒 Domains & HTTPS** ① trägst du eine Domain ein, die per DNS auf den Server zeigt, dazu eine E-Mail-Adresse für Let’s Encrypt ②. Das Zertifikat wird geholt und automatisch erneuert. Ports 80 und 443 müssen aus dem Internet erreichbar sein.
+## 7. Live-Ansicht
+
+<p align="center"><img src="../../screenshots/live-funk.png" alt="Live-Ansicht" width="90%"></p>
+
+Der Reiter **Live** zeigt, wer gerade spricht (FRN oder Funk), Pegel, Audio-Spektrum, Feldstärke und Last Heard.
 
 ## 8. Aktualisieren
 
-<p align="center"><img src="../img/de/update.webp" alt="Aktualisieren" width="100%"></p>
+<p align="center"><img src="../../screenshots/admin-update.png" alt="Aktualisieren" width="90%"></p>
 
-Unter **🖥️ System → ⬆️ Update** ① siehst du die installierte Version und ob GitHub eine neuere hat ②. **⬆️ Update jetzt installieren** lädt sie, prüft danach die Weboberfläche und stellt bei einem Fehler automatisch die vorherige Version wieder her. Ein Passwort ist dafür nicht nötig.
+**⚙️ Admin → 🖥️ System → ⬆️ Update**: Das Gateway sucht stündlich nach Updates. **Update jetzt** spielt es ein; startet die neue Version nicht, wird die vorige automatisch wiederhergestellt.
 
-## 9. Sichern und neu anfangen
+## 9. Sichern
 
-<p align="center"><img src="../img/de/backup.webp" alt="Sichern und neu anfangen" width="100%"></p>
+<p align="center"><img src="../../screenshots/admin-backup.png" alt="Sichern" width="90%"></p>
 
-Unter **🖥️ System → 💾 Backup & Neuanfang** ① erstellst du eine verschlüsselte Sicherung ② – der Schlüssel ist das Superadmin-Passwort zum Zeitpunkt der Sicherung. Hier lassen sich auch Statistik oder alle Einstellungen zurücksetzen.
+**💾 Backup** lädt eine `.n8gbak`-Datei mit allen Einstellungen herunter. Bei einer Neuinstallation bietet der Installer an, sie wieder einzuspielen.
 
 ---
 
-📖 Ausführliche Beschreibung (Deutsch): [docs/INSTALLATION.md](../../../docs/INSTALLATION.md)
+Alle Einstellungen im Detail: [Handbuch](../../HANDBUCH.md) · Probleme: [Fehlersuche](../../FEHLERSUCHE.md)

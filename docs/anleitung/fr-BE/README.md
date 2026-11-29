@@ -1,83 +1,88 @@
-# 📘 N8 Crosslink – Pas à pas
+# 📘 N8 Gateway – Pas à pas
 
 <sub>Langue: [🇩🇪 Deutsch](../de/README.md) · [🇬🇧 English](../en/README.md) · [🇫🇷 Français](../fr/README.md) · **🇧🇪 Français (Belgique)** · [🇭🇺 Magyar](../hu/README.md) · [🇸🇪 Svenska](../sv/README.md) · [🇳🇱 Nederlands](../nl/README.md) · [🇮🇹 Italiano](../it/README.md) · [🇪🇸 Español](../es/README.md)</sub>
 
-N8 Crosslink relie FRN, DMR et Zello en un réseau radio commun. Ce guide vous accompagne dans les premières étapes.
+N8 Gateway relie une radio ou un module SA818 à un salon FRN. Ce guide vous accompagne de la carte SD vierge jusqu’à la passerelle en service.
 
-> 💡 Les chiffres jaunes des images correspondent aux chiffres du texte.
+> ⚠️ **Ne jamais émettre sans antenne !** Branchez une antenne ou une charge fictive 50 Ω avant la première émission.
 
 ## Sommaire
 
 1. [Installer](#1-installer)
-2. [Créer le superadmin](#2-créer-le-superadmin)
-3. [Choisir la langue](#3-choisir-la-langue)
-4. [Connecter FRN](#4-connecter-frn)
-5. [Connecter DMR](#5-connecter-dmr)
-6. [Définir le routage](#6-définir-le-routage)
-7. [Domaine propre avec HTTPS](#7-domaine-propre-avec-https)
+2. [Se connecter et choisir un mot de passe](#2-se-connecter-et-choisir-un-mot-de-passe)
+3. [Confirmer le panneau d’avertissement](#3-confirmer-le-panneau-davertissement)
+4. [Assistant de configuration](#4-assistant-de-configuration)
+5. [SA818 : canal ou fréquence radioamateur](#5-sa818--canal-ou-fréquence-radioamateur)
+6. [Configurer l’écran](#6-configurer-lécran)
+7. [Vue en direct](#7-vue-en-direct)
 8. [Mettre à jour](#8-mettre-à-jour)
-9. [Sauvegarder et repartir de zéro](#9-sauvegarder-et-repartir-de-zéro)
+9. [Sauvegarder](#9-sauvegarder)
 
 ## 1. Installer
 
-Sur un ordinateur Debian ou Ubuntu (y compris Raspberry Pi) avec les droits sudo :
+Copiez DietPi sur la carte SD, terminez la configuration initiale et installez `git`. Ensuite :
 
 ```bash
-git clone https://github.com/dhartmann1979/N8Crosslink.git
-cd N8Crosslink
+apt-get install -y git
+git clone https://github.com/dhartmann1979/N8-Gateway.git
+cd N8-Gateway
 sudo ./install.sh
 ```
 
-L’installateur configure le programme, le service, le vocodeur et les droits sous `/opt/n8crosslink`. Ensuite, l’interface est accessible sous `http://<ordinateur>:8080`.
+L’installateur vérifie d’abord le **réseau** (avec dietpi-config si besoin), active **UART, I2C et SPI**, crée le service et affiche l’adresse, p. ex. `http://192.168.1.50/`. Si des interfaces ont été activées, redémarrez une fois.
 
-## 2. Créer le superadmin
+## 2. Se connecter et choisir un mot de passe
 
-<p align="center"><img src="../img/fr-BE/setup.webp" alt="Créer le superadmin" width="70%"></p>
+<p align="center"><img src="../../screenshots/anmeldung.png" alt="Se connecter et choisir un mot de passe" width="60%"></p>
 
-Lors du premier accès, **Créer un superadmin** ① apparaît : nom d’utilisateur et mot de passe d’au moins 8 caractères, à répéter. Ce compte peut tout faire, y compris restaurer des sauvegardes. Par la suite, vous vous connectez dans la même fenêtre.
+En haut à droite **🔐 Connexion** avec **n8schicht / n8schicht**. L’interface demande aussitôt votre propre mot de passe (8 caractères minimum).
 
-## 3. Choisir la langue
+## 3. Confirmer le panneau d’avertissement
 
-<p align="center"><img src="../img/fr-BE/lang.webp" alt="Choisir la langue" width="70%"></p>
+<p align="center"><img src="../../screenshots/banner-antenne-assistent.png" alt="Confirmer le panneau d’avertissement" width="90%"></p>
 
-En haut à droite, **🌐 BE ▾** ① ouvre le menu des langues ② avec neuf langues. Le choix s’applique immédiatement et à toutes les interfaces N8 de ce serveur. Lors de la première visite, la langue du navigateur est utilisée.
+Tant qu’aucune antenne n’est confirmée, la page affiche le **panneau d’avertissement** rouge et la passerelle n’émet pas. Branchez d’abord l’antenne ou la charge, puis confirmez. À côté, **🧭 Lancer la configuration** ouvre l’assistant.
 
-## 4. Connecter FRN
+## 4. Assistant de configuration
 
-<p align="center"><img src="../img/fr-BE/frn.webp" alt="Connecter FRN" width="100%"></p>
+<p align="center"><img src="../../screenshots/assistent-2.png" alt="Assistant de configuration" width="60%"></p>
 
-Dans l’espace admin, sous **📡 Exploitation → 📻 FRN** ①, saisissez serveur, port, e-mail et mot de passe FRN ②. Choisissez le **salon** dans la liste lue directement depuis le serveur FRN. Pas encore de mot de passe FRN ? Il peut être demandé ici au SystemManager.
+L’assistant demande en six étapes : **module radio** (SA818 70 cm ou 2 m, 🔎 la recherche lit le firmware), **canal**, **interface** (PTT/squelch via GPIO, CM108 ou série), compte **FRN** et enfin un résumé avec **Enregistrer et démarrer**.
 
-## 5. Connecter DMR
+<p align="center"><img src="../../screenshots/assistent-3.png" alt="Assistant de configuration" width="60%"></p>
 
-<p align="center"><img src="../img/fr-BE/dmr.webp" alt="Connecter DMR" width="100%"></p>
+## 5. SA818 : canal ou fréquence radioamateur
 
-Sous **📡 DMR** ① se trouvent le serveur DMR, l’ID de pair, le mot de passe et les talkgroups ②. Avec HBlink4-FreeRadioID, le mot de passe est votre mot de passe FreeRadioID personnel – avec la phrase secrète du serveur, le pont n’est qu’invité et ne peut pas émettre sur tous les talkgroups.
+<p align="center"><img src="../../screenshots/admin-sa818.png" alt="SA818 : canal ou fréquence radioamateur" width="90%"></p>
 
-## 6. Définir le routage
+Sous **⚙️ Admin → 📻 SA818**, le mode **sans licence** est préréglé : liste **PMR446** (70 cm) ou **Freenet** (2 m). Le mode **radioamateur** propose un curseur de fréquence et la saisie directe (144–146 / 430–440 MHz). CTCSS/DCS, squelch, volume et filtres se règlent séparément. À chaque démarrage, la passerelle vérifie le module et ne le réécrit qu’en cas d’écart.
 
-<p align="center"><img src="../img/fr-BE/routes.webp" alt="Définir le routage" width="100%"></p>
+## 6. Configurer l’écran
 
-Sous **🔀 Routage** ①, déterminez quelle source va dans quel réseau ②, p. ex. FRN → DMR et DMR → FRN. Un temps de verrouillage après l’émission empêche le ping-pong entre les réseaux. Les modifications s’appliquent immédiatement.
+<p align="center"><img src="../../screenshots/admin-display-stil.png" alt="Configurer l’écran" width="90%"></p>
 
-## 7. Domaine propre avec HTTPS
+Sous **🖥️ Écran → Matériel**, choisissez le pilote (p. ex. SSD1306, SH1107, ST7789, ILI9341), le bus et la taille. Sous **🎨 Style et aspect**, couleurs, police et disposition – l’aperçu s’actualise aussitôt.
 
-<p align="center"><img src="../img/fr-BE/domains.webp" alt="Domaine propre avec HTTPS" width="100%"></p>
+<p align="center"><img src="../../screenshots/display-ssd1306-128x64.png" width="30%"> <img src="../../screenshots/display-st7789-240x240.png" width="30%"></p>
 
-Sous **🌐 Réseau, ports et domaines → 🔒 Domaines et HTTPS** ①, saisissez un domaine qui pointe vers le serveur par DNS, ainsi qu’une adresse e-mail pour Let’s Encrypt ②. Le certificat est obtenu et renouvelé automatiquement. Les ports 80 et 443 doivent être joignables depuis Internet.
+## 7. Vue en direct
+
+<p align="center"><img src="../../screenshots/live-funk.png" alt="Vue en direct" width="90%"></p>
+
+L’onglet **Live** montre qui parle (FRN ou radio), les niveaux, le spectre audio, le signal et les dernières stations entendues.
 
 ## 8. Mettre à jour
 
-<p align="center"><img src="../img/fr-BE/update.webp" alt="Mettre à jour" width="100%"></p>
+<p align="center"><img src="../../screenshots/admin-update.png" alt="Mettre à jour" width="90%"></p>
 
-Sous **🖥️ Système → ⬆️ Mise à jour** ①, vous voyez la version installée et si GitHub en propose une plus récente ②. **⬆️ Installer la mise à jour maintenant** la télécharge, vérifie ensuite l’interface web et restaure automatiquement la version précédente en cas de problème. Aucun mot de passe n’est nécessaire.
+**⚙️ Admin → 🖥️ Système → ⬆️ Mise à jour** : la passerelle cherche des mises à jour toutes les heures. **Mettre à jour** l’installe ; si la nouvelle version ne démarre pas, la précédente est restaurée automatiquement.
 
-## 9. Sauvegarder et repartir de zéro
+## 9. Sauvegarder
 
-<p align="center"><img src="../img/fr-BE/backup.webp" alt="Sauvegarder et repartir de zéro" width="100%"></p>
+<p align="center"><img src="../../screenshots/admin-backup.png" alt="Sauvegarder" width="90%"></p>
 
-Sous **🖥️ Système → 💾 Sauvegarde et nouveau départ** ①, créez une sauvegarde chiffrée ② – la clé est le mot de passe superadmin au moment de la sauvegarde. Les statistiques ou tous les réglages peuvent aussi être réinitialisés ici.
+**💾 Sauvegarde** télécharge un fichier `.n8gbak` avec tous les réglages. Lors d’une nouvelle installation, l’installateur propose de le restaurer.
 
 ---
 
-📖 Description détaillée (allemand): [docs/INSTALLATION.md](../../../docs/INSTALLATION.md)
+Tous les réglages en détail : [Manuel (allemand)](../../HANDBUCH.md) · Problèmes : [Dépannage (allemand)](../../FEHLERSUCHE.md)

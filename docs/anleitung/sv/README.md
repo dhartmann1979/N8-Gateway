@@ -1,83 +1,88 @@
-# 📘 N8 Crosslink – Steg för steg
+# 📘 N8 Gateway – Steg för steg
 
 <sub>Språk: [🇩🇪 Deutsch](../de/README.md) · [🇬🇧 English](../en/README.md) · [🇫🇷 Français](../fr/README.md) · [🇧🇪 Français (Belgique)](../fr-BE/README.md) · [🇭🇺 Magyar](../hu/README.md) · **🇸🇪 Svenska** · [🇳🇱 Nederlands](../nl/README.md) · [🇮🇹 Italiano](../it/README.md) · [🇪🇸 Español](../es/README.md)</sub>
 
-N8 Crosslink förbinder FRN, DMR och Zello till ett gemensamt radionät. Denna guide tar dig genom de första stegen.
+N8 Gateway kopplar en radio eller en SA818-modul till ett FRN-rum. Den här guiden tar dig från ett tomt SD-kort till en gateway i drift.
 
-> 💡 De gula siffrorna i bilderna hör till siffrorna i texten.
+> ⚠️ **Sänd aldrig utan antenn!** Anslut en antenn eller en 50 Ω konstlast innan gatewayen sänder första gången.
 
 ## Innehåll
 
 1. [Installera](#1-installera)
-2. [Skapa superadmin](#2-skapa-superadmin)
-3. [Välj språk](#3-välj-språk)
-4. [Anslut FRN](#4-anslut-frn)
-5. [Anslut DMR](#5-anslut-dmr)
-6. [Ställ in routningen](#6-ställ-in-routningen)
-7. [Egen domän med HTTPS](#7-egen-domän-med-https)
+2. [Logga in och sätt lösenord](#2-logga-in-och-sätt-lösenord)
+3. [Bekräfta varningsskylten](#3-bekräfta-varningsskylten)
+4. [Inställningsguide](#4-inställningsguide)
+5. [SA818: kanal eller amatörfrekvens](#5-sa818-kanal-eller-amatörfrekvens)
+6. [Ställ in displayen](#6-ställ-in-displayen)
+7. [Livevy](#7-livevy)
 8. [Uppdatera](#8-uppdatera)
-9. [Säkerhetskopiera och börja om](#9-säkerhetskopiera-och-börja-om)
+9. [Säkerhetskopiera](#9-säkerhetskopiera)
 
 ## 1. Installera
 
-På en Debian- eller Ubuntu-dator (även Raspberry Pi) med sudo-rättigheter:
+Skriv DietPi till SD-kortet, slutför grundinställningen och installera `git`. Sedan:
 
 ```bash
-git clone https://github.com/dhartmann1979/N8Crosslink.git
-cd N8Crosslink
+apt-get install -y git
+git clone https://github.com/dhartmann1979/N8-Gateway.git
+cd N8-Gateway
 sudo ./install.sh
 ```
 
-Installationsprogrammet sätter upp program, tjänst, vocoder och behörigheter under `/opt/n8crosslink`. Därefter nås gränssnittet på `http://<dator>:8080`.
+Installationsprogrammet kontrollerar först **nätverket** (med dietpi-config vid behov), slår på **UART, I2C och SPI**, skapar tjänsten och visar till sist adressen, t.ex. `http://192.168.1.50/`. Om gränssnitt slogs på, starta om en gång.
 
-## 2. Skapa superadmin
+## 2. Logga in och sätt lösenord
 
-<p align="center"><img src="../img/sv/setup.webp" alt="Skapa superadmin" width="70%"></p>
+<p align="center"><img src="../../screenshots/anmeldung.png" alt="Logga in och sätt lösenord" width="60%"></p>
 
-Vid första besöket visas **Skapa superadmin** ①: användarnamn och ett lösenord på minst 8 tecken, sedan upprepa det. Detta konto får göra allt, även återställa säkerhetskopior. Senare loggar du in i samma fönster.
+Uppe till höger **🔐 Logga in** med **n8schicht / n8schicht**. Webbgränssnittet kräver direkt ett eget lösenord (minst 8 tecken).
 
-## 3. Välj språk
+## 3. Bekräfta varningsskylten
 
-<p align="center"><img src="../img/sv/lang.webp" alt="Välj språk" width="70%"></p>
+<p align="center"><img src="../../screenshots/banner-antenne-assistent.png" alt="Bekräfta varningsskylten" width="90%"></p>
 
-Uppe till höger öppnar **🌐 SV ▾** ① språkmenyn ② med nio språk. Valet gäller direkt och för alla N8-gränssnitt på denna server. Vid första besöket används webbläsarens språk.
+Så länge ingen antenn är bekräftad visar sidan den röda **varningsskylten** och gatewayen sänder inte. Anslut först antenn eller konstlast, bekräfta sedan. Bredvid öppnar **🧭 Starta inställning** guiden.
 
-## 4. Anslut FRN
+## 4. Inställningsguide
 
-<p align="center"><img src="../img/sv/frn.webp" alt="Anslut FRN" width="100%"></p>
+<p align="center"><img src="../../screenshots/assistent-2.png" alt="Inställningsguide" width="60%"></p>
 
-I adminområdet under **📡 Drift → 📻 FRN** ① anger du server, port, e-post och FRN-lösenord ②. **Rummet** väljer du i listan som läses direkt från FRN-servern. Inget FRN-lösenord än? Det kan begäras hos SystemManager här.
+Guiden frågar i sex steg: **radiomodul** (SA818 70 cm eller 2 m, 🔎 sök läser firmware), **kanal**, **gränssnitt** (PTT/brusspärr via GPIO, CM108 eller seriellt), **FRN**-konto och till sist en sammanfattning med **Spara och starta**.
 
-## 5. Anslut DMR
+<p align="center"><img src="../../screenshots/assistent-3.png" alt="Inställningsguide" width="60%"></p>
 
-<p align="center"><img src="../img/sv/dmr.webp" alt="Anslut DMR" width="100%"></p>
+## 5. SA818: kanal eller amatörfrekvens
 
-Under **📡 DMR** ① finns DMR-server, peer-ID, lösenord och talkgroups ②. Med HBlink4-FreeRadioID är lösenordet ditt personliga FreeRadioID-lösenord – med serverns lösenfras är bryggan bara gäst och får inte sända på alla talkgroups.
+<p align="center"><img src="../../screenshots/admin-sa818.png" alt="SA818: kanal eller amatörfrekvens" width="90%"></p>
 
-## 6. Ställ in routningen
+Under **⚙️ Admin → 📻 SA818** är **licensfritt** förvalt: kanallista **PMR446** (70 cm) eller **Freenet** (2 m). Läget **amatörradio** har ett frekvensreglage och direktinmatning (144–146 / 430–440 MHz). CTCSS/DCS, brusspärr, volym och filter ställs in var för sig. Vid varje start kontrollerar gatewayen modulen och skriver bara om den vid avvikelse.
 
-<p align="center"><img src="../img/sv/routes.webp" alt="Ställ in routningen" width="100%"></p>
+## 6. Ställ in displayen
 
-Under **🔀 Routning** ① bestämmer du vilken källa som går till vilket nätverk ②, t.ex. FRN → DMR och DMR → FRN. En spärrtid efter sändning förhindrar pingpong mellan nätverken. Ändringar gäller direkt.
+<p align="center"><img src="../../screenshots/admin-display-stil.png" alt="Ställ in displayen" width="90%"></p>
 
-## 7. Egen domän med HTTPS
+Under **🖥️ Display → Hårdvara** väljer du drivrutin (t.ex. SSD1306, SH1107, ST7789, ILI9341), buss och storlek. Under **🎨 Stil & utseende** färger, typsnitt och layout – förhandsvisningen uppdateras direkt.
 
-<p align="center"><img src="../img/sv/domains.webp" alt="Egen domän med HTTPS" width="100%"></p>
+<p align="center"><img src="../../screenshots/display-ssd1306-128x64.png" width="30%"> <img src="../../screenshots/display-st7789-240x240.png" width="30%"></p>
 
-Under **🌐 Nätverk, portar och domäner → 🔒 Domäner och HTTPS** ① anger du en domän som pekar på servern via DNS, samt en e-postadress för Let’s Encrypt ②. Certifikatet hämtas och förnyas automatiskt. Portarna 80 och 443 måste kunna nås från internet.
+## 7. Livevy
+
+<p align="center"><img src="../../screenshots/live-funk.png" alt="Livevy" width="90%"></p>
+
+Fliken **Live** visar vem som pratar (FRN eller radio), nivåer, ljudspektrum, signalstyrka och senast hörda.
 
 ## 8. Uppdatera
 
-<p align="center"><img src="../img/sv/update.webp" alt="Uppdatera" width="100%"></p>
+<p align="center"><img src="../../screenshots/admin-update.png" alt="Uppdatera" width="90%"></p>
 
-Under **🖥️ System → ⬆️ Uppdatering** ① ser du den installerade versionen och om GitHub har en nyare ②. **⬆️ Installera uppdateringen nu** laddar ner den, kontrollerar sedan webbgränssnittet och återställer automatiskt den tidigare versionen om något går fel. Inget lösenord behövs för detta.
+**⚙️ Admin → 🖥️ System → ⬆️ Uppdatering**: gatewayen söker efter uppdateringar varje timme. **Uppdatera nu** installerar; startar inte den nya versionen återställs den förra automatiskt.
 
-## 9. Säkerhetskopiera och börja om
+## 9. Säkerhetskopiera
 
-<p align="center"><img src="../img/sv/backup.webp" alt="Säkerhetskopiera och börja om" width="100%"></p>
+<p align="center"><img src="../../screenshots/admin-backup.png" alt="Säkerhetskopiera" width="90%"></p>
 
-Under **🖥️ System → 💾 Säkerhetskopiera och börja om** ① skapar du en krypterad säkerhetskopia ② – nyckeln är superadmin-lösenordet vid tidpunkten för säkerhetskopian. Här kan även statistik eller alla inställningar återställas.
+**💾 Backup** laddar ner en `.n8gbak`-fil med alla inställningar. Vid nyinstallation erbjuder installationsprogrammet att läsa in den igen.
 
 ---
 
-📖 Utförlig beskrivning (tyska): [docs/INSTALLATION.md](../../../docs/INSTALLATION.md)
+Alla inställningar i detalj: [Handbok (tyska)](../../HANDBUCH.md) · Problem: [Felsökning (tyska)](../../FEHLERSUCHE.md)

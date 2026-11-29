@@ -100,7 +100,10 @@ def effective(c: dict) -> dict:
     """Die Werte, die wirklich ins Modul gehen: im lizenzfreien Betrieb Frequenz aus der Kanalliste, 12,5 kHz, RX = TX."""
     out = dict(c)
     band = band_of(c)
-    out["model"] = c.get("model") or CHANNEL_LISTS[band]["model"]
+    model = c.get("model") or CHANNEL_LISTS[band]["model"]
+    if BAND_OF.get(model) != band:                 # Band gewählt, Modell passt nicht (z. B. Vorgabe SA818-U bei 2 m)
+        model = model[:-1] + ("V" if band == "2m" else "U") if model[:-1] in ("SA818-", "SA868-") else CHANNEL_LISTS[band]["model"]
+    out["model"] = model
     if (c.get("op") or "free") == "free":
         chans = dict(CHANNEL_LISTS[band]["channels"])
         ch = int(c.get("channel", 1) or 1)

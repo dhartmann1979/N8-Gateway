@@ -1,34 +1,58 @@
 # Fehlersuche
 
-**Zuerst immer:** `sudo /opt/n8crosslink/install.sh --diagnose` – zeigt Version, Dienste, Port (inkl. Bind-Test mit den Dienst-Rechten), Stand des N8schicht-Vocoders, Vocoder-Test, Zello-Schlüssel (nur Fingerabdruck) und die letzten Logzeilen; gespeichert in `/tmp/n8crosslink-diagnose.txt`, ohne Passwörter.
+**Zuerst immer:** `sudo /opt/n8gateway/install.sh --diagnose` – zeigt Platine, Version, Dienste, Port, Gruppen des
+Dienstbenutzers, alle **Schnittstellen** (`/dev/serial0`, `ttyS*`, `i2c-*`, `spidev*`, `gpiochip*`, `hidraw*`),
+**Soundkarten**, einen **I2C-Scan** (Display-Adresse), die gespeicherten SA818-Werte, DB-Crypt und die letzten
+Logzeilen; gespeichert in `/tmp/n8gateway-diagnose.txt`, ohne Passwörter.
+
+## Funkmodul (SA818)
 
 | Symptom | Ursache / Lösung |
 |---|---|
-| **Bridge stürzt ab / startet immer wieder neu** | Admin → System → **💥 Abstürze** (ab 1.19.0): jeder Befund nennt Art (Absturz, Watchdog, Speicher voll, Hänger …), den **Teil** (z. B. *Datenbank ← DMR*, *Vocoder*, *Zello*) und hat das vollständige Protokoll. Auf der Konsole: `sudo /opt/n8crosslink/scripts/n8-admin.sh crashes`. Fehlt der Absturz-Wächter: `sudo /opt/n8crosslink/scripts/n8-admin.sh setup-crashwatch`. Häufigste Ursache bis 1.18.x: Einlesen der ID-Listen sperrte die Datenbank → Watchdog (behoben in 1.19.0) |
-| Vocoder offline: „N8schicht-Vocoder nicht gebaut“ | `sudo /opt/n8crosslink/install.sh --build-vocoder` oder Admin → Vocoder → „🔨 Vocoder bauen“. Die Quellen liegen im Programmordner, gebraucht wird nur `g++` (installiert der Installer). Bei Fehlern zeigt der Installer die letzten Compiler-Zeilen |
-| DMR-Ton klingt gepresst, dumpf oder zu scharf | Admin → Vocoder → 🎚️ Klang-Einstellungen: Grundabstimmung „N8schicht“, dann einzelne Regler; mit Probehören (auch eigene WAV) Eingang und Ausgang vergleichen. Alle Regler sind in [VOCODER.md](VOCODER.md) erklärt |
-| md380-emu läuft noch / Dienst `md380-emu` fehlerhaft | Ab 1.4.0 nicht mehr gebraucht – `sudo /opt/n8crosslink/update.sh` entfernt ihn |
-| „Bind-Test“ beim Start von Hand meldet Errno 13 auf Port 80 | Beim Start von Hand fehlt das Port-Recht des Dienstes – das ist normal. Maßgeblich ist der Bind-Test in `--diagnose`, der mit den Dienst-Rechten prüft |
-| Dienst startet nicht, im Log `[Errno 13] … bind on address ('0.0.0.0', 80): permission denied` | Web-Port unter 1024 (z. B. 80). Ab 1.2.1 erhält der Dienst dafür `CAP_NET_BIND_SERVICE` – `sudo /opt/n8crosslink/update.sh` ausführen. Alternativ Port 8080: `cd /opt/n8crosslink && sudo -u n8crosslink venv/bin/python -m n8crosslink.cli set general web_port 8080 && sudo systemctl restart n8crosslink` |
-| Dienst startet nicht, Ursache unklar | Von Hand starten zeigt die Fehlermeldung: `sudo systemctl stop n8crosslink; cd /opt/n8crosslink && sudo -u n8crosslink env N8X_DB=/opt/n8crosslink/data/crosslink.db venv/bin/python -m n8crosslink` |
-| FRN „Login abgelehnt (WRONG)“ | E-Mail/Passwort falsch oder Konto nicht freigeschaltet. Das FRN-Passwort ist das dynamische Passwort aus der Registrierung. |
-| FRN „BLOCK“ | Konto im Raum gesperrt – Raum-Admin fragen. |
-| FRN: „keine Sendefreigabe vom Server“ | Raum war belegt oder Konto darf nicht senden (Sende-Rechte am Server prüfen). |
-| Nach einem Update ist das Dashboard nicht erreichbar | Ab 1.5.1 stellt `update.sh` automatisch die vorige Version wieder her, wenn die neue nicht startet (siehe Update-Log). Sonst: `sudo systemctl status n8crosslink`, `sudo journalctl -u n8crosslink -n 60`, `sudo /opt/n8crosslink/install.sh --diagnose` |
-| DMR-Teilnehmer erscheinen nur als Nummer | Bis 1.5.0 scheiterte das Laden der FreeRadioID-CSV am Zeilenende `\n\r` – auf 1.5.1 aktualisieren, dann Admin → ID-Listen → „Jetzt aktualisieren“ |
-| DMR bleibt in „Login“ | Server/Port falsch oder UDP gesperrt. `journalctl -u n8crosslink -f` |
-| DMR „MSTNAK“ | Peer-ID am Server nicht erlaubt, Passwort falsch oder die ID ist bereits durch eine andere Bridge (MMDVM_Bridge) belegt. |
-| Von DMR kommt alles an, **nach DMR geht nichts** (FRN/Zello → DMR) | Der Server verwirft die Sendungen der Bridge. Im Log des Servers nachsehen: `journalctl -u hblink4 --since "1 hour ago" \| grep -E "<Peer-ID>\|GUEST\|Inbound routing denied\|contention\|hijacking"`. Häufigste Ursache bei **HBlink4-FreeRadioID** mit Secure Login: Die Bridge meldet sich mit der lokalen Passphrase an und ist damit **Gast** – Gäste dürfen nur in die Gast-Talkgroups senden (Standard 26501–26503), Empfang geht trotzdem. Abhilfe: Peer-ID mit dem persönlichen FreeRadioID-Passwort anmelden, das Muster der Bridge am Server mit `"freeradioid": false` von FreeRadioID ausnehmen, oder die Sende-TG in die Gast-Talkgroups aufnehmen. Achtung: HBlink4 schreibt dabei nur „Inbound routing denied … not in allowed list [262, …]“ – auch wenn 262 in der Liste steht; entscheidend ist die Zeile „logged in as FreeRadioID GUEST“ beim Login. Andere Ursachen: Sende-TG/Zeitschlitz nicht in der Liste des Musters („Inbound routing denied“), Zeitschlitz gerade belegt („Stream contention“/„Hang time hijacking“). In *Netze → DMR* zeigt die Zeile „Pakete“ hinter ⇡, ob die Bridge überhaupt sendet. |
-| DMR-Audio stumm | Vocoder offline (Statusleiste). Admin → Vocoder → 🧪 Testen. |
-| DMR-Audio abgehackt | Vorpuffer (Allgemein) auf 300–400 ms erhöhen; CPU-Last prüfen (der N8schicht-Vocoder braucht unter 1 ms je Rahmen). |
-| DMR-Audio verzerrt, Roboterstimme, wird erst nach Neustart besser | Bis 1.3.0 mit md380-emu bekannt – aktualisieren (N8schicht-Vocoder). Klingt der Software-Vocoder zu dünn: Pegel unter *Vocoder* anpassen oder USB-Stick nutzen ([VOCODER.md](VOCODER.md)). |
-| Zello „not authorized“ | Token abgelaufen (Entwickler-Token gilt 30 Tage) → neuen Token eintragen oder Issuer + Private Key verwenden. |
-| Zello-Kanal „offline“ | Konto ist nicht Mitglied des Kanals oder der Kanal erlaubt keine API-Clients. |
-| Durchsagen werden „blockiert“ | Gleichzeitig wurde auf einem anderen Netz gesprochen – gewollter Schleifenschutz. Sperrzeit ggf. verkleinern. |
-| „sudo nicht eingerichtet“ im Adminportal | Einmal `sudo /opt/n8crosslink/update.sh` ausführen (legt sudo-Freigaben und Update-Dienst an). |
-| „Update jetzt“ passiert nichts | Admin → System → ⬆️ Update → Update-Protokoll; sonst `journalctl -u n8crosslink-update -n 50`. |
-| Login n8schicht geht nicht | Es gibt schon andere Benutzer (der Standard-Login wird nur beim allerersten Start angelegt). Passwort neu setzen: `echo 'neu12345' \| sudo -u n8crosslink /opt/n8crosslink/venv/bin/python -m n8crosslink.cli admin n8schicht` |
-| Keine Avatare | ID-Listen noch nicht geladen (Admin → ID-Listen & Avatare), Station nicht bei FreeRadioID registriert oder ohne Profilbild. |
-| Dashboard ohne Live-Daten hinter nginx | WebSocket-Weiterleitung fehlt (`Upgrade`/`Connection`-Header, siehe `systemd/nginx-n8crosslink.conf`). |
+| „Kein SA818 gefunden“ | **TX/RX gekreuzt?** (Modul-RXD an Platine-TXD, Pin 8). UART eingeschaltet? `ls /dev/ttyS* /dev/serial0` – fehlt sie: `sudo /opt/n8gateway/install.sh --hw` und neu starten. Modul mit Strom (3,3–4,5 V, PD auf HIGH)? |
+| „SA818 antwortet auf AT+DMOCONNECT mit nichts“ | serielle Konsole liegt noch auf der UART (Raspberry Pi: `console=serial0` in `cmdline.txt`) – `--hw` nimmt sie herunter; Baudrate 9600 |
+| „… lässt sich nicht öffnen: Permission denied“ | Dienstbenutzer nicht in `dialout`: System → 🔐 Berechtigungen & sudo → **Korrigieren** oder `sudo /opt/n8gateway/install.sh --fix-perms` |
+| Modul wird bei jedem Start „neu geschrieben“ | ältere Firmware (vor V4) kann die Einstellung nicht zurückmelden – dann wird sie jedes Mal geschrieben; das schadet nicht |
+| AFU-Frequenz wird abgelehnt | Frequenz außerhalb 144–146 / 430–440 MHz oder Band passt nicht zum Modul (SA818-U = 70 cm, SA818-V = 2 m) |
+| Empfang, aber Squelch öffnet nicht | Squelch-Leitung: SA818 **SQ ist bei Empfang LOW** → *Squelch-GPIO invertieren* an; Squelch-Wert zu hoch; mit Ton: Empfangston muss zum Sender passen |
+| Gateway sendet, aber kein Ton | Lautstärke-/Pegelregler (Wiedergabe-Pegel %), MIC_IN-Verkabelung, Pegel FRN → Funk |
+| Ton nach FRN zu leise/laut, CTCSS hörbar | Aufnahme-Pegel %, Modul-Lautstärke (6), AGC; Hochpass im Modul und *Funk: Hochpass 300 Hz* an |
+| Antwortet nichts beim PTT-Test (428) | Warntafel noch nicht bestätigt – erst Antenne/Dummy-Load anschließen und bestätigen |
 
-Mehr Details im Log: in `/etc/systemd/system/n8crosslink.service` an `ExecStart` ein ` --debug` anhängen, `systemctl daemon-reload && systemctl restart n8crosslink`.
+## Funkgerät & Interface
+
+| Symptom | Ursache / Lösung |
+|---|---|
+| „Keine CM108/CM119-Soundkarte gefunden“ | USB-Soundkarte steckt nicht oder ist kein C-Media-Chip; `aplay -l`, `lsusb`. Mit Vorführmodus geht es ohne |
+| PTT über GPIO tut nichts | falsche **Leitungsnummer** (Raspberry Pi: BCM, Orange Pi: (Bank − A) × 32 + Nummer – Tabelle im Webinterface), Pin gehört zu UART/I2C/SPI, `gpio`-Gruppe fehlt (`--fix-perms`) |
+| CM108-PTT tut nichts | GPIO der Soundkarte (meist 3), `plugdev`-Rechte auf `/dev/hidraw*` (udev-Regel, `--fix-perms`) |
+| Gateway sendet dauernd | Squelch-Logik vertauscht (*invertieren*) oder VOX-Schwelle zu niedrig; *Sende-Höchstdauer* begrenzt das |
+| Echo / Ping-Pong | *Sperrzeit nach dem Senden* erhöhen, Squelch-Nachlauf prüfen |
+
+## Display
+
+| Symptom | Ursache / Lösung |
+|---|---|
+| „I2C device not found: /dev/i2c-1“ | I2C nicht eingeschaltet oder anderer Bus: Raspberry Pi **1**, Orange Pi Zero **0**, Zero 3 **3**. `ls /dev/i2c-*`, `sudo i2cdetect -y 0` |
+| Display bleibt dunkel, I2C-Scan findet nichts | Verkabelung SDA/SCL (Pin 3/5), 3,3 V; Adresse 0x3C oder 0x3D (**🔎 Suchen**) |
+| SPI-Display weiß/bunt/verschoben | DC/RST-Leitung, Treiber und Größe, *Versatz*, *BGR*, *LCD invertieren* (manche ST7789) |
+| OLED brennt ein | *Pixelversatz* an, *Abdunkeln* / *Ausschalten nach … s* setzen |
+
+## FRN, Dienst, Updates
+
+| Symptom | Ursache / Lösung |
+|---|---|
+| FRN „Login abgelehnt (WRONG)“ | Admin → 🌐 FRN → **📋 FRN-Fehlerprotokoll** zeigt den Grund. Meist falsches Passwort – **📧 Passwort anfordern** |
+| FRN „BLOCK“ | Konto im Raum gesperrt – Raum-Admin fragen |
+| FRN: „multiple connections …“ | mit denselben Zugangsdaten läuft noch eine Verbindung (z. B. SvxLink) – beenden |
+| Gateway stürzt ab / startet immer wieder neu | Admin → System → **💥 Abstürze**: Art, betroffener Teil (*SA818*, *Funk*, *Display*, *Datenbank ← Funk* …) und vollständiges Protokoll. Konsole: `sudo /opt/n8gateway/scripts/n8-admin.sh crashes` |
+| Dienst startet nicht, Ursache unklar | von Hand starten: `sudo systemctl stop n8gateway; cd /opt/n8gateway && sudo -u n8gateway env N8G_DB=/opt/n8gateway/data/gateway.db venv/bin/python -m n8gateway --port 8080` |
+| `[Errno 13] … bind on address ('0.0.0.0', 80)` beim Start von Hand | normal – beim Start von Hand fehlt das Port-Recht des Dienstes (`CAP_NET_BIND_SERVICE`); mit `--port 8080` testen |
+| Webinterface nach Update nicht erreichbar | `update.sh` stellt die vorige Version automatisch wieder her (Update-Log). Sonst `sudo journalctl -u n8gateway -n 60`, `--diagnose` |
+| „sudo nicht eingerichtet“ im Adminportal | einmal `sudo /opt/n8gateway/update.sh` |
+| Login n8schicht geht nicht | es gibt schon andere Benutzer. Passwort neu setzen: `echo 'neu12345' \| sudo -u n8gateway env N8G_DB=/opt/n8gateway/data/gateway.db /opt/n8gateway/venv/bin/python -m n8gateway.cli admin n8schicht` |
+| Datenbank lässt sich nicht öffnen (DB-Crypt) | Schlüsseldatei `data/.dbkey` fehlt – mit dem Salt wiederherstellen: `… -m n8gateway.cli db-key-recover` (siehe [Handbuch](HANDBUCH.md#-db-crypt)) |
+| Webinterface ohne Live-Daten hinter nginx | WebSocket-Weiterleitung fehlt (`Upgrade`/`Connection`-Header, siehe `systemd/nginx-n8gateway.conf`) |
+
+Mehr Details im Log: in `/etc/systemd/system/n8gateway.service` an `ExecStart` ein ` --debug` anhängen,
+`systemctl daemon-reload && systemctl restart n8gateway`.

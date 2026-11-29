@@ -1,0 +1,506 @@
+# 📗 Handbuch – N8 Gateway
+
+Anmelden über **🔐 Anmelden** oben rechts – Standard **n8schicht / n8schicht**. Solange das Standard-Passwort gilt, ist
+nichts anderes änderbar, bis unter *👥 Benutzer & Zugang* ein eigenes gesetzt ist. Angemeldet zeigt die Kopfleiste
+**Avatar + Name ▾** mit ⚙️ Adminbereich, 🔑 eigenem Passwort und ⏻ Abmelden.
+
+Links steht das **Baum-Menü** wie in allen N8-Systemen:
+
+| Gruppe | Seiten |
+|---|---|
+| 📡 **Betrieb** | 🏠 Allgemein · 🧭 Einrichtung · 🔀 Betriebsart & Routing · 🌐 FRN · 📻 Funkgerät & Interface · 📡 SA818 Funkmodul · 🎙️ VOX & Kennung · 🎚️ Audio & AGC |
+| 🖥️ **Display** | 🔌 Hardware · 🎨 Stil & Optik |
+| 👥 **Benutzer & Zugang** | Benutzer · Sitzungen · Protokoll |
+| 🎨 **Darstellung** | Aussehen (N8 Theme) |
+| 🌐 **Netz, Ports & Domains** | 🔌 Ports · 🔒 Domains & HTTPS |
+| 🖥️ **System** | Gateway & Ereignisse · 🔐 DB-Crypt · ⬆️ Update · 🧩 Dienste · 🔐 Berechtigungen & sudo · 💓 Keep-Alive · 💥 Abstürze · 💾 Backup & Neuanfang |
+
+Alle Werte liegen in SQLite (`/opt/n8gateway/data/gateway.db`, mit DB-Crypt verschlüsselt). Passwörter werden nie im
+Klartext angezeigt (Feld leer lassen = unverändert).
+
+## Inhalt
+
+- [⚠️ Warntafel: nie ohne Antenne senden](#️-warntafel-nie-ohne-antenne-senden)
+- [🧭 Einrichtungsassistent](#-einrichtungsassistent)
+- [🔀 Betriebsart & Routing](#-betriebsart--routing)
+- [📡 SA818 Funkmodul](#-sa818-funkmodul)
+- [📻 Funkgerät & Interface](#-funkgerät--interface)
+- [🔌 Anschluss am 40-Pin-Header](#-anschluss-am-40-pin-header)
+- [🎙️ VOX & Kennung](#️-vox--kennung)
+- [🖥️ Display](#️-display)
+- [🎚️ Audio & AGC](#️-audio--agc)
+- [🌐 FRN](#-frn)
+- [🏠 Allgemein, Portal-Feed, Links](#-allgemein)
+- [🔐 DB-Crypt](#-db-crypt)
+- [🔌 Ports · 🔒 Domains & HTTPS](#-ports)
+- [Live-Ansicht](#live-ansicht)
+
+## ⚠️ Warntafel: nie ohne Antenne senden
+
+Ein SA818/SA868 oder Funkgerät **ohne Antenne oder Dummy-Load** kann beim Senden in Sekunden die Endstufe zerstören.
+Deshalb gilt im ganzen Gateway:
+
+- Solange die Warnung nicht bestätigt ist, steht oben auf jeder Seite die **gelb-schwarze Warntafel**
+  mit **✅ Antenne ist angeschlossen**.
+- **PTT-Test**, **Kennung senden**, **„Jetzt ins Modul schreiben“** und das Speichern im Assistenten fragen ohne
+  Bestätigung nach (der Server antwortet mit *428 – erst bestätigen*).
+- Die Bestätigung wird gespeichert (`sa818.antenna_ack`) und lässt sich unter 📡 SA818 jederzeit zurücknehmen –
+  z. B. wenn die Antenne abgeschraubt wird.
+
+![Warntafel und Einrichtung](screenshots/banner-antenne-assistent.png)
+
+## 🧭 Einrichtungsassistent
+
+Nach der Installation (`setup_done` = nein) zeigt das Webinterface das Banner **„Das Gateway ist installiert – jetzt
+Funkmodul, Band und Kanal festlegen“** mit **🧭 Einrichtung starten**. Später jederzeit unter *Betrieb → 🧭 Einrichtung*.
+
+| Schritt | Inhalt |
+|---|---|
+| 1 Willkommen | Was der Assistent fragt |
+| 2 Funkmodul | SA818/SA868 direkt steuern (an/aus), **70 cm** (SA818-U/SA868-U, 400–480 MHz, Kanalliste PMR446) oder **2 m** (SA818-V/SA868-V, 134–174 MHz, Kanalliste Freenet), Schnittstelle mit **🔎 Modul suchen** (liest die Firmware) |
+| 3 Kanal | **🆓 Lizenzfrei (Standard)** – Kanal aus der Liste; oder **🎓 Amateurfunk** – Frequenz per Regler oder Eingabe; CTCSS-Ton, Squelch, Lautstärke |
+| 4 Interface | PTT und Squelch (GPIO, CM108, seriell, keine) mit Vorschlag für die erkannte Platine |
+| 5 FRN | Rufzeichen, Name, Ort, Server, Raum, E-Mail, Passwort |
+| 6 Fertig | Zusammenfassung, Warntafel bestätigen, **✅ Speichern und starten** – das Gateway startet mit den neuen Werten neu |
+
+| | | |
+|---|---|---|
+| ![1](screenshots/assistent-1.png) | ![2](screenshots/assistent-2.png) | ![3](screenshots/assistent-3.png) |
+| ![4](screenshots/assistent-4.png) | ![5](screenshots/assistent-5.png) | ![6](screenshots/assistent-6.png) |
+
+## 🔀 Betriebsart & Routing
+
+![Betriebsart](screenshots/admin-betriebsart.png)
+
+| Betriebsart | FRN-Anmeldung | Wofür |
+|---|---|---|
+| **🛰️ Gateway** (Standard) | Client-Typ **1** („Gateway“), Band/Kanal wird **automatisch** aus Frequenz und Ton gebildet, z. B. `446.00625FM CTC88.5` | Funkgerät/SA818 am Gateway – der Normalfall |
+| **🔀 Crosslink** | Client-Typ **0** („Crosslink“), Band/Kanal frei | wenn das Gateway eine andere Funk-Infrastruktur anbindet |
+
+Einen PC-Client-Betrieb („PC Only“) gibt es bewusst nicht.
+
+Routen (wirken sofort): **FRN → Funk** und **Funk → FRN** einzeln an/aus. Immer nur eine Quelle gleichzeitig; nach
+jeder Aussendung gilt eine **Sperrzeit** gegen Echos.
+
+## 📡 SA818 Funkmodul
+
+![SA818](screenshots/admin-sa818.png)
+
+Oben steht der **Modulstatus**: Firmware (z. B. `SA818_V4.2`), RSSI, und ob die Einstellung beim letzten Start
+**geprüft** („Gruppe stimmt“) oder **neu geschrieben** wurde. Darunter das Protokoll des letzten Austauschs mit dem
+Modul (AT-Befehle und Antworten).
+
+### Beim Start
+
+1. Gibt es keinen Port oder antwortet dort nichts, sucht das Gateway an **allen seriellen Schnittstellen**
+   (`/dev/serial0`, `/dev/ttyS*`, `/dev/ttyAMA*`, `/dev/ttyUSB*` …) mit 9600, 19200, 4800 und 38400 Baud.
+2. `AT+DMOCONNECT`, `AT+VERSION` → Firmware wird gespeichert und angezeigt.
+3. `AT+DMOREADGROUP` (Firmware ab V4) liest die eingestellte Gruppe zurück und vergleicht sie mit der Einstellung –
+   Frequenzen mit Toleranz, weil das Modul z. B. 446.00625 je nach Firmware als 446.0062 oder 446.0063 meldet.
+4. **Stimmt alles**, werden nur Lautstärke und Filter gesetzt (die kann das Modul nicht zurückmelden).
+   **Weicht etwas ab** (oder kann die Firmware nicht zurücklesen), schreibt das Gateway die Gruppe neu und prüft danach
+   noch einmal.
+
+Abschaltbar mit *Bei jedem Start prüfen und bei Abweichung neu schreiben* (Standard an).
+
+### Einstellungen
+
+| Feld | Bedeutung |
+|---|---|
+| SA818/SA868 direkt steuern | an = das Gateway stellt das Modul per UART ein |
+| Schnittstelle · Baudrate | z. B. `/dev/ttyS1` (Orange Pi Zero UART1) oder `/dev/serial0` (Raspberry Pi), 9600 Baud; **🔎 Suchen** findet das Modul |
+| Funkmodul / Band | **70 cm · SA818-U** oder **2 m · SA818-V** (SA868 gleich) |
+| Betriebsart | **Lizenzfrei** (Standard): Kanalliste, 12,5 kHz, RX = TX · **Amateurfunk**: freie Frequenz |
+| Kanal | PMR446 K1–K16 (446,00625–446,19375 MHz) bzw. Freenet K1–K6 (149,025–149,1125 MHz) |
+| Sende-/Empfangsfrequenz | nur AFU: per **Regler** (Schritt 12,5 kHz) oder **direkt eingeben**; 144–146 bzw. 430–440 MHz, getrennt für RX/TX |
+| Kanalbreite | nur AFU: 12,5 kHz (schmal) oder 25 kHz (breit) |
+| Ton beim Senden / Empfang | keiner, **CTCSS** (67,0–250,3 Hz, 38 Töne) oder **DCS** (023–754, normal N / invertiert I) – getrennt |
+| Squelch (SQL) | 0 = offen · 1 = empfindlich … 8 = nur starke Signale |
+| Lautstärke (Modul) | 1–8, Pegel am NF-Ausgang zur Soundkarte (6 ist meist richtig) |
+| Pre-/De-Emphasis, Hochpass, Tiefpass | Filter im Modul (`AT+SETFILTER`); Hochpass unterdrückt CTCSS im NF |
+| Squelch-Tail unterdrücken | `AT+SETTAIL` – kein Rauschen am Ende mit Ton |
+| Signalstärke (RSSI) anzeigen | liest `AT+RSSI?` und zeigt es in der Live-Ansicht |
+
+Unten steht, **was ins Modul geschrieben wird** (`AT+DMOSETGROUP=…`, `AT+SETFILTER=…`) und welches **FRN-Band** daraus
+entsteht. **🔍 Modul prüfen** fragt das Modul jetzt, **⚡ Jetzt ins Modul schreiben** schreibt sofort (mit Warntafel),
+**💾 Speichern** übernimmt es beim nächsten Start.
+
+### Kanallisten
+
+| PMR446 (70 cm) | MHz | | Freenet (2 m) | MHz |
+|---|---|---|---|---|
+| K1 | 446,00625 | | K1 | 149,02500 |
+| K2 | 446,01875 | | K2 | 149,03750 |
+| K3 | 446,03125 | | K3 | 149,05000 |
+| K4 | 446,04375 | | K4 | 149,08750 |
+| K5 … K8 | 446,05625 … 446,09375 | | K5 | 149,10000 |
+| K9 … K16 | 446,10625 … 446,19375 | | K6 | 149,11250 |
+
+> ⚖️ Lizenzfrei heißt nicht regelfrei: PMR446 und Freenet erlauben nur bestimmte Geräte und Leistungen (z. B. PMR446
+> 0,5 W ERP, feste Antenne). Ein SA818 sendet bis 1 W – Leistung (Pin H/L) und Antenne entsprechend wählen. Für den
+> AFU-Modus braucht es eine gültige Amateurfunk-Zulassung und ein eigenes Rufzeichen.
+
+## 📻 Funkgerät & Interface
+
+![Funkgerät & Interface](screenshots/admin-funkgeraet.png)
+
+| Feld | Bedeutung |
+|---|---|
+| Funkseite aktiv | aus = nur FRN, kein Funk |
+| Platine | automatisch erkannt (Raspberry Pi, Orange Pi Zero, Orange Pi Zero 2/3) – bestimmt Vorschläge und die Pinbelegung |
+| Soundkarte Aufnahme / Wiedergabe | leer = automatisch die erste CM108/CM119-Soundkarte; sonst ALSA-Gerät wählen (**🔄 Geräte neu suchen**) |
+| Aufnahme-/Wiedergabe-Pegel (%) | Mischpult der Soundkarte, wird beim Start gesetzt |
+| **PTT** | **GPIO** (Leitung am 40-Pin-Header) · **CM108** (GPIO der USB-Soundkarte, meist GPIO3) · **seriell** (RTS oder DTR) · keine (nur hören) |
+| **Squelch** | **GPIO** (SA818: Pin SQ, bei Empfang LOW → *invertieren* an) · **CM108** (Lautstärketaste Volume-/Volume+) · **seriell** (CTS/DSR/DCD/RI) · **keine – dann VOX** |
+| PTT-Vorlauf / -Nachlauf (ms) | Zeit, bis das Funkgerät nach dem Tasten wirklich sendet, bzw. Halten nach dem letzten Ton |
+| Squelch-Nachlauf, Sperrzeit nach dem Senden | gegen Abhacken und Echos |
+| Sende-Höchstdauer (s) | Schutz gegen Dauerträger |
+| Frequenz / Ton (ohne SA818) | nur für die Anzeige und das FRN-Band – mit SA818 kommt beides vom Modul |
+| Quittungston | kurzer Ton aufs Funkgerät nach einem FRN-Durchgang |
+| Vorführmodus | ohne Soundkarte und Interface – zum Ausprobieren, es wird nichts gesendet |
+
+Unten: **📢 PTT-Test 2 s mit 1-kHz-Ton** (mit Warntafel), **Squelch simulieren**, **🔇 Nur hören** (Senden sperren) und
+die **Pinbelegung** der Platine mit der Leitungsnummer jedes Pins.
+
+## 🔌 Anschluss am 40-Pin-Header
+
+SA818 (bzw. fertige Platinen wie „SA818 HAT“) – **3,3 V-Logik**, das Modul selbst braucht 3,3–4,5 V mit bis zu 1 A
+beim Senden (eigene Versorgung oder kräftiger 5-V-Pin über Regler).
+
+| SA818-Pin | Funktion | Raspberry Pi | Orange Pi Zero (H2+/H3) | Orange Pi Zero 2/3 (H616/H618) |
+|---|---|---|---|---|
+| RXD | UART vom Gateway | Pin 8 (TXD, GPIO14) | Pin 8 (UART1 TX, PG6) | Pin 8 (UART5 TX, PH2) |
+| TXD | UART zum Gateway | Pin 10 (RXD, GPIO15) | Pin 10 (UART1 RX, PG7) | Pin 10 (UART5 RX, PH3) |
+| PTT | Senden (LOW = senden) | z. B. Pin 32 (GPIO12) | z. B. Pin 12 (PA7 = 7) | z. B. Pin 7 (PC9 = 73) |
+| SQ | Squelch (LOW = Empfang) | z. B. Pin 36 (GPIO16) | z. B. Pin 22 (PA2 = 2) | z. B. Pin 11 (PC6 = 70) |
+| AF_OUT | NF zum Mikrofoneingang der USB-Soundkarte | – | – | – |
+| MIC_IN | NF vom Kopfhörerausgang der USB-Soundkarte (über Spannungsteiler) | – | – | – |
+| H/L | Leistung (offen = hoch, GND = niedrig) | – | – | – |
+| PD | Power-Down (HIGH = an) | 3,3 V | 3,3 V | 3,3 V |
+
+**Leitungsnummer:** Raspberry Pi = BCM-Nummer. Orange Pi: (Bank − A) × 32 + Nummer, z. B. PA7 = 7, PG6 = 6 × 32 + 6 = 198,
+PC9 = 2 × 32 + 9 = 73. Die Tabelle im Webinterface rechnet das für jeden Pin aus. Pins von UART, I2C und SPI nicht für
+PTT/Squelch verwenden.
+
+**Display:** I2C an Pin 3 (SDA) und 5 (SCL), 3,3 V an Pin 1, GND an Pin 6. SPI an Pin 19 (MOSI), 23 (SCLK), 24 (CE0)
+plus DC und RST an freie GPIOs (Standard 24/25 = Raspberry Pi Pin 18/22).
+
+## 🎙️ VOX & Kennung
+
+![VOX & Kennung](screenshots/admin-vox.png)
+
+**VOX ist ab Werk aus.** Sie ist nur für Funkgeräte ohne Squelch-Leitung gedacht und wirkt nur, wenn unter 📻
+Funkgerät & Interface *Squelch: keine – dann VOX* gewählt ist. Dann öffnet die Strecke Funk → FRN, sobald der Ton vom
+Funkgerät lauter als die **VOX-Schwelle** (dBFS) ist, mit **Ansprechzeit** und **Haltezeit**.
+
+**Kennung:** optional das Rufzeichen in Morse (CW) aufs Funkgerät, *Alle … Minuten* / *Nur nach Betrieb*, Tempo (WpM),
+Tonhöhe, Pegel. Leer = FRN-Rufzeichen. **📢 Kennung jetzt senden** (mit Warntafel).
+
+## 🖥️ Display
+
+### 🔌 Hardware
+
+![Display Hardware](screenshots/admin-display-hardware.png)
+
+| Treiber | Typ | Bus | Größen |
+|---|---|---|---|
+| SSD1306 | OLED 0,96″/0,91″ einfarbig | I2C, SPI | 128×64, 128×32, 96×16, 64×48 |
+| SH1106 | OLED 1,3″ | I2C, SPI | 128×64 |
+| SSD1309 | OLED 2,42″ | I2C, SPI | 128×64 |
+| SH1107 | OLED 1,5″ hochkant | I2C, SPI | 128×128, 64×128 |
+| SSD1327 | OLED Graustufen 1,5″ | I2C, SPI | 128×128 |
+| SSD1322 | OLED Graustufen 3,12″ | SPI | 256×64 |
+| SSD1331 / SSD1351 | OLED Farbe | SPI | 96×64 / 128×128, 128×96 |
+| ST7735 | TFT 0,96″–1,8″ | SPI | 160×128, 160×80, 128×128 |
+| ST7789 | TFT 1,3″–2,0″ | SPI | 240×240, 320×240, 240×135, 280×240 |
+| ILI9341 · ILI9486 · ILI9488 | TFT 2,4″–3,5″ | SPI | 320×240 · 480×320 |
+
+I2C: Bus (Raspberry Pi 1, Orange Pi Zero 0, Zero 3 3), Adresse (meist 0x3C, **🔎 Suchen** scannt den Bus).
+SPI: Port/Gerät (CE), Takt, DC-, RST- und Hintergrundlicht-Leitung, Versatz, BGR, LCD invertieren, Drehen 0/90/180/270°.
+**🔄 Display neu starten** übernimmt Hardware-Änderungen ohne Neustart des Gateways.
+
+### 🎨 Stil & Optik
+
+![Display Stil & Optik](screenshots/admin-display-stil.png)
+
+Eigene Kategorie mit **Live-Vorschau** (echte Daten des Gateways, Umschalter *Live / Ruhe*). Was hier geändert wird,
+übernimmt das Display beim Speichern **ohne Neustart**.
+
+| Einstellung | Auswahl |
+|---|---|
+| Farbstil | N8 Nacht · OLED Schwarz · Bernstein-LCD · Grün-LCD · Arktis Weiß · Hoher Kontrast |
+| Schrift | Rajdhani (N8) · Inter · JetBrains Mono · … |
+| Aufteilung | Standard (Sprecher, Frequenz, Pegel) · Groß (Rufzeichen so groß wie möglich) · Pegel (große Pegelanzeige mit Verlauf) · Minimal |
+| In Ruhe zeigen | Status (Frequenz, Raum, zuletzt gehört) · Uhr · N8-Logo |
+| Kopfzeile, OLED-Farbe (Vorschau), Invertiert | |
+| Anzeigen | Uhrzeit · Frequenz/Kanal · FRN-Raum · Pegel · IP-Adresse (nur angemeldet sichtbar) |
+| Helligkeit / Kontrast, Abdunkeln nach … s, Ausschalten nach … s | schont OLEDs |
+| Pixelversatz jede Minute | gegen Einbrennen |
+| Bilder je Sekunde beim Sprechen | Standard 8 |
+
+| | | |
+|---|---|---|
+| ![SSD1306 128×64](screenshots/display-ssd1306-128x64.png) | ![SH1107 128×128](screenshots/display-sh1107-128x128.png) | ![ST7789 240×240](screenshots/display-st7789-240x240.png) |
+| SSD1306 128×64 | SH1107 128×128 (gelb) | ST7789 240×240 |
+| ![ILI9341 320×240](screenshots/display-ili9341-320x240.png) | ![ST7735 160×80](screenshots/display-st7735-160x80.png) | ![SSD1306 128×32](screenshots/display-ssd1306-128x32.png) |
+| ILI9341 320×240 „Pegel“ | ST7735 160×80 „Groß“ | SSD1306 128×32 |
+
+In der Live-Ansicht spiegelt die Karte **Display** das Gerätedisplay (`/api/display.png`, ohne IP-Adresse für nicht
+angemeldete Besucher).
+
+## 🎚️ Audio & AGC
+
+![Audio & AGC](screenshots/admin-klang.png)
+
+Klangaufbereitung – **wirkt sofort, ohne Neustart**:
+
+```
+FRN ─▶ Tiefen-Filter · Mitten · Höhen ─▶ AGC ─▶ Limiter ─▶ Funkgerät
+Funk ─▶ Hochpass 300 Hz (CTCSS-Reste, Brummen) ─▶ AGC ─▶ Limiter ─▶ FRN (GSM)
+```
+
+| Einstellung | Standard | Wirkung |
+|---|---|---|
+| AGC Eingang/Ausgang FRN und Funk | an | regelt auf den Zielpegel – leise und laute Stationen kommen gleich laut an |
+| Zielpegel Eingang / Ausgang | −20 / −18 dBFS | |
+| Höchste Verstärkung / Absenkung | 15 / 20 dB | Grenzen der Regelung |
+| Angriff / Rückstellung | 10 / 300 ms | |
+| Torschwelle | −50 dBFS | darunter wird Rauschen nicht hochgezogen |
+| Limiter-Decke | −1 dBFS | nichts übersteuert |
+| FRN: Tiefen-Filter, Mitten, Höhen | 120 Hz, +3 dB, +2 dB | GSM klingt dumpf |
+| Funk: Hochpass | 300 Hz | CTCSS und Brummen raus, bevor es nach FRN geht |
+
+## 🌐 FRN
+Server, Backup-Server, Konto, Rufzeichen/Name (erscheint im FRN-Raum als „Rufzeichen, Name“), Raum. Client-Typ und Band/Kanal ergeben sich aus der Betriebsart (Gateway: Typ 1 mit Frequenz und Ton aus SA818 bzw. Funkgerät). *Ende-Erkennung RX* ist die Zeit ohne Sprachpaket, nach der ein Durchgang als beendet gilt. 
+
+### 🏠 Raum aus dem Auswahlmenü
+**Raum (Net)** ist ein Auswahlmenü mit den Räumen des eingetragenen FRN-Servers (mit Anzahl der Stationen, wenn bekannt).
+Die Liste wird beim Öffnen von *FRN* und nach jeder Änderung von Server/Port ausgelesen, **🔄** liest sie neu. Quellen:
+
+1. **aktuelle Verbindung** – ist das Gateway mit diesem Server verbunden, nimmt er die Raumliste, die der Server nach dem Login schickt;
+2. **Dashboard** – hat der Server ein ADN-FRN-Server-Dashboard, kommt die Liste von dort (mit Stationszahl, ohne versteckte Räume);
+3. **kurze FRN-Anmeldung** – sonst meldet sich das Gateway mit dem eingetragenen Konto kurz an, liest die Liste und meldet sich ab.
+   Das passiert nicht, solange er mit demselben Konto schon online ist (der System Manager erlaubt jedes Konto nur einmal).
+
+Ein versteckter oder neuer Raum, der nicht in der Liste steht: **✏️ Anderer Raum …** wählen und den Namen eintippen.
+
+### 🔁 FRN Master & Backup – Master hat immer Vorrang
+
+Mit **„Master & Backup erkennen, Master hat Vorrang“** (Standard an) fragt das Gateway das Dashboard des FRN-Servers
+(ADN-FRN-Server ab 2.21, öffentliches `/api/info`), wer **Master** und wer **Backup** ist – z. B. Master
+`frn.auf-der-nachtschicht.de`, Backup `frn-backup.auf-der-nachtschicht.de`. Dann gilt, egal welcher der beiden unter *Server* steht:
+
+- **Master ist Priorität 1.** Beim Start und nach jeder Störung wird zuerst der Master versucht.
+- **Fällt der Master aus**, geht es zum Backup (abwechselnd, Backoff 5 s → 2 min). Im Ereignisprotokoll und auf der FRN-Karte steht,
+  auf welchem Server das Gateway gerade ist („· Master“ / „· Backup“).
+- **Läuft das Gateway auf dem Backup**, prüft es **jede Minute**, ob der Master wieder wirklich bereit ist: FRN-Port erreichbar,
+  Java-FRN-Server läuft (`/api/live`), keine Ablehnung durch den SystemManager, keine Wartung („An das Backup übergeben“). Nach
+  **3 erfolgreichen Prüfungen hintereinander** wechselt es **zwischen zwei Durchgängen** (wartet höchstens 2 Minuten auf eine Pause)
+  zurück zum Master: „FRN: Master … ist wieder bereit – wechsle vom Backup zurück zum Master“.
+- Die Erkennung wird alle 10 Minuten und nach jeder Störung aufgefrischt; ändert sich die Rolle, folgt das Gateway.
+- Tipp: Trag zusätzlich den **Backup-Server** ein. Dann findet das Gateway das Backup auch, wenn der Master samt Dashboard beim
+  Start schon nicht erreichbar ist.
+- Ohne ADN-Dashboard (anderer FRN-Server) oder mit ausgeschalteter Erkennung gilt wie bisher *Server* vor *Backup-Server*; die
+  Rückkehr prüft dann nur, ob der FRN-Port des Servers erreichbar ist.
+
+### 📋 FRN-Fehlerprotokoll – bei Problemen immer zuerst hier
+
+Lehnt der FRN-Server die Anmeldung ab oder trennt er, nennt er den Grund meist nicht. Den schreibt der FRN System Manager in das
+**öffentliche FRN-Fehlerprotokoll** von freeradionetwork.de (dort im Seitenmenü *Hilfe → Fehlerprotokoll*, direkt:
+<http://log.freeradionetwork.de:60080/error_log.php>). N8 Gateway nutzt es an drei Stellen:
+
+* **Admin → 📻 FRN → 📋 FRN-Fehlerprotokoll:** Einträge zu deinem **Rufzeichen** (Client) und deinen **FRN-Servern** (Server und
+  Backup-Server) aus den letzten Einträgen des Protokolls – gleiche Meldungen zusammengefasst („7× seit 09:47“), mit deutscher Erklärung, was zu
+  tun ist. Darunter **🔄 Neu laden** und **📋 Komplettes Fehlerprotokoll öffnen**.
+* **Automatisch:** Nach jeder Ablehnung (`WRONG`/`BLOCK`), Trennung oder fehlgeschlagenen Verbindung schaut N8 Gateway nach ein paar Sekunden ins
+  Protokoll (höchstens alle 2 Minuten) und schreibt den Grund ins **Ereignisprotokoll**, z. B.
+  `FRN-Fehlerprotokoll (Login abgelehnt): Client N8GATE, N8 Gateway – wrong FRN password → Falsches FRN-Passwort – …`.
+* **Diagnose:** `sudo /opt/n8gateway/install.sh --diagnose` gibt die Einträge zu Rufzeichen und Servern mit aus.
+
+![FRN-Fehlerprotokoll](screenshots/admin-frn.png)
+
+| Meldung im Protokoll | Bedeutung / was tun |
+|---|---|
+| `wrong FRN password` | Falsches FRN-Passwort – **📧 Passwort anfordern** und genau das zugeteilte Passwort mit derselben E-Mail und demselben Rufzeichen/Namen eintragen |
+| `multiple connections at the same time with the same connection data are not permitted` | Mit denselben Zugangsdaten läuft schon eine Verbindung – zweite Instanz (alte Bridge, SvxLink, zweiter Server, Backup mit gleichen Daten) beenden |
+| `not listening on specified port` | (Server) Port von außen nicht erreichbar – Firewall und Portweiterleitung (TCP) prüfen |
+
+Das Protokoll zeigt nur die letzten etwa 100 Fehler des ganzen FRN-Netzes; ist es nicht erreichbar (Port 60080 ausgehend gesperrt), steht das als
+Hinweis da.
+
+### 📧 FRN-Passwort anfordern
+Wer noch kein FRN-Konto hat: Rufzeichen, Name, E-Mail, Band/Kanal, Land und Ort („Ort - Ortsteil“) ausfüllen und **„📧 Passwort anfordern“** klicken. Die Werte aus dem Formular werden auch ohne Speichern genommen. Das Gateway registriert die Station beim **System Manager** (Standard `sysman.freeradionetwork.eu:10025`, einstellbar für eigene FRN-Netze), genauso wie das SvxLink-Skript `frn-register`. Ein Popup zeigt das Ergebnis:
+
+| Popup | Bedeutung |
+|---|---|
+| ✅ Passwort angefordert | Registrierung angenommen – das Passwort kommt per E-Mail (auch Spam-Ordner prüfen), dann ins Feld „Passwort (FRN)“ eintragen und speichern |
+| ⚠️ Bereits registriert | Rufzeichen/E-Mail ist schon vergeben – vorhandenes Passwort verwenden |
+| ⚠️ Eingaben prüfen | z. B. ungültige E-Mail, Band/Kanal nicht im Format „PC Only“ / „Crosslink“ / „446.03125FM CTC131.8“, Ort ohne „ - “ – es wurde nichts gesendet |
+| ⚠️ Keine Verbindung / Keine Antwort | System Manager nicht erreichbar |
+| ⚠️ Abgelehnt | System Manager lehnt die Daten ab (Antwortcode wird angezeigt) |
+
+Pro Minute ist eine Anforderung möglich.
+
+## 🏠 Allgemein
+| Feld | Bedeutung |
+|---|---|
+| Sperrzeit nach Aussendung | Nach dem Ende einer Durchsage nimmt das Gateway so lange nichts aus den Zielnetzen an (Ping-Pong-Schutz). Standard 600 ms |
+| Time-Out-Timer | Maximale Dauer eines Durchgangs (Standard 180 s) |
+| Hinweis-Banner / Links | erscheinen im Dashboard |
+| Watchdog | Netz nach so vielen Sekunden offline komplett neu aufbauen (Standard 120 s) |
+| Updateprüfung | stündlich zur vollen Stunde, Repository und Branch einstellbar |
+
+Diese Werte wirken sofort; Web-Adresse und -Port erst nach *Dienst neu starten*.
+
+### 🔊 Sprachansage des Rufzeichens (Standard: aus)
+Am Anfang eines Durchgangs sagt eine Computerstimme (espeak-ng, offline, wird vom Installer mitinstalliert) das Rufzeichen der Station an; danach folgt der Ton. Das hören alle – egal mit welchem Programm sie zuhören.
+
+| Feld | Bedeutung |
+|---|---|
+| Ansage nach FRN / Funk | wohin angesagt wird (Standard nur FRN) |
+| Rufzeichen sprechen als | Buchstaben („De O Eins Te E Es Te“) oder NATO-Alphabet („Delta, Oscar, Eins …“) |
+| Ansagetext | `{call}` = Rufzeichen, `{name}` = Name, z. B. `{call} {name}` |
+| Je Station höchstens alle … Minuten | 0 = bei jedem Durchgang; z. B. 10 = nur beim ersten Durchgang nach 10 Minuten Pause |
+| Auch ohne Rufzeichen | Stationen ohne Rufzeichen  mit dem Namen ansagen |
+| Tempo, Lautstärke, Pause | Feinabstimmung; mit **▶ Ansage anhören** sofort im Browser probehören |
+
+Wichtig: Der ganze Durchgang läuft um die Länge der Ansage verzögert (Buchstaben bei 7 Zeichen ≈ 2 s, NATO länger). Die Ansage wird im 20-ms-Takt vor den Ton gesetzt; folgt gleich der nächste Durchgang, wird der Rest sofort ausgegeben. Ohne bekanntes Rufzeichen (und ohne „Auch ohne Rufzeichen“) gibt es keine Ansage.
+
+![Allgemein – Sprachansage](screenshots/admin-allgemein.png)
+
+### 📰 Live-Daten für die Portal-Seite des ADN FRN Servers
+
+Die Portal-Seite die Portal-Seite eines [adn-frn-server](https://github.com/dhartmann1979/adn-frn-server/blob/main/docs/de/portal.md#-widgets-am-rand-live-daten-der-anderen-n8-systeme) zeigt dieses Gateway als **Widget am Rand**: FRN und Funk online,
+wer gerade spricht und wohin es geht, Durchgänge, Sprechzeit und Stationen heute, zuletzt gehört.
+
+1. Im adn-frn-server: *📰 Portal → 🧩 Widgets → ＋ N8 Gateway*, Adresse dieses Webinterfaces, **🎲 Neuer Schlüssel**, kopieren.
+2. Hier unter **🏠 Allgemein**: *📰 Live-Daten für die Portal-Seite* an, *Sync-Schlüssel für das Portal* einfügen, speichern (wirkt sofort).
+3. Im Portal speichern – es ruft sofort ab.
+
+Der Abruf (`POST /api/n8/feed`) ist mit dem Sync-Schlüssel verschlüsselt, jede Anfrage gilt nur einmal und höchstens 5 Minuten. Es geht nur
+hinaus, was die öffentliche Seite zeigt – keine IP-Adressen, keine Ports, keine Konten. Standard: aus.
+
+#### 🔗 Die anderen N8-Systeme im Link-Menü
+
+Wie Master und Backup beim FRN-Server stehen die verbundenen Systeme **über Kreuz oben im Link-Menü**, jeweils mit dem Logo aus dem
+N8schicht-Logo-Set: das **Portal** (adn-frn-server ab 2.39.0, bei Master & Backup beide) und die anderen Systeme mit Widget auf diesem
+Portal (HBlink4 DMR, N8 Crosslink, N8 Hotspot …). Ein Klick, und man ist im anderen System.
+
+- Nichts einzustellen: Das Portal schickt die Liste bei jedem Abruf verschlüsselt mit; gespeichert in `data/n8net.json`, nach 24 h ohne
+  Abruf wieder weg. Die eigenen Links (*Links-Menü*) folgen darunter, doppelte Adressen nur einmal.
+- LAN-Adressen (N8 Hotspot, N8 Gateway) sehen nur Besucher aus dem lokalen Netz.
+- Die Logos liegen unter `n8gateway/web/static/n8logos/` (gleiches Set in allen N8schicht-Projekten).
+
+## 🔐 DB-Crypt
+
+![DB-Crypt](screenshots/admin-dbcrypt.png)
+
+**N8 DB-Crypt** verschlüsselt die ganze SQLite-Datenbank mit **SQLCipher (AES-256, HMAC-SHA512 je Seite)** – gleich wie
+in allen N8-Systemen. Der Schlüssel wird aus einem **Salt** abgeleitet (scrypt), das nur du kennst; gespeichert wird
+nur der abgeleitete Schlüssel in `data/.dbkey` (nur für den Dienst lesbar).
+
+1. Banner *„Die Datenbank ist noch nicht verschlüsselt“* → **🧭 Assistent starten** (oder *System → 🔐 DB-Crypt*).
+2. **Salt erzeugen (empfohlen)** oder ein eigenes (mind. 16 Zeichen).
+3. **Aufschreiben** – auf Papier oder im Passwortsafe – und zur Kontrolle noch einmal eingeben.
+4. **Verschlüsseln**: der Dienst startet neu, verschlüsselt und läuft weiter. Danach steht der **Fingerabdruck** des
+   Schlüssels da.
+
+Ist die Schlüsseldatei weg (neue Speicherkarte), öffnet nur das Salt die Datenbank wieder:
+
+```bash
+sudo systemctl stop n8gateway
+sudo -u n8gateway env N8G_DB=/opt/n8gateway/data/gateway.db /opt/n8gateway/venv/bin/python -m n8gateway.cli db-key-recover
+sudo systemctl start n8gateway
+```
+
+Verschlüsseln geht auch schon im Installer (Schritt 7). *Später (7 Tage)* blendet den Hinweis aus.
+
+## 🔌 Ports
+
+Alle Ports an einer Stelle. **⚙️ Admin → 🔌 Ports** zeigt je Port, ob er **eingehend**
+(in Firewall/Router freigeben) oder **ausgehend** (Gegenstelle muss erreichbar sein) ist, und das Protokoll (TCP/UDP).
+
+![Ports](screenshots/admin-ports.png)
+
+| Bereich | Einstellung | Standard | Richtung | Gilt nach |
+|---|---|---|---|---|
+| 🌐 Webinterface | Web-Adresse (Bind): `0.0.0.0` alle, `::` alle inkl. IPv6, `127.0.0.1` nur lokal | `0.0.0.0` | ⬇ ein | Neustart Dienst |
+| 🌐 Webinterface | Web-Port (TCP) | `80` | ⬇ ein | Neustart Dienst (nginx-Domains werden sofort umgestellt) |
+| 🔒 nginx | HTTP-Port (TCP) – http:// und Let's-Encrypt-Prüfung | `80` | ⬇ ein | sofort |
+| 🔒 nginx | HTTPS-Port (TCP) – https://, bei ≠ 443 als `https://domain:Port` | `443` | ⬇ ein | sofort |
+| 📻 FRN | Server-, Backup-, System-Manager-Port (TCP) | `10024` / – / `10025` | ⬆ aus | Neustart Gateway |
+
+**💾 Ports speichern** übernimmt alles mit einem Knopf und prüft vorher: Zahlen 1–65535, Web-, HTTP- und
+HTTPS-Port verschieden, Web-Adresse eine IP-Adresse. Sind Domains angelegt, schreibt N8 Gateway deren nginx-Seiten sofort auf die neuen
+Ports um (`nginx -t` vorher, sonst bleibt der alte Stand). Danach steht oben, was noch einen Neustart der Gateway oder des Dienstes braucht.
+API: `GET/POST /api/admin/ports`, `POST /api/admin/ports/apply` (nur angemeldete Admins).
+
+
+> Ab Werk liegt das Webinterface selbst auf Port **80**. Für eine Domain mit Let's Encrypt (nginx auf 80/443) vorher den Web-Port z. B. auf 8080 stellen.
+
+## 🔒 Domains & HTTPS
+
+Eigene Domains für das Webinterface mit kostenlosem **Let's-Encrypt-Zertifikat** – ohne Konsole.
+
+![Domains & HTTPS](screenshots/admin-domains.png)
+
+1. Fehlen nginx und certbot, steht oben **📦 Benötigte Pakete installieren** – ein Klick installiert `nginx` und `certbot` und
+   schaltet die automatische Erneuerung (certbot-Timer) ein.
+2. Unter **➕ Domain hinzufügen** die Domain (z. B. `gateway.example.org`) und die **E-Mail für Let's Encrypt** eintragen →
+   **🔒 Domain anlegen & Zertifikat holen**. nginx nimmt die Domain auf dem **HTTP-** und **HTTPS-Port** aus
+   [🔌 Ports](#-ports) an (Standard 80/443) und leitet zu N8 Gateway (`127.0.0.1:<Web-Port>`, mit WebSocket) weiter; certbot holt das
+   Zertifikat über eine Prüfdatei (webroot) und http:// leitet danach auf https:// um. Die Zeile je Domain zeigt die Ports; passen sie nicht
+   mehr zu den Einstellungen, erscheint **🔁 Ports auf alle Domains anwenden**.
+3. Die Liste zeigt je Domain, wohin der DNS-Eintrag zeigt, ob HTTPS aktiv ist, das Zertifikat (Aussteller, Ablaufdatum, Resttage –
+   rot unter 14 Tagen) und die Knöpfe **🔄 Erneuern**, **🔒 Zertifikat holen** (falls es beim ersten Mal nicht geklappt hat) und **Entfernen**
+   (Weiterleitung und Zertifikat).
+4. **Test-Zertifikat** nutzt die Staging-Umgebung von Let's Encrypt – zum Ausprobieren, ohne in die Limits zu laufen (Browser warnen bei
+   diesen Zertifikaten).
+5. **🛡️ Nur noch über HTTPS:** stellt die Web-Adresse auf `127.0.0.1` – dann ist `http://IP:Port` von außen zu und das Webinterface nur
+   noch über die Domain erreichbar. Der Dienst startet dafür neu.
+
+Voraussetzungen und Hinweise:
+
+* Die Domain zeigt per DNS (A/AAAA) auf diesen Server, **Port 80** und der HTTPS-Port sind aus dem Internet erreichbar. Let's Encrypt prüft
+  immer über Port 80 – ist der HTTP-Port ein anderer, braucht es eine Weiterleitung im Router (außen 80 → innen HTTP-Port).
+* Lauscht N8 Gateway selbst auf dem HTTP- oder HTTPS-Port, warnt die Seite: unter *🔌 Ports* den Web-Port (z. B. 8070) oder die nginx-Ports ändern.
+* Belegt ein anderes Programm den HTTP- oder HTTPS-Port, steht das als Hinweis da.
+* Die Seite des alten Installers (`/etc/nginx/sites-available/n8gateway`) wird erkannt und lässt sich hier erneuern oder entfernen.
+* Technisch: root-Helfer `/opt/n8gateway/n8g-certs.sh` (`status`, `deps`, `add`, `ports`, `renew`, `remove`) über sudo – er prüft Domain,
+  E-Mail und alle Ports selbst, schreibt nur `/etc/nginx/sites-available/n8gateway-<domain>`, prüft mit `nginx -t` und stellt bei Fehlern den alten
+  Stand wieder her. Siehe [SICHERHEIT.md](SICHERHEIT.md#reverse-proxy-davor-empfohlen).
+
+## 🎨 Aussehen
+Dieselbe Farbtechnik (**N8 Theme 2**) wie HBlink4-FreeRadioID, adn-frn-server und N8-HotSpot: sieben Farbprofile (N8 Night, Ocean, Aurora, Ember, Violet, Graphite, Daylight), jede Farbe einzeln (Akzent, Akzent 2, Hintergrund, drei Leuchtfarben, Text, Kartentönung), dazu Hintergrundleuchten, Kartenhelligkeit, Rundung und Glasunschärfe. Die ganze Seite zeigt Änderungen sofort; **💾 Aussehen speichern** übernimmt sie (gespeichert in der Datenbank, Abschnitt `general.theme`), **↺ N8-Standard** setzt zurück. Wer in einem anderen N8-Dashboard schon ein Farbschema hat, stellt hier dieselben Werte ein – dann sehen alle Seiten gleich aus.
+
+### 🔤 Schrift (N8 Theme 2.1)
+
+Unter *Darstellung → 🎨 Aussehen* gibt es jetzt eine **Schriftauswahl mit Vorschau** – jede Karte zeigt Rufzeichen, TG, Frequenz,
+Umlaute und Ziffern in ihrer Schrift; ein Klick wirkt sofort auf der ganzen Seite, gespeichert wird mit dem Aussehen.
+
+| Schrift | Charakter |
+|---|---|
+| **IBM Plex Sans** (Standard) | technisch, sehr gut lesbar |
+| Inter | neutral, am Bildschirm sehr gut lesbar |
+| Barlow | wie DIN-Beschilderung, kompakt |
+| Exo 2 | technisch mit futuristischem Einschlag |
+| Rajdhani | schmal, wie ein Funkgeräte-Display |
+| System | Schrift des Geräts (kein Download) |
+
+Zahlen, Anzeigen und Code stehen immer in **JetBrains Mono** (CSS-Variable `--n8-mono`). Alle Schriften liegen im Projekt
+(`fonts/` neben `n8-theme.js`, SIL Open Font License 1.1) – es gibt keine Anfrage an Google Fonts oder andere fremde Server.
+Gleich in allen N8-Systemen.
+
+## 🌐 Sprache
+Oben rechts neben *Links* stellt das Sprachmenü **🌐 DE ▾** die Oberfläche auf eine von neun Sprachen um (Deutsch, English, Français, Français (Belgique), Magyar, Svenska, Nederlands, Italiano, Español) – beim ersten Besuch die Sprache des Browsers, sonst Deutsch. Die Wahl gilt sofort und per Cookie für alle N8schicht-Seiten auf demselben Server. Mehr in [SICHERHEIT.md](SICHERHEIT.md#sprache--neun-sprachen).
+
+![Englisch](screenshots/en-live.png)
+
+## Live-Ansicht
+
+![Live – Funk spricht](screenshots/live-funk.png)
+
+- **On Air** wie ein Funkgerät: Sprecher, Quelle → Ziel (FRN → Funk oder Funk → FRN), Laufzeit, Pegel, **Audio-Spektrum**.
+- LEDs **RX** (Funk empfängt), **TX** (Funk sendet), **SQL** (Squelch offen), **FRN**, **IF** (Interface bereit), **SA818**.
+- Karten **Funkmodul** (Kanal, Firmware, RSSI, Prüfung beim Start) und **Display** (Abbild des Gerätedisplays).
+- Netzkarten FRN, Funk, SA818, Display; Last Heard, FRN-Raumliste, Ereignisse, Statistik.

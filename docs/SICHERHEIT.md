@@ -2,7 +2,7 @@
 
 [← Übersicht](../README.md)
 
-Diese Seite beschreibt, wie das Dashboard sich schützt, was du als Betreiber noch tun kannst (Reverse-Proxy), und das **N8 Kit** – die gemeinsamen Bausteine, die N8 Crosslink, HBlink4-FreeRadioID, adn-frn-server und N8-HotSpot gleich aussehen und sich gleich verhalten lassen.
+Diese Seite beschreibt, wie das Dashboard sich schützt, was du als Betreiber noch tun kannst (Reverse-Proxy), und das **N8 Kit** – die gemeinsamen Bausteine, die N8 Gateway, HBlink4-FreeRadioID, adn-frn-server und N8-HotSpot gleich aussehen und sich gleich verhalten lassen.
 
 ## Was das Dashboard selbst tut
 
@@ -13,7 +13,7 @@ FastAPI legt normalerweise unter `/docs`, `/redoc` und `/openapi.json` eine voll
 Zum Entwickeln lässt sie sich einschalten, nur mit einer Umgebungsvariablen beim Start:
 
 ```bash
-N8_API_DOCS=1 /opt/n8crosslink/venv/bin/python -m n8crosslink
+N8_API_DOCS=1 /opt/n8gateway/venv/bin/python -m n8gateway
 ```
 
 ### Sicherheits-Header bei jeder Antwort
@@ -34,22 +34,21 @@ Der Header `server: uvicorn` wird **nicht** mehr gesendet.
 
 ### Daten aus den Netzen
 
-Rufzeichen, Namen und Orte kommen von FRN-Clients, aus DMR (ID-Liste, Talker Alias) und von Zello-Benutzern – fremde Eingaben. Jedes dieser Felder geht beim Anzeigen durch `esc()` bzw. wird als `textContent` gesetzt (Live, On Air, Last Heard, Netze, Statistik, Statusleiste, Ereignisse). Das Farbschema wird auf dem Server geprüft (nur bekannte Schlüssel, Farben als `#rrggbb`, Zahlen im erlaubten Bereich), bevor es in die Seite kommt.
+Rufzeichen, Namen und Orte kommen von FRN-Clients – fremde Eingaben. Jedes dieser Felder geht beim Anzeigen durch `esc()` bzw. wird als `textContent` gesetzt (Live, On Air, Last Heard, Netze, Statistik, Statusleiste, Ereignisse). Das Farbschema wird auf dem Server geprüft (nur bekannte Schlüssel, Farben als `#rrggbb`, Zahlen im erlaubten Bereich), bevor es in die Seite kommt.
 
 ### Anmeldung
 
 Sitzungs-Cookie `HttpOnly`, `SameSite=Strict`, über HTTPS `Secure`. Jede schreibende Anfrage an `/api/` braucht den Header `X-N8` – eine fremde Webseite kann so nichts im Namen eines angemeldeten Admins auslösen (CSRF-Schutz). Sitzungen liegen in der Datenbank nur als SHA-256-Prüfsumme: wer eine Kopie der Datenbank hat, kann sich damit nicht anmelden (alte Sitzungen werden beim Start umgestellt).
 
-<p align="center"><img src="screenshots/anmeldung.png" alt="Anmeldefenster" width="45%"> <img src="screenshots/benutzermenue.png" alt="Benutzermenü" width="45%"></p>
+<p align="center"><img src="screenshots/anmeldung.png" alt="Anmeldefenster" width="45%"></p>
 
 Das **Anmeldefenster** ist in allen N8-Systemen gleich: Logo und Titel des Systems, Benutzername und Passwort mit 👁 zum Anzeigen, Hinweis bei
 eingeschalteter Feststelltaste, Schalter „Angemeldet bleiben“, Sprachmenü und ein Hinweis, ob die Verbindung verschlüsselt ist. Ein falsches
 Passwort oder eine Sperre wird direkt im Fenster gemeldet. Angemeldet zeigt die Kopfleiste **Avatar + Name ▾** – das Menü darunter enthält
 Rolle, Konto bzw. Passwort, den Adminbereich, **🔑 Passwort ändern** und **Abmelden**.
 
-### 🔑 Eigenes Passwort ändern (auch als Superadmin, seit 1.29.1)
+### 🔑 Eigenes Passwort ändern (auch als Superadmin)
 
-![Mein Konto](screenshots/admin-mein-konto.png)
 
 Jeder angemeldete Benutzer – **auch der Superadmin** – ändert sein Passwort selbst: Benutzermenü → **🔑 Passwort ändern**
 (oder *⚙️ Admin → 👥 Benutzer & Zugang → Benutzer*, eigene Zeile mit **DU** → *Bearbeiten*). Es öffnet sich **🔑 Mein Konto**:
@@ -90,14 +89,14 @@ Die IP-Adresse kommt immer aus der Verbindung selbst. Den Header `X-Forwarded-Fo
 (`127.0.0.1`, also vom Reverse-Proxy) an – ein Angreifer kann sich damit keine neue Adresse ausdenken, um die Sperren zu umgehen.
 Statische Dateien (`/static/…`) und die Let's-Encrypt-Prüfung zählen nicht mit.
 
-## Ohne Anmeldung keine IPs und Ports (ab 1.16.0)
+## Ohne Anmeldung keine IPs und Ports
 
-Die Live-Seite ist öffentlich – Serveradressen, IP-Adressen und Ports aber nicht. Für Besucher ohne Anmeldung entfernt N8 Crosslink sie aus
+Die Live-Seite ist öffentlich – Serveradressen, IP-Adressen und Ports aber nicht. Für Besucher ohne Anmeldung entfernt N8 Gateway sie aus
 allem, was die Seite lädt (`/api/state`, `/api/events`, `/api/lastheard`, `/api/info`, die Startseite und die Live-Verbindung `/ws`):
 
 * Felder mit Adressen fallen ganz weg (`server`, `host`, `ambeserver_host`, `usb_device`, `web_port` …) – die Netzkarten und *Netze* zeigen
-  dann z. B. bei FRN/DMR/Zello keine Server-Zeile.
-* In Texten (Status, Ereignisse wie „DMR verbunden mit 192.168.79.204 …“, „Verbindung zu frn.example.org:10024 fehlgeschlagen“) werden
+  dann z. B. bei FRN keine Server-Zeile.
+* In Texten (Status, Ereignisse wie „FRN verbunden mit 192.168.79.204 …“, „Verbindung zu frn.example.org:10024 fehlgeschlagen“) werden
   IPv4/IPv6 durch `•••` ersetzt, Ports entfernt bzw. maskiert (`host:port` → `host`, `Port 8080` → `Port •••`, `web_port=8070` →
   `web_port=•••`, `ws://127.0.0.1:8799/ws` → `ws://•••`). Hostnamen ohne Port und normale Links bleiben lesbar.
 * Auch der Servername im Kopf wird so bereinigt, falls dort eine IP oder ein Port steht.
@@ -106,18 +105,18 @@ Angemeldete Admins sehen alles; nach dem An- oder Abmelden baut die Seite die Li
 
 ## Reverse-Proxy davor (empfohlen)
 
-N8 Crosslink bringt kein eigenes HTTPS mit. Soll das Dashboard aus dem Internet erreichbar sein, gehört ein **Reverse-Proxy** mit HTTPS davor –
-am einfachsten über **⚙️ Admin → 🔒 Domains & HTTPS** (nginx + Let's Encrypt per Klick, siehe [KONFIGURATION.md](KONFIGURATION.md#-domains--https)).
-Das Webinterface ruft dafür nur den root-Helfer `/opt/n8crosslink/n8x-certs.sh` per sudo auf (eine Zeile in `/etc/sudoers.d/n8crosslink`);
+N8 Gateway bringt kein eigenes HTTPS mit. Soll das Dashboard aus dem Internet erreichbar sein, gehört ein **Reverse-Proxy** mit HTTPS davor –
+am einfachsten über **⚙️ Admin → 🔒 Domains & HTTPS** (nginx + Let's Encrypt per Klick, siehe [HANDBUCH.md](HANDBUCH.md#-domains--https)).
+Das Webinterface ruft dafür nur den root-Helfer `/opt/n8gateway/n8g-certs.sh` per sudo auf (eine Zeile in `/etc/sudoers.d/n8gateway`);
 er nimmt nur `status`, `deps`, `add`, `ports`, `renew`, `remove` an, prüft Domain (Kleinbuchstaben, gültige Labels), E-Mail und alle Ports
-(1–65535, Web-, HTTP- und HTTPS-Port verschieden), löscht nur Dateien mit geprüftem Namen `n8crosslink*` unter `/etc/nginx`, schreibt nur
-`/etc/nginx/sites-available/n8crosslink-<domain>` und übernimmt nichts ohne erfolgreiches `nginx -t`. Die Domain-Verwaltung können nur
-angemeldete Admins bedienen. Von Hand geht es so: Zertifikate, Header und Protokolle an einer Stelle. Das Dashboard lauscht dann nur lokal (Admin → Allgemein → Web-Adresse `127.0.0.1`, Port z. B. 8080; Neustart des Dienstes). Die Weiterleitungs-Header (`X-Forwarded-Proto`) wertet N8 Crosslink aus.
+(1–65535, Web-, HTTP- und HTTPS-Port verschieden), löscht nur Dateien mit geprüftem Namen `n8gateway*` unter `/etc/nginx`, schreibt nur
+`/etc/nginx/sites-available/n8gateway-<domain>` und übernimmt nichts ohne erfolgreiches `nginx -t`. Die Domain-Verwaltung können nur
+angemeldete Admins bedienen. Von Hand geht es so: Zertifikate, Header und Protokolle an einer Stelle. Das Dashboard lauscht dann nur lokal (Admin → Allgemein → Web-Adresse `127.0.0.1`, Port z. B. 8080; Neustart des Dienstes). Die Weiterleitungs-Header (`X-Forwarded-Proto`) wertet N8 Gateway aus.
 
 **Caddy** (holt das Zertifikat selbst):
 
 ```caddy
-crosslink.example.org {
+gateway.example.org {
     encode zstd gzip
     header {
         Strict-Transport-Security "max-age=31536000"
@@ -132,9 +131,9 @@ crosslink.example.org {
 ```nginx
 server {
     listen 443 ssl http2;
-    server_name crosslink.example.org;
-    ssl_certificate     /etc/letsencrypt/live/crosslink.example.org/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/crosslink.example.org/privkey.pem;
+    server_name gateway.example.org;
+    ssl_certificate     /etc/letsencrypt/live/gateway.example.org/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/gateway.example.org/privkey.pem;
     server_tokens off;
     add_header Strict-Transport-Security "max-age=31536000" always;
 
@@ -149,33 +148,32 @@ server {
         proxy_read_timeout 1h;
     }
 }
-server { listen 80; server_name crosslink.example.org; return 301 https://$host$request_uri; }
+server { listen 80; server_name gateway.example.org; return 301 https://$host$request_uri; }
 ```
 
-Die übrigen Sicherheits-Header setzt das Dashboard selbst; der Proxy muss sie nur durchreichen (beide Beispiele tun das). FRN (TCP 10024), DMR (UDP) und Zello (WebSocket nach außen) laufen **nicht** über den Proxy. Der Proxy muss WebSockets durchreichen (Live-Daten und Mithören) – beide Beispiele tun das.
+Die übrigen Sicherheits-Header setzt das Dashboard selbst; der Proxy muss sie nur durchreichen (beide Beispiele tun das). FRN (TCP 10024 nach außen) läuft **nicht** über den Proxy. Der Proxy muss WebSockets durchreichen (Live-Daten und Mithören) – beide Beispiele tun das.
 
 ## N8 Kit
 
-Gemeinsame Bausteine für **HBlink4-FreeRadioID, adn-frn-server, N8-HotSpot und N8 Crosslink**. Die Dateien sind in allen vier Repositories **identisch**; wer eine ändert, kopiert sie in die anderen.
+Gemeinsame Bausteine für **HBlink4-FreeRadioID, adn-frn-server, N8-HotSpot und N8 Gateway**. Die Dateien sind in allen vier Repositories **identisch**; wer eine ändert, kopiert sie in die anderen.
 
 | Datei | Inhalt |
 |---|---|
-| `n8crosslink/web/static/n8-kit.js` | Sprache DE/EN, Übersetzung, Sprachumschalter, Update-Hinweis, Updates-Kachel, Update-Fortschritt |
-| `n8crosslink/web/static/n8-kit.css` | Aussehen dieser Bausteine, auf Basis der N8-Theme-2-Farben |
-| `n8crosslink/web/static/n8-theme.js`, `n8-theme.css`, `n8-light.css` | N8 Theme 2: Farbprofile, Farbeditor, helles Profil Daylight |
-| `n8crosslink/web/n8_security.py` | Sicherheits-Header, API-Doku aus, kein `server`-Header |
-| `update.sh` | Prüfung nach dem Update und Rollback (bei N8 Crosslink schon seit 1.5.1; schreibt jetzt `data/update.result` im gemeinsamen Format) |
-| `n8crosslink/web/static/i18n-crosslink.js` | die englischen Texte dieser Oberfläche (eigene Datei je Projekt; hier ist Deutsch die Grundsprache) |
+| `n8gateway/web/static/n8-kit.js` | Sprache DE/EN, Übersetzung, Sprachumschalter, Update-Hinweis, Updates-Kachel, Update-Fortschritt |
+| `n8gateway/web/static/n8-kit.css` | Aussehen dieser Bausteine, auf Basis der N8-Theme-2-Farben |
+| `n8gateway/web/static/n8-theme.js`, `n8-theme.css`, `n8-light.css` | N8 Theme 2: Farbprofile, Farbeditor, helles Profil Daylight |
+| `n8gateway/web/n8_security.py` | Sicherheits-Header, API-Doku aus, kein `server`-Header |
+| `update.sh` | Prüfung nach dem Update und Rollback (schreibt `data/update.result` im gemeinsamen Format) |
+| `n8gateway/web/static/i18n-gateway.js` | die englischen Texte dieser Oberfläche (eigene Datei je Projekt; hier ist Deutsch die Grundsprache) |
 
 ### Sprache – neun Sprachen
 
-<p align="center"><img src="screenshots/sprachmenue.png" alt="Sprachmenü in der Kopfleiste" width="55%"></p>
 <p align="center"><img src="screenshots/kopfleiste-franzoesisch.png" alt="Kopfleiste auf Französisch" width="95%"></p>
 
 - Das Sprachmenü **🌐 DE ▾** steht in der Kopfleiste neben 🔗 Links und der Anmeldung, auch ohne Anmeldung – und unten im Anmeldefenster.
 - **Neun Sprachen:** Deutsch, English, Français, Français (Belgique), Magyar, Svenska, Nederlands, Italiano, Español. Übersetzt mit den
-  Fachbegriffen des Funkbetriebs (Rufzeichen → *indicatif / hívójel / anropssignal / roepnaam / nominativo / indicativo*, Talkgroup, Time Slot,
-  Color Code bleiben wie im DMR-Alltag).
+  Fachbegriffen des Funkbetriebs (Rufzeichen → *indicatif / hívójel / anropssignal / roepnaam / nominativo / indicativo*, PTT,
+  CTCSS, Squelch bleiben wie im Funkalltag).
 - **Beim ersten Besuch gilt die Sprache des Browsers**, wenn es eine der neun ist, sonst Deutsch. Die Wahl gilt **sofort**, ohne Neuladen, und
   wird im Cookie `n8_lang` gespeichert. Cookies gelten für alle Ports eines Servers – wer auf diesem Server Französisch wählt, sieht auch die anderen
   N8schicht-Oberflächen auf diesem Server auf Französisch.
@@ -187,7 +185,7 @@ Gemeinsame Bausteine für **HBlink4-FreeRadioID, adn-frn-server, N8-HotSpot und 
   und wird nur geladen, wenn sie gewählt ist – beim ersten Aufruf noch vor dem Anzeigen der Seite, damit nichts auf Deutsch aufblitzt.
   Die weiteren Sprachen sind nach dem englischen Text geordnet; ein deutscher Text wird erst ins Englische und dann in die Zielsprache übersetzt.
   Fehlt eine Übersetzung, erscheint der englische Text (Français (Belgique) nutzt zuerst die belgischen Abweichungen, dann Französisch).
-- Fehlt ein deutsches oder englisches Wort: in `n8crosslink/web/static/i18n-crosslink.js` eine Zeile 'Deutscher Text': 'English text', – ohne führende Emojis und ohne Satzzeichen am Ende,
+- Fehlt ein deutsches oder englisches Wort: in `n8gateway/web/static/i18n-gateway.js` eine Zeile 'Deutscher Text': 'English text', – ohne führende Emojis und ohne Satzzeichen am Ende,
   Zahlen über die `rules` am Ende der Datei.
 
 ### Updates – überall gleich

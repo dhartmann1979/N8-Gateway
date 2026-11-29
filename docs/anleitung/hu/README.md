@@ -1,83 +1,88 @@
-# 📘 N8 Crosslink – Lépésről lépésre
+# 📘 N8 Gateway – Lépésről lépésre
 
 <sub>Nyelv: [🇩🇪 Deutsch](../de/README.md) · [🇬🇧 English](../en/README.md) · [🇫🇷 Français](../fr/README.md) · [🇧🇪 Français (Belgique)](../fr-BE/README.md) · **🇭🇺 Magyar** · [🇸🇪 Svenska](../sv/README.md) · [🇳🇱 Nederlands](../nl/README.md) · [🇮🇹 Italiano](../it/README.md) · [🇪🇸 Español](../es/README.md)</sub>
 
-Az N8 Crosslink az FRN-t, a DMR-t és a Zellót egy közös rádióhálózattá köti össze. Ez az útmutató végigvezet az első lépéseken.
+Az N8 Gateway egy rádiót vagy SA818 modult köt össze egy FRN szobával. Ez az útmutató az üres SD-kártyától a működő átjáróig vezet.
 
-> 💡 A képeken lévő sárga számok a szövegben szereplő számokhoz tartoznak.
+> ⚠️ **Soha ne adj antenna nélkül!** Az első adás előtt csatlakoztass antennát vagy 50 Ω-os műterhelést.
 
 ## Tartalom
 
 1. [Telepítés](#1-telepítés)
-2. [Superadmin létrehozása](#2-superadmin-létrehozása)
-3. [Nyelv kiválasztása](#3-nyelv-kiválasztása)
-4. [FRN csatlakoztatása](#4-frn-csatlakoztatása)
-5. [DMR csatlakoztatása](#5-dmr-csatlakoztatása)
-6. [Útválasztás beállítása](#6-útválasztás-beállítása)
-7. [Saját domain HTTPS-sel](#7-saját-domain-https-sel)
+2. [Bejelentkezés és jelszó](#2-bejelentkezés-és-jelszó)
+3. [Figyelmeztető tábla nyugtázása](#3-figyelmeztető-tábla-nyugtázása)
+4. [Beállító varázsló](#4-beállító-varázsló)
+5. [SA818: csatorna vagy rádióamatőr frekvencia](#5-sa818-csatorna-vagy-rádióamatőr-frekvencia)
+6. [Kijelző beállítása](#6-kijelző-beállítása)
+7. [Élő nézet](#7-élő-nézet)
 8. [Frissítés](#8-frissítés)
-9. [Mentés és újrakezdés](#9-mentés-és-újrakezdés)
+9. [Mentés](#9-mentés)
 
 ## 1. Telepítés
 
-Debian vagy Ubuntu gépen (Raspberry Pi-n is) sudo-jogosultsággal:
+Írd a DietPi-t az SD-kártyára, fejezd be az alapbeállítást és telepítsd a `git`-et. Utána:
 
 ```bash
-git clone https://github.com/dhartmann1979/N8Crosslink.git
-cd N8Crosslink
+apt-get install -y git
+git clone https://github.com/dhartmann1979/N8-Gateway.git
+cd N8-Gateway
 sudo ./install.sh
 ```
 
-A telepítő a `/opt/n8crosslink` alá telepíti a programot, a szolgáltatást, a vokódert és a jogosultságokat. Utána a felület itt érhető el: `http://<gép>:8080`.
+A telepítő először a **hálózatot** ellenőrzi (szükség esetén dietpi-config), bekapcsolja az **UART, I2C és SPI** felületet, létrehozza a szolgáltatást, végül kiírja a címet, pl. `http://192.168.1.50/`. Ha felületeket kapcsolt be, egyszer indítsd újra.
 
-## 2. Superadmin létrehozása
+## 2. Bejelentkezés és jelszó
 
-<p align="center"><img src="../img/hu/setup.webp" alt="Superadmin létrehozása" width="70%"></p>
+<p align="center"><img src="../../screenshots/anmeldung.png" alt="Bejelentkezés és jelszó" width="60%"></p>
 
-Az első megnyitáskor megjelenik a **Superadmin létrehozása** ①: felhasználónév és legalább 8 karakteres jelszó, majd annak megismétlése. Ez a fiók mindent megtehet, a mentések visszaállítását is. Később ugyanebben az ablakban jelentkezik be.
+Jobb fent **🔐 Bejelentkezés**: **n8schicht / n8schicht**. A webfelület azonnal saját jelszót kér (legalább 8 karakter).
 
-## 3. Nyelv kiválasztása
+## 3. Figyelmeztető tábla nyugtázása
 
-<p align="center"><img src="../img/hu/lang.webp" alt="Nyelv kiválasztása" width="70%"></p>
+<p align="center"><img src="../../screenshots/banner-antenne-assistent.png" alt="Figyelmeztető tábla nyugtázása" width="90%"></p>
 
-Jobbra fent a **🌐 HU ▾** ① megnyitja a nyelvi menüt ② kilenc nyelvvel. A választás azonnal érvényes, és a szerver összes N8-felületére vonatkozik. Az első látogatáskor a böngésző nyelve érvényes.
+Amíg nincs antenna nyugtázva, az oldal a piros **figyelmeztető táblát** mutatja, és az átjáró nem ad. Előbb csatlakoztasd az antennát vagy a műterhelést, aztán nyugtázd. Mellette a **🧭 Beállítás indítása** nyitja a varázslót.
 
-## 4. FRN csatlakoztatása
+## 4. Beállító varázsló
 
-<p align="center"><img src="../img/hu/frn.webp" alt="FRN csatlakoztatása" width="100%"></p>
+<p align="center"><img src="../../screenshots/assistent-2.png" alt="Beállító varázsló" width="60%"></p>
 
-Az admin területen az **📡 Üzem → 📻 FRN** alatt ① adja meg a szervert, a portot, az e-mail-címet és az FRN-jelszót ②. A **szobát** a közvetlenül az FRN-szerverről beolvasott listából választhatja ki. Még nincs FRN-jelszava? Itt igényelhet a SystemManagertől.
+A varázsló hat lépésben kérdez: **rádiómodul** (SA818 70 cm vagy 2 m, a 🔎 keresés kiolvassa a firmware-t), **csatorna**, **interfész** (PTT/zajzár GPIO, CM108 vagy soros), **FRN** fiók, végül összegzés **Mentés és indítás** gombbal.
 
-## 5. DMR csatlakoztatása
+<p align="center"><img src="../../screenshots/assistent-3.png" alt="Beállító varázsló" width="60%"></p>
 
-<p align="center"><img src="../img/hu/dmr.webp" alt="DMR csatlakoztatása" width="100%"></p>
+## 5. SA818: csatorna vagy rádióamatőr frekvencia
 
-A **📡 DMR** alatt ① található a DMR-szerver, a peer ID, a jelszó és a talkgroupok ②. HBlink4-FreeRadioID esetén a jelszó az Ön személyes FreeRadioID-jelszava – a szerver passphrase-ével a híd csak vendég, és nem adhat minden talkgroupon.
+<p align="center"><img src="../../screenshots/admin-sa818.png" alt="SA818: csatorna vagy rádióamatőr frekvencia" width="90%"></p>
 
-## 6. Útválasztás beállítása
+A **⚙️ Admin → 📻 SA818** alatt alapból **engedélymentes** mód: **PMR446** (70 cm) vagy **Freenet** (2 m) csatornalista. A **rádióamatőr** módban frekvencia-csúszka és közvetlen bevitel (144–146 / 430–440 MHz) van. CTCSS/DCS, zajzár, hangerő és szűrők külön állíthatók. Minden indításkor az átjáró ellenőrzi a modult, és csak eltérés esetén írja újra.
 
-<p align="center"><img src="../img/hu/routes.webp" alt="Útválasztás beállítása" width="100%"></p>
+## 6. Kijelző beállítása
 
-Az **🔀 Útválasztás** alatt ① határozza meg, melyik forrás melyik hálózatba megy ②, pl. FRN → DMR és DMR → FRN. Az adás utáni zárolási idő megakadályozza a pingpongot a hálózatok között. A módosítások azonnal érvényesek.
+<p align="center"><img src="../../screenshots/admin-display-stil.png" alt="Kijelző beállítása" width="90%"></p>
 
-## 7. Saját domain HTTPS-sel
+A **🖥️ Kijelző → Hardver** alatt válaszd ki a meghajtót (pl. SSD1306, SH1107, ST7789, ILI9341), a buszt és a méretet. A **🎨 Stílus és megjelenés** alatt színek, betű és elrendezés – az előnézet azonnal frissül.
 
-<p align="center"><img src="../img/hu/domains.webp" alt="Saját domain HTTPS-sel" width="100%"></p>
+<p align="center"><img src="../../screenshots/display-ssd1306-128x64.png" width="30%"> <img src="../../screenshots/display-st7789-240x240.png" width="30%"></p>
 
-A **🌐 Hálózat, portok és domainek → 🔒 Domainek és HTTPS** alatt ① adjon meg egy domaint, amely DNS-sel a szerverre mutat, valamint egy e-mail-címet a Let’s Encrypt számára ②. A tanúsítvány beszerzése és megújítása automatikus. A 80-as és 443-as portnak elérhetőnek kell lennie az internetről.
+## 7. Élő nézet
+
+<p align="center"><img src="../../screenshots/live-funk.png" alt="Élő nézet" width="90%"></p>
+
+Az **Élő** fül mutatja, ki beszél (FRN vagy rádió), a szinteket, a hangspektrumot, a térerőt és a legutóbb hallottakat.
 
 ## 8. Frissítés
 
-<p align="center"><img src="../img/hu/update.webp" alt="Frissítés" width="100%"></p>
+<p align="center"><img src="../../screenshots/admin-update.png" alt="Frissítés" width="90%"></p>
 
-A **🖥️ Rendszer → ⬆️ Frissítés** alatt ① látja a telepített verziót, és hogy van-e újabb a GitHubon ②. A **⬆️ Frissítés telepítése most** letölti, majd ellenőrzi a webes felületet, és hiba esetén automatikusan visszaállítja az előző verziót. Ehhez nem kell jelszó.
+**⚙️ Admin → 🖥️ Rendszer → ⬆️ Frissítés**: az átjáró óránként keres frissítést. A **Frissítés most** telepíti; ha az új verzió nem indul, az előző automatikusan visszaáll.
 
-## 9. Mentés és újrakezdés
+## 9. Mentés
 
-<p align="center"><img src="../img/hu/backup.webp" alt="Mentés és újrakezdés" width="100%"></p>
+<p align="center"><img src="../../screenshots/admin-backup.png" alt="Mentés" width="90%"></p>
 
-A **🖥️ Rendszer → 💾 Mentés és újrakezdés** alatt ① titkosított mentést készíthet ② – a kulcs a superadmin jelszava a mentés időpontjában. Itt a statisztika vagy az összes beállítás is visszaállítható.
+A **💾 Mentés** letölt egy `.n8gbak` fájlt minden beállítással. Új telepítéskor a telepítő felajánlja a visszaállítását.
 
 ---
 
-📖 Részletes leírás (német): [docs/INSTALLATION.md](../../../docs/INSTALLATION.md)
+Minden beállítás részletesen: [Kézikönyv (német)](../../HANDBUCH.md) · Hibák: [Hibakeresés (német)](../../FEHLERSUCHE.md)

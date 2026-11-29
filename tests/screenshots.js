@@ -1,0 +1,115 @@
+#!/usr/bin/env node
+/* Erzeugt die Doku-Screenshots aus dem laufenden Demo-Server (tests/demo_server.py).
+ *
+ *   python3 tests/demo_server.py &                       → normale Ansicht
+ *   node tests/screenshots.js main
+ *   N8G_DEMO_SETUP=1 N8G_DEMO_ANT=1 python3 tests/demo_server.py &   → frisch installiert (Assistent, Warntafel)
+ *   node tests/screenshots.js setup
+ *
+ * Braucht Playwright (Node) mit Chromium. Bilder landen in docs/screenshots/.
+ */
+const path = require('path');
+const { chromium } = require('playwright');
+const BASE = process.env.N8G_BASE || 'http://127.0.0.1:8098';
+const OUT = path.join(__dirname, '..', 'docs', 'screenshots');
+const MODE = process.argv[2] || 'main';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function waitLive(page, src, timeout = 40000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeout) {
+    const ok = await page.evaluate(s => { const o = document.getElementById('onair'); const k = document.getElementById('oaKicker');
+      return o && k && o.classList.contains('live') && k.textContent.includes(s); }, src);
+    if (ok) { await sleep(1200); return; }
+    await sleep(200);
+  }
+}
+async function login(page) {
+  await page.evaluate(() => fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-N8': '1' },
+    body: JSON.stringify({ username: 'demo', password: 'demo12345' }) }));
+  await page.reload(); await sleep(2500);
+  await page.evaluate(() => document.querySelectorAll('.n8-crash-ov').forEach(e => e.remove()));
+}
+async function admin(page, sec, file, full = true) {
+  await page.evaluate(s => { S.adminSec = s; loadAdmin(); }, sec);
+  await sleep(1800);
+  await page.screenshot({ path: path.join(OUT, file), fullPage: full });
+}
+async function shot(ctx, file, url, png) {   // Display-Vorschau direkt als Bild
+  const r = await ctx.request.post(BASE + '/api/admin/display/preview', { headers: { 'X-N8': '1' }, data: { options: png, scale: 3 } });
+  require('fs').writeFileSync(path.join(OUT, file), await r.body());
+}
+
+(async () => {
+  const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1, locale: 'de-DE' });
+  await ctx.addCookies([{ name: 'n8_lang', value: 'de', url: BASE }]);
+  const page = await ctx.newPage();
+  page.on('dialog', d => d.accept());
+  page.on('pageerror', e => console.log('Seitenfehler:', e.message));
+  await page.goto(BASE); await sleep(2500);
+
+  if (MODE === 'setup') {
+    await login(page);
+    await page.click('button[data-tab=live]'); await sleep(800);
+    await page.screenshot({ path: path.join(OUT, 'banner-antenne-assistent.png'), clip: { x: 0, y: 0, width: 1440, height: 520 } });
+    await page.evaluate(() => openWizard()); await sleep(1500);
+    for (let i = 0; i < 6; i++) {
+      const m = await page.$('#wizModal .modal-content');
+      if (m) await m.screenshot({ path: path.join(OUT, `assistent-${i + 1}.png`) });
+      if (i === 5) break;
+      const ack = await page.$('#wizModal input[type=checkbox][id*=Ant], #wizModal #wzAnt');
+      if (ack && !(await ack.isChecked())) await ack.check();
+      const next = await page.$('#wzNext'); if (!next) break;
+      await next.click(); await sleep(1400);
+    }
+    await b.close(); return;
+  }
+
+  await waitLive(page, 'FRN');
+  await page.screenshot({ path: path.join(OUT, 'live-frn.png'), fullPage: true });
+  await waitLive(page, 'Funk');
+  await page.screenshot({ path: path.join(OUT, 'live-funk.png') });
+  await page.click('button[data-tab=stats]'); await sleep(1500);
+  await page.screenshot({ path: path.join(OUT, 'statistik.png'), fullPage: true });
+  await page.click('button[data-tab=nets]'); await sleep(1200);
+  await page.screenshot({ path: path.join(OUT, 'netze.png'), fullPage: true });
+
+  await page.evaluate(() => openLogin('login')); await sleep(800);
+  const lm = await page.$('.n8-login-ov > *');
+  if (lm) await lm.screenshot({ path: path.join(OUT, 'anmeldung.png') });
+  await page.evaluate(() => document.querySelectorAll('.n8-login-ov').forEach(o => o.remove()));
+  await login(page);
+  await page.click('button[data-tab=admin]'); await sleep(1200);
+  for (const [s, f] of [['general', 'admin-allgemein'], ['routes', 'admin-betriebsart'], ['frn', 'admin-frn'], ['radio', 'admin-funkgeraet'],
+                        ['sa818', 'admin-sa818'], ['vox', 'admin-vox'], ['audio', 'admin-klang'], ['disp-hw', 'admin-display-hardware'],
+                        ['disp-style', 'admin-display-stil'], ['users', 'admin-benutzer'], ['ports', 'admin-ports'], ['domains', 'admin-domains'],
+                        ['sys-dbcrypt', 'admin-dbcrypt'], ['sys-update', 'admin-update'], ['sys-perms', 'admin-berechtigungen'], ['sys-services', 'admin-dienste'],
+                        ['sys-keepalive', 'admin-keepalive'], ['sys-crashes', 'admin-abstuerze'], ['backup', 'admin-backup']]) {
+    await admin(page, s, f + '.png');
+  }
+  // Display-Vorschau in mehreren Größen und Stilen
+  for (const [f, o] of [['display-ssd1306-128x64.png', { driver: 'ssd1306', width: 128, height: 64 }],
+                        ['display-ssd1306-128x32.png', { driver: 'ssd1306', width: 128, height: 32 }],
+                        ['display-sh1107-128x128.png', { driver: 'sh1107', width: 128, height: 128, oled_color: 'gelb' }],
+                        ['display-st7789-240x240.png', { driver: 'st7789', width: 240, height: 240, style: 'n8nacht' }],
+                        ['display-ili9341-320x240.png', { driver: 'ili9341', width: 320, height: 240, layout: 'pegel' }],
+                        ['display-st7735-160x80.png', { driver: 'st7735', width: 160, height: 80, layout: 'gross' }]]) {
+    await shot(ctx, f, null, o);
+  }
+  // Französische Kopfleiste
+  await ctx.addCookies([{ name: 'n8_lang', value: 'fr', url: BASE }]);
+  await page.reload(); await sleep(2500);
+  await page.evaluate(() => document.querySelectorAll('.n8-crash-ov').forEach(e => e.remove()));
+  await page.screenshot({ path: path.join(OUT, 'kopfleiste-franzoesisch.png'), clip: { x: 0, y: 0, width: 1440, height: 100 } });
+  // Englische Oberfläche
+  await ctx.addCookies([{ name: 'n8_lang', value: 'en', url: BASE }]);
+  await page.reload(); await sleep(2500);
+  await page.evaluate(() => document.querySelectorAll('.n8-crash-ov').forEach(e => e.remove()));
+  await page.click('button[data-tab=live]'); await sleep(600);
+  await waitLive(page, '');
+  await page.screenshot({ path: path.join(OUT, 'en-live.png') });
+  await page.click('button[data-tab=admin]'); await sleep(1000);
+  await admin(page, 'sa818', 'en-admin-sa818.png');
+  await b.close();
+})();

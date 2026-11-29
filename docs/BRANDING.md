@@ -4,8 +4,8 @@ Jede N8schicht-Weboberfläche bekommt das komplette Icon-Set. Nur ein Favicon re
 
 | Datei | Zweck |
 |---|---|
-| `n8crosslink-icon.svg` | Logo (Nachthimmel-Badge, Mond, Antenne, „N8“, Pill) – Kopfzeile, README |
-| `n8crosslink-favicon.svg` | vereinfachtes Favicon (Mond + „N8“), damit es auch bei 16/32 px lesbar bleibt |
+| `n8gateway-icon.svg` | Logo (Nachthimmel-Badge, Mond, Antenne, „N8“, Pill) – Kopfzeile, README |
+| `n8gateway-favicon.svg` | vereinfachtes Favicon (Mond + „N8“), damit es auch bei 16/32 px lesbar bleibt |
 | `icons/favicon.ico` | 16/32/48 px, wird von Browsern unter `/favicon.ico` abgefragt |
 | `icons/favicon-16.png`, `favicon-32.png` | PNG-Favicons |
 | `icons/apple-touch-icon.png` | 180 px randlos ohne Transparenz (iOS-Homescreen), auch unter `/apple-touch-icon.png` |
@@ -22,8 +22,8 @@ Farben: Hintergrund/Theme `#070b17`, Badge `#0c1230`, Akzent `#5ac8fa`, Mond `#f
 sudo apt install librsvg2-bin && pip install pillow
 python3 tools/make_icons.py <logo.svg> <zielordner> "<Titel>" "<Untertitel>" [favicon.svg]
 # hier:
-python3 tools/make_icons.py n8crosslink/web/static/n8crosslink-icon.svg n8crosslink/web/static/icons \
-        "N8 Crosslink" "FRN · DMR · Zello Bridge" n8crosslink/web/static/n8crosslink-favicon.svg
+python3 tools/make_icons.py n8gateway/web/static/n8gateway-icon.svg n8gateway/web/static/icons \
+        "N8 Gateway" "FRN-Gateway mit Funkmodul" n8gateway/web/static/n8gateway-favicon.svg
 ```
 
 Das Skript lässt sich unverändert in den anderen Repos nutzen (DMR Die N8schicht, Auf der Nachtschicht, N8-HotSpot …).
