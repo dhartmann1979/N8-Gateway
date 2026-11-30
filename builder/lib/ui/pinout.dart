@@ -15,6 +15,7 @@ class WiringTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppScope.watch(context);
     final t = app.t;
     PinInfo? pin(String use, [int n = 0]) {
       final l = board.pins.where((p) => p.use == use).toList();
@@ -79,6 +80,7 @@ class HeaderDiagram extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppScope.watch(context);
     final n = headerPins(board);
     final byPin = {for (final p in board.pins) p.pin: p};
     String name(int pin) => byPin[pin]?.name ?? _default(pin, n);

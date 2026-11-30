@@ -81,7 +81,8 @@ class Glass extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: border ?? N8.glassBorder),
         ),
-        child: child,
+        // eigene (durchsichtige) Material-Fläche, damit Klick-Effekte von ListTile/ExpansionTile/InkWell sichtbar bleiben
+        child: Material(type: MaterialType.transparency, child: child),
       );
 }
 

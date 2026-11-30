@@ -28,6 +28,7 @@ class _SystemPageState extends State<SystemPage> {
 
   @override
   Widget build(BuildContext context) {
+    AppScope.watch(context);
     final t = app.t;
     final s = app.settings;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

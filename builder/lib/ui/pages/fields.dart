@@ -33,6 +33,7 @@ class _FieldState extends State<Field> {
 
   @override
   Widget build(BuildContext context) {
+    AppScope.watch(context);
     final f = TextField(
       controller: c,
       obscureText: widget.secret && !show,

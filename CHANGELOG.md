@@ -2,6 +2,35 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [0.5.1] – 2026-11-30
+
+### 🛠️ N8 Gateway Image-Builder: „Weiter“ funktioniert wieder
+
+**🐞 Fehler behoben: Man konnte im Assistenten nicht weiterklicken**
+- In den Versionen 0.3.0 bis 0.5.0 blieb die App auf der ersten Seite stehen: **Weiter**, **Zurück**, die Schritte in
+  der Seitenleiste, die Platinenauswahl und die Sprachumschaltung DE/EN taten scheinbar nichts. Auf allen Systemen
+  (Windows, macOS, Linux) gleich.
+- Ursache: Die Oberfläche hörte nur ganz oben auf Änderungen. Die Seiten selbst sind als feste (`const`) Bausteine
+  eingebaut – Flutter hat sie deshalb nach einem Klick nicht neu gezeichnet, obwohl sich der Zustand geändert hatte.
+  Die Screenshots der Anleitung wurden direkt auf der jeweiligen Seite gestartet, darum fiel es dort nicht auf.
+- Lösung: Neuer `AppScope` (InheritedNotifier). Jede Seite und jeder Baustein, der Einstellungen anzeigt, meldet sich
+  dort an und wird bei jeder Änderung neu gezeichnet.
+- Nebenbei: Die Glas-Karten haben eine eigene durchsichtige Material-Fläche, damit die Klick-Effekte von „Erweitert“
+  und „Protokoll“ sichtbar sind.
+
+**✅ Test**
+- Neuer Oberflächentest `builder/test/wizard_test.dart`: klickt den Assistenten mit **Weiter** durch, wählt eine andere
+  Platine, prüft, dass **Weiter** ohne System-Passwort gesperrt und nach der Eingabe frei ist, testet **Zurück**, die
+  Seitenleiste und die Sprachumschaltung. Der Test schlägt mit der alten Version fehl und läuft bei jedem Release mit.
+
+**📖 Doku**
+- [docs/IMAGE.md](https://github.com/dhartmann1979/N8-Gateway/blob/main/docs/IMAGE.md), Fehlersuche: neuer Eintrag
+  „Weiter reagiert nicht“ → neueste Version laden.
+
+**📸 Bilder**
+
+![N8 Gateway Image-Builder – Platine wählen](https://raw.githubusercontent.com/dhartmann1979/N8-Gateway/main/docs/screenshots/image-builder/2-platine.png)
+
 ## [0.5.0] – 2026-11-30
 
 ### 💾 N8 Gateway Image-Builder: eigenes Gesicht – sofort erkennbar

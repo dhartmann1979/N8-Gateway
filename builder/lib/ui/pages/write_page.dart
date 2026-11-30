@@ -12,6 +12,7 @@ class WritePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppScope.watch(context);
     final t = app.t;
     final img = app.result?.path ?? app.outputPath;
     final name = img.split(Platform.pathSeparator).last;

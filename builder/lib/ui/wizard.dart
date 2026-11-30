@@ -43,6 +43,7 @@ class Wizard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppScope.watch(context);
     final p = app.page;
     final info = pages[p];
     final problems = app.problemsFor(p);
@@ -113,6 +114,7 @@ class _Sidebar extends StatelessWidget {
   const _Sidebar();
   @override
   Widget build(BuildContext context) {
+    AppScope.watch(context);
     final busy = app.phase == BuildPhase.running;
     return Container(
       width: 270,
@@ -162,6 +164,7 @@ class _StepTile extends StatelessWidget {
   final bool enabled;
   @override
   Widget build(BuildContext context) {
+    AppScope.watch(context);
     final sel = app.page == i;
     final done = i < app.page;
     final info = pages[i];

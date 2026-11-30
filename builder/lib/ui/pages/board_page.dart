@@ -12,6 +12,7 @@ class BoardPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppScope.watch(context);
     final t = app.t;
     final b = app.board;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -126,6 +127,7 @@ class _BoardCard extends StatelessWidget {
   final Board b;
   @override
   Widget build(BuildContext context) {
+    AppScope.watch(context);
     final sel = app.settings.boardId == b.id;
     return SizedBox(
       width: 178,
@@ -158,6 +160,7 @@ class _PresetCard extends StatelessWidget {
   final Preset p;
   @override
   Widget build(BuildContext context) {
+    AppScope.watch(context);
     final on = app.settings.preset == p.id;
     return Glass(
       border: on ? N8.moon2 : null,

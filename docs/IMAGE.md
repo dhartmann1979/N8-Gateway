@@ -236,6 +236,7 @@ Ohne `--password` bzw. `N8_PASSWORD` fragt das Werkzeug verdeckt nach. Downloads
 
 | Problem | Lösung |
 |---|---|
+| **Weiter** oder die Schritte links reagieren nicht | Fehler bis Version 0.5.0 – die [neueste Version](https://github.com/dhartmann1979/N8-Gateway/releases/latest) laden (ab 0.5.1 behoben) |
 | „Kein DietPi-Image …“ | DietPi hat ein Image umbenannt. Neuere App-Version laden; der wöchentliche Probebau meldet solche Änderungen |
 | Download bricht ab | erneut auf **Image bauen** – der Download wird fortgesetzt |
 | „Prüfsumme stimmt nicht“ | Datei wurde gelöscht, einfach erneut bauen (Netz/Proxy prüfen) |

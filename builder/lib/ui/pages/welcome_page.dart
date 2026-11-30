@@ -9,6 +9,7 @@ class WelcomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppScope.watch(context);
     final t = app.t;
     Widget need(IconData i, String a, String b) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 7),

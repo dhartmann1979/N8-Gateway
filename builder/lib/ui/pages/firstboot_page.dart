@@ -10,6 +10,7 @@ class FirstbootPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppScope.watch(context);
     final t = app.t;
     final s = app.settings;
     final url = 'http://${s.hostname}.local${s.port == 80 ? '' : ':${s.port}'}/';

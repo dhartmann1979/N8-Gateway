@@ -15,6 +15,7 @@ class BuildPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppScope.watch(context);
     final t = app.t;
     final s = app.settings;
     final running = app.phase == BuildPhase.running;
@@ -145,6 +146,7 @@ class _StepRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppScope.watch(context);
     final s = app.steps[step];
     final active = app.current == step && app.phase == BuildPhase.running;
     final done = s?.finished == true || (s != null && !active && app.phase == BuildPhase.done);

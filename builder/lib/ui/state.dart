@@ -198,3 +198,11 @@ Future<void> revealFile(File f) async {
 }
 
 final app = AppState();
+
+/// Macht den AppState im Widget-Baum bekannt. Jedes Widget, das `app` liest, ruft in build() [AppScope.watch] auf und
+/// wird so bei jeder Änderung neu gezeichnet – auch wenn es als `const` eingebaut ist (sonst überspringt Flutter es).
+class AppScope extends InheritedNotifier<AppState> {
+  AppScope({super.key, required super.child}) : super(notifier: app);
+
+  static void watch(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppScope>();
+}

@@ -30,9 +30,8 @@ void main() {
 class N8ImageBuilderApp extends StatelessWidget {
   const N8ImageBuilderApp({super.key});
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: app,
-        builder: (context, _) => MaterialApp(
+  Widget build(BuildContext context) => AppScope(
+        child: MaterialApp(
           title: 'N8 Gateway Image-Builder',
           debugShowCheckedModeBanner: false,
           theme: N8.theme(),
