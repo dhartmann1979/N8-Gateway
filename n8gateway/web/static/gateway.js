@@ -556,8 +556,8 @@ async function loadMe() {
       { icon: '🔑', label: 'Passwort ändern', onClick: () => openOwnAccount() },
     ],
   });
-  if (S.me.user) { checkCrashes(before === false); checkDbcrypt(); loadLite(); }      // gerade angemeldet: neue Abstürze sofort zeigen
-  else { $('#wizardBanner').hidden = true; $('#dbcryptBanner').hidden = true; }
+  if (S.me.user) { checkCrashes(before === false); checkDbcrypt(); loadLite(); checkLegal(); }      // gerade angemeldet: neue Abstürze sofort zeigen
+  else { $('#wizardBanner').hidden = true; $('#dbcryptBanner').hidden = true; const lb = $('#legalBanner'); if (lb) lb.hidden = true; }
 }
 // kleine Admin-Daten für die Live-Seite: Einrichtung offen? Antenne bestätigt? Band?
 async function loadLite() {
@@ -649,6 +649,8 @@ const SCHEMA = {
   'disp-hw': { title: '🔌 Hardware', custom: renderDisplayHw },
   'disp-style': { title: '🎨 Stil & Optik', custom: renderDisplayStyle },
   appearance: { title: '🎨 Aussehen', custom: renderAppearance },
+  legal: { title: '⚖️ Impressum & Datenschutz', custom: () => { const el = $('#adminBody'); el.classList.remove('card');
+    return N8Legal.view(el, { req: legalReq, toast: m => toast(m), onChange: checkLegal }); } },
   backup: { title: '💾 Backup & Neuanfang', custom: renderBackup },
   users: { title: '👥 Benutzer', custom: () => accessView('users') },
   sessions: { title: '🔑 Sitzungen', custom: () => accessView('sessions') },
@@ -664,7 +666,7 @@ const SCHEMA = {
   'sys-crashes': { title: '💥 Abstürze', custom: () => sysView('crashes') },
 };
 // Admin-Menü: derselbe Baum wie in allen N8-Systemen (N8 Kit) – Betrieb · Display · Benutzer & Zugang · Darstellung · Netz & Domains · System
-const ADMIN_GROUPS = [['betrieb', ['general', 'setup', 'routes', 'frn', 'radio', 'sa818', 'vox', 'leds', 'audio']], ['display', ['disp-hw', 'disp-style']], ['zugang', ['users', 'sessions', 'audit']], ['darstellung', ['appearance']],
+const ADMIN_GROUPS = [['betrieb', ['general', 'setup', 'routes', 'frn', 'radio', 'sa818', 'vox', 'leds', 'audio']], ['display', ['disp-hw', 'disp-style']], ['zugang', ['users', 'sessions', 'audit']], ['darstellung', ['appearance', 'legal']],
   ['netz', ['ports', 'domains']], ['system', ['system', 'sys-dbcrypt', 'sys-update', 'sys-services', 'sys-perms', 'sys-keepalive', 'sys-crashes', 'backup']]];
 const GROUP_LABELS = { display: '🖥️ Display' };
 const ADMIN_OLD = { update: 'sys-update' };
@@ -685,6 +687,15 @@ async function checkCrashes(force) {
   const n = d ? d.unacked || 0 : 0;
   if (n !== (S.crashNew || 0)) { S.crashNew = n; if (!$('#tab-admin')?.classList.contains('hidden') && S.me?.user) loadAdmin(); }
 }
+// ⚖️ Impressum & Datenschutz (N8 Legal): Hinweisbalken für Admins, solange nicht bestätigt oder unvollständig; „!“ im Admin-Menü
+const legalReq = (m, u, b) => api(u, m === 'GET' ? {} : { method: m, body: b || {} });
+async function checkLegal() {
+  if (!S.me?.user || !window.N8Legal) return;
+  let d; try { d = await api('/api/admin/legal'); } catch (e) { return; }
+  const w = !!(d.warnings || []).length;
+  if (w !== !!S.legalWarn) { S.legalWarn = w; if (!$('#tab-admin')?.classList.contains('hidden')) loadAdmin(); }
+  N8Legal.banner($('#legalBanner'), { req: legalReq, onOpen: () => { S.adminSec = 'legal'; showTab('admin'); } });
+}
 function crashAcked() { if (S.crashNew) { S.crashNew = 0; if (!$('#tab-admin')?.classList.contains('hidden')) loadAdmin(); } }
 
 async function loadAdmin() {
@@ -693,7 +704,8 @@ async function loadAdmin() {
   S.adminSec = ADMIN_OLD[S.adminSec] || S.adminSec;
   if (!SCHEMA[S.adminSec]) S.adminSec = 'general';
   N8Kit.nav.tree($('#adminNav'), ADMIN_GROUPS.map(([g, ids]) => ({ id: g, label: GROUP_LABELS[g] || N8Kit.nav.GROUPS[g], items: ids.map(id => ({ id, label: SCHEMA[id].title,
-      ...(id === 'sys-crashes' && S.crashNew ? { badge: String(S.crashNew), badgeClass: 'bad' } : {}) })) })),
+      ...(id === 'sys-crashes' && S.crashNew ? { badge: String(S.crashNew), badgeClass: 'bad' } : {}),
+      ...(id === 'legal' && S.legalWarn ? { badge: '!', badgeClass: 'warn' } : {}) })) })),
     { active: S.adminSec, key: 'n8g-admin', onSelect: id => { S.adminSec = id; loadAdmin(); } });
   $('#adminBody').classList.add('card'); $('#adminBody').classList.remove('n8-sys');
   const sec = SCHEMA[S.adminSec];

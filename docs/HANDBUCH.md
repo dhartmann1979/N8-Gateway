@@ -36,6 +36,7 @@ Klartext angezeigt (Feld leer lassen = unverändert).
 - [🎚️ Audio & AGC](#️-audio--agc)
 - [🌐 FRN](#-frn)
 - [🏠 Allgemein, Portal-Feed, Links](#-allgemein)
+- [⚖️ Impressum & Datenschutz](#️-impressum--datenschutz)
 - [🔐 DB-Crypt](#-db-crypt)
 - [🔌 Ports · 🔒 Domains & HTTPS](#-ports)
 - [Live-Ansicht](#live-ansicht)
@@ -461,6 +462,10 @@ Portal (HBlink4 DMR, N8 Crosslink, N8 Hotspot …). Ein Klick, und man ist im an
   Abruf wieder weg. Die eigenen Links (*Links-Menü*) folgen darunter, doppelte Adressen nur einmal.
 - LAN-Adressen (N8 Hotspot, N8 Gateway) sehen nur Besucher aus dem lokalen Netz.
 - Die Logos liegen unter `n8gateway/web/static/n8logos/` (gleiches Set in allen N8schicht-Projekten).
+
+## ⚖️ Impressum & Datenschutz
+
+Name, Anschrift und Kontakt des Betreibers sowie die Datenschutzerklärung (Vorlage oder eigener Text) – öffentlich unter `/impressum` und `/datenschutz`, in jeder Fußzeile verlinkt. Einzelheiten: [Impressum & Datenschutz](IMPRESSUM-DATENSCHUTZ.md).
 
 ## 🔐 DB-Crypt
 

@@ -45,6 +45,7 @@ Platine wählen, WLAN und Passwort eintragen, Image bauen, Karte schreiben – f
 | 🎓 **AFU-Modus** | Mit Amateurfunk-Zulassung: Frequenz frei per **Frequenzregler oder direkter Eingabe** (144–146 / 430–440 MHz), Kanalbreite, getrennte RX/TX |
 | 🎚️ **Fein einstellbar** | **CTCSS** (38 Töne) und **DCS** (normal/invertiert) getrennt für Senden und Empfang, **Lautstärke 1–8**, **Squelch 0–8**, Pre-/De-Emphasis, Hoch- und Tiefpass, Squelch-Tail |
 | 🔌 **Jedes Funkgerät** | PTT und Squelch über **GPIO** (40-Pin-Header, mit Pinbelegung je Platine), **CM108/CM119-Soundkarte** (HID-GPIO, Lautstärketasten als Squelch) oder **serielles Interface** (RTS/DTR, CTS/DSR/DCD/RI) |
+| ⚖️ **Impressum & Datenschutz** | `/impressum` und `/datenschutz`, in jeder Fußzeile verlinkt; im Adminpanel unter 🎨 Darstellung pflegbar (Vorlage oder eigener Text), Hinweisbalken solange nicht bestätigt – [Anleitung](docs/IMPRESSUM-DATENSCHUTZ.md) |
 | 🎙️ **VOX** | Für Funkgeräte ohne Squelch-Leitung – **Standard: aus** |
 | 💡 **Status-LEDs** | Bis zu 8 LEDs an freien GPIO-Pins: Betrieb, TX, RX, FRN, **RS232-Interface**, **CM108**, GPIO, SA818, Fehler, Antenne – Funktion, Pin und Logik frei wählbar, dieselben LEDs in der Live-Ansicht |
 | 🖥️ **Display** | **I2C-OLED** (SSD1306, SH1106, SH1107, SSD1309, SSD1327) und **SPI-Displays** (SSD1322, SSD1331, SSD1351, ST7735, ST7789, ILI9341, ILI9486/9488) von 96×16 bis 480×320 – eigene Kategorie **„Display → Stil & Optik“** mit Live-Vorschau: Farbstile, Schriften, Aufteilungen, Ruhebild, Abdunkeln, Pixelversatz gegen Einbrennen |
@@ -124,6 +125,7 @@ Die vollständige Pinbelegung jeder Platine steht im Webinterface unter **📻 F
 | 🧰 [Installation & Update](docs/INSTALLATION.md) | DietPi, Platinen, Schnittstellen, Installer-Optionen |
 | 🛠️ [Betrieb](docs/BETRIEB.md) | Watchdogs, Keep-Alive, Abstürze, Updates, sudo & Berechtigungen |
 | 🔐 [Sicherheit & DB-Crypt](docs/SICHERHEIT.md) | Anmeldung, Header, N8 Guard, Datenbank-Verschlüsselung |
+| ⚖️ [Impressum & Datenschutz](docs/IMPRESSUM-DATENSCHUTZ.md) | Angaben des Betreibers pflegen, Vorlage der Datenschutzerklärung, Hinweisbalken |
 | 💾 [Backup](docs/BACKUP.md) · ♻️ [Deinstallation](docs/DEINSTALLATION.md) · 🔎 [Fehlersuche](docs/FEHLERSUCHE.md) · ⚙️ [Technik](docs/TECHNIK.md) | |
 
 ## Screenshots
@@ -138,3 +140,7 @@ Die vollständige Pinbelegung jeder Platine steht im Webinterface unter **📻 F
 ## Lizenz
 
 MIT – © Die N8schicht. Siehe [LICENSE](LICENSE).
+
+---
+
+⚖️ [Impressum](IMPRESSUM.md)
