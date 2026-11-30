@@ -1,4 +1,4 @@
-// N8 Image-Builder – Datei aus einem Debian-Paket (.deb) holen und Pakete im Armbian-Archiv finden.
+// N8 Gateway Image-Builder – Datei aus einem Debian-Paket (.deb) holen und Pakete im Armbian-Archiv finden.
 //
 // Wird für den U-Boot-Tausch gebraucht (Orange Pi Zero 1/2): DietPi hat für diese Platinen kein eigenes
 // Image, aber Armbian liefert den passenden Bootloader als normales Debian-Paket.

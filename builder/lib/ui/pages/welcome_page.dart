@@ -32,18 +32,27 @@ class WelcomePage extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(26),
         decoration: BoxDecoration(gradient: N8.sky, borderRadius: BorderRadius.circular(22), border: Border.all(color: N8.glassBorder)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          GradientTitle(t('Dein eigenes N8 Gateway – Schritt für Schritt', 'Your own N8 Gateway – step by step'),
-              style: headline.copyWith(fontSize: 24)),
-          const SizedBox(height: 10),
-          Text(
-            t('Der Image-Builder lädt das offizielle DietPi für deine Platine, trägt Netzwerk, Passwort und die '
-                'Hardware-Einstellungen für das SA818 ein und legt die Ersteinrichtung des N8 Gateways bei. '
-                'Beim ersten Start installiert sich alles von selbst – danach geht es im Browser weiter.',
-                'The image builder downloads the official DietPi for your board, adds network, password and the '
-                'hardware settings for the SA818, and includes the N8 Gateway first-boot setup. '
-                'On first boot everything installs itself – then you continue in the browser.'),
-            style: const TextStyle(fontSize: 15, height: 1.5),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Image.asset('assets/logos/app-icon.png', width: 104, height: 104),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('N8 Gateway Image-Builder',
+                  style: TextStyle(fontFamily: 'Exo2', fontWeight: FontWeight.w700, fontSize: 15, color: N8.accent2, letterSpacing: .6)),
+              const SizedBox(height: 4),
+              GradientTitle(t('Dein eigenes N8 Gateway – Schritt für Schritt', 'Your own N8 Gateway – step by step'),
+                  style: headline.copyWith(fontSize: 24)),
+              const SizedBox(height: 10),
+              Text(
+                t('Der Image-Builder lädt das offizielle DietPi für deine Platine, trägt Netzwerk, Passwort und die '
+                    'Hardware-Einstellungen für das SA818 ein und legt die Ersteinrichtung des N8 Gateways bei. '
+                    'Beim ersten Start installiert sich alles von selbst – danach geht es im Browser weiter.',
+                    'The image builder downloads the official DietPi for your board, adds network, password and the '
+                    'hardware settings for the SA818, and includes the N8 Gateway first-boot setup. '
+                    'On first boot everything installs itself – then you continue in the browser.'),
+                style: const TextStyle(fontSize: 15, height: 1.5),
+              ),
+            ]),
           ),
         ]),
       ),

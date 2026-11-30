@@ -1,4 +1,4 @@
-// N8 Image-Builder – Einstellungen für ein Image (was der Nutzer im Assistenten eingibt).
+// N8 Gateway Image-Builder – Einstellungen für ein Image (was der Nutzer im Assistenten eingibt).
 import 'boards.dart';
 
 class BuildSettings {

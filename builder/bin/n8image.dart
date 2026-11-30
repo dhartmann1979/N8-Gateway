@@ -1,4 +1,4 @@
-// N8 Image-Builder – Kommandozeile (gleicher Kern wie die Desktop-App).
+// N8 Gateway Image-Builder – Kommandozeile (gleicher Kern wie die Desktop-App).
 //
 //   n8image boards                       Platinen und Modelle anzeigen
 //   n8image build --board opi-zero …     Image bauen (lädt das offizielle DietPi-Image)
@@ -15,7 +15,7 @@ import 'package:n8_image_builder/core/sources.dart';
 import 'package:n8_image_builder/core/version.dart';
 
 const _help = '''
-N8 Image-Builder $builderVersion – baut ein fertiges DietPi-Image für das N8 Gateway.
+N8 Gateway Image-Builder $builderVersion – baut ein fertiges DietPi-Image für das N8 Gateway.
 
 Aufruf:
   n8image boards

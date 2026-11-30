@@ -18,7 +18,7 @@ Links steht das **Baum-Menü** wie in allen N8-Systemen:
 Alle Werte liegen in SQLite (`/opt/n8gateway/data/gateway.db`, mit DB-Crypt verschlüsselt). Passwörter werden nie im
 Klartext angezeigt (Feld leer lassen = unverändert).
 
-> 💾 Neu einrichten ohne Shell: **[N8 Image-Builder](IMAGE.md)** – fertiges SD-Karten-Image für Orange Pi Zero,
+> 💾 Neu einrichten ohne Shell: **[N8 Gateway Image-Builder](IMAGE.md)** – fertiges SD-Karten-Image für Orange Pi Zero,
 > Raspberry Pi und Tinker Board.
 
 ## Inhalt

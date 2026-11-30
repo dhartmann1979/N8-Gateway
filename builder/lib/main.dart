@@ -1,4 +1,4 @@
-// N8 Image-Builder – Desktop-App (Windows, Linux, macOS) im Design der N8schicht.
+// N8 Gateway Image-Builder – Desktop-App (Windows, Linux, macOS) im Design der N8schicht.
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -33,7 +33,7 @@ class N8ImageBuilderApp extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: app,
         builder: (context, _) => MaterialApp(
-          title: 'N8 Image-Builder',
+          title: 'N8 Gateway Image-Builder',
           debugShowCheckedModeBanner: false,
           theme: N8.theme(),
           home: const Wizard(),

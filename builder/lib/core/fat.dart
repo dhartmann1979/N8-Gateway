@@ -1,4 +1,4 @@
-// N8 Image-Builder – kleiner FAT12/16/32-Treiber für das Stammverzeichnis einer Partition im Image.
+// N8 Gateway Image-Builder – kleiner FAT12/16/32-Treiber für das Stammverzeichnis einer Partition im Image.
 //
 // Wozu: DietPi legt seine Einstellungsdateien (dietpi.txt, dietpi-wifi.txt, dietpiEnv.txt, config.txt …)
 // in eine FAT-Partition – bei Raspberry Pi die Boot-Partition, bei allen anderen Platinen die 1 MiB große

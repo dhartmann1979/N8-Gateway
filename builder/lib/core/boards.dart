@@ -1,4 +1,4 @@
-// N8 Image-Builder – Board-Katalog (image/boards.json im Repo, als Asset mitgeliefert).
+// N8 Gateway Image-Builder – Board-Katalog (image/boards.json im Repo, als Asset mitgeliefert).
 import 'dart:convert';
 
 class PinInfo {

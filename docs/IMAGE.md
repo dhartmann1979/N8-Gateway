@@ -1,10 +1,12 @@
-# 💾 Fertiges SD-Karten-Image – N8 Image-Builder
+<p align="center"><img src="screenshots/image-builder/logo.png" width="600" alt="N8 Gateway Image-Builder"></p>
 
-Der **N8 Image-Builder** ist ein Programm für **Windows, macOS und Linux**. Er baut dir in wenigen Minuten ein
+# 💾 Fertiges SD-Karten-Image – N8 Gateway Image-Builder
+
+Der **N8 Gateway Image-Builder** ist ein Programm für **Windows, macOS und Linux**. Er baut dir in wenigen Minuten ein
 SD-Karten-Image, das beim ersten Start **ganz allein** zum laufenden N8 Gateway wird – ohne Tastatur, ohne Bildschirm,
 ohne Shell. Danach geht es wie gewohnt im Browser weiter.
 
-<p align="center"><img src="screenshots/image-builder/1-willkommen.png" width="820" alt="N8 Image-Builder – Willkommen"></p>
+<p align="center"><img src="screenshots/image-builder/1-willkommen.png" width="820" alt="N8 Gateway Image-Builder – Willkommen"></p>
 
 ## Inhalt
 
@@ -20,15 +22,19 @@ ohne Shell. Danach geht es wie gewohnt im Browser weiter.
 
 ## 1. Download
 
-Fertige Programme liegen unter **[Releases → N8 Image-Builder](https://github.com/dhartmann1979/N8-Gateway/releases)**
-(Tag `v0.3.0` usw.). Sie werden bei jeder Änderung automatisch von GitHub Actions gebaut.
+Fertige Programme hängen an jedem **[Release](https://github.com/dhartmann1979/N8-Gateway/releases/latest)** und werden
+bei jeder neuen Version automatisch von GitHub Actions gebaut. Die Links unten zeigen immer auf die neueste Version.
+Das blaue SD-Karten-Symbol mit der Pille **IMAGE-BUILDER** ist das Erkennungszeichen der App – im Startmenü, im Dock
+und in der Taskleiste.
 
-| System | Datei | Start |
+<p align="center"><img src="screenshots/image-builder/app-icon.png" width="128" alt="App-Symbol N8 Gateway Image-Builder"></p>
+
+| System | Download | Start |
 |---|---|---|
-| 🪟 Windows 10/11 (64 Bit) | `N8-Image-Builder-…-windows-x64.zip` | entpacken, `n8_image_builder.exe` starten. Meldet Windows „Der Computer wurde geschützt“: *Weitere Informationen → Trotzdem ausführen* |
-| 🍎 macOS 12 oder neuer | `N8-Image-Builder-…-macos.zip` | entpacken, „N8 Image-Builder“ in *Programme* ziehen, **beim ersten Mal Rechtsklick → Öffnen** (die App ist nicht von Apple signiert) |
-| 🐧 Linux (x64) | `N8-Image-Builder-…-linux-x64.tar.gz` | entpacken, `N8-Image-Builder/n8_image_builder` starten (braucht GTK 3) |
-| ⌨️ Kommandozeile | `n8image-…` | siehe [Abschnitt 7](#7-kommandozeile-n8image) |
+| 🪟 Windows 10/11 (64 Bit) | [N8-Gateway-Image-Builder-Windows-x64.zip](https://github.com/dhartmann1979/N8-Gateway/releases/latest/download/N8-Gateway-Image-Builder-Windows-x64.zip) | entpacken, `N8-Gateway-Image-Builder.exe` starten. Meldet Windows „Der Computer wurde geschützt“: *Weitere Informationen → Trotzdem ausführen* |
+| 🍎 macOS 12 oder neuer | [N8-Gateway-Image-Builder-macOS.zip](https://github.com/dhartmann1979/N8-Gateway/releases/latest/download/N8-Gateway-Image-Builder-macOS.zip) | entpacken, „N8 Gateway Image-Builder“ in *Programme* ziehen, **beim ersten Mal Rechtsklick → Öffnen** (die App ist nicht von Apple signiert) |
+| 🐧 Linux (x64) | [N8-Gateway-Image-Builder-Linux-x64.tar.gz](https://github.com/dhartmann1979/N8-Gateway/releases/latest/download/N8-Gateway-Image-Builder-Linux-x64.tar.gz) | entpacken, `N8-Gateway-Image-Builder/N8-Gateway-Image-Builder` starten (braucht GTK 3). `./menue-eintrag.sh` legt einen Eintrag mit Symbol im Startmenü an |
+| ⌨️ Kommandozeile | `n8image-Windows-x64.exe`, `n8image-Linux-x64`, `n8image-macOS-arm64` | siehe [Abschnitt 7](#7-kommandozeile-n8image) |
 
 Administratorrechte braucht die App **nicht**.
 
@@ -245,6 +251,8 @@ Ohne `--password` bzw. `N8_PASSWORD` fragt das Werkzeug verdeckt nach. Downloads
 * Board-Katalog und Ersteinrichtung: [`image/`](../image/). Nach Änderungen dort `dart run tool/embed.dart` im
   Ordner `builder` ausführen (ein Test prüft, dass beides übereinstimmt); Platinenbilder mit
   `python3 tool/make_board_svgs.py` neu zeichnen.
+* App-Symbol und Schriftzug: `python3 tool/make_branding.py` (SVG → PNG über Chromium/Playwright) erzeugt
+  `assets/logos/app-icon.png`, `image-builder-logo.png`, die macOS-Symbole und `windows/runner/resources/app_icon.ico`.
 * Tests: `cd builder && flutter test` (braucht unter Linux `dosfstools`, `mtools`, `xz-utils`).
 * Workflows: **Image-Builder** (Tests, Apps für Windows/macOS/Linux, CLI, Release) und **Image-Probebau** (echte
   DietPi-Images).

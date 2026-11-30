@@ -1,6 +1,6 @@
 #!/bin/bash
 # =============================================================================
-#  N8 Gateway – Ersteinrichtung beim ersten Start eines Images vom N8 Image-Builder
+#  N8 Gateway – Ersteinrichtung beim ersten Start eines Images vom N8 Gateway Image-Builder
 #
 #  DietPi führt dieses Skript genau einmal als root aus – am Ende seiner eigenen,
 #  unbeaufsichtigten Ersteinrichtung (AUTO_SETUP_AUTOMATED=1, AUTO_SETUP_CUSTOM_SCRIPT_EXEC=0).

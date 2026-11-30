@@ -21,9 +21,9 @@ N8 Gateway kopplar en radio eller en SA818-modul till ett FRN-rum. Den här guid
 
 ## 1. Installera
 
-**Enklast:** med **N8 Image-Builder** (Windows, macOS, Linux): välj kort, ange wifi och lösenord, bygg avbildningen, skriv den med Raspberry Pi Imager, anslut antennen, slå på och vänta 15–30 minuter. Detaljer med bilder (på tyska): [färdig avbildning](../../IMAGE.md).
+**Enklast:** med **N8 Gateway Image-Builder** (Windows, macOS, Linux): välj kort, ange wifi och lösenord, bygg avbildningen, skriv den med Raspberry Pi Imager, anslut antennen, slå på och vänta 15–30 minuter. Detaljer med bilder (på tyska): [färdig avbildning](../../IMAGE.md).
 
-<p align="center"><img src="../../screenshots/image-builder/en-platine.png" alt="N8 Image-Builder" width="80%"></p>
+<p align="center"><img src="../../screenshots/image-builder/en-platine.png" alt="N8 Gateway Image-Builder" width="80%"></p>
 
 **För hand:** Skriv DietPi till SD-kortet, slutför grundinställningen och installera `git`. Sedan:
 

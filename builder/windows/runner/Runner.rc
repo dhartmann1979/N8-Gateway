@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "Die N8schicht" "\0"
-            VALUE "FileDescription", "N8 Image-Builder" "\0"
+            VALUE "FileDescription", "N8 Gateway Image-Builder" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "n8_image_builder" "\0"
+            VALUE "InternalName", "N8-Gateway-Image-Builder" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 Die N8schicht" "\0"
-            VALUE "OriginalFilename", "n8_image_builder.exe" "\0"
-            VALUE "ProductName", "N8 Image-Builder" "\0"
+            VALUE "OriginalFilename", "N8-Gateway-Image-Builder.exe" "\0"
+            VALUE "ProductName", "N8 Gateway Image-Builder" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

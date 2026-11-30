@@ -2,6 +2,48 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [0.5.0] – 2026-11-30
+
+### 💾 N8 Gateway Image-Builder: eigenes Gesicht – sofort erkennbar
+
+Der Image-Builder sah bisher aus wie das Gateway selbst (gleiches Symbol, Name „N8 Image-Builder“). Jetzt hat er ein
+eigenes Erkennungszeichen und heißt überall gleich: **N8 Gateway Image-Builder**.
+
+**🎨 Eigenes App-Symbol im N8schicht-Design**
+- Blaue **SD-Karte mit „N8“** und orangem Download-Pfeil auf dem Nachthimmel mit Mond, darunter die Pille
+  **IMAGE-BUILDER** – damit unterscheidet man die App auf einen Blick vom Gateway-Symbol.
+- Gilt überall: Windows (`.exe` und Taskleiste), macOS (Dock, alle Größen bis 1024 px), Linux (Fenster und Startmenü).
+- Neuer Schriftzug „N8 Gateway / Image-Builder“ für README, Release und Doku.
+- Erzeugt mit `builder/tool/make_branding.py` (SVG → PNG), damit sich das Symbol jederzeit neu bauen lässt.
+
+**🏷️ Ein Name überall**
+- Fenstertitel, macOS-App, Windows-Programm und Dateiinfos: **N8 Gateway Image-Builder** (`N8-Gateway-Image-Builder.exe`,
+  `N8 Gateway Image-Builder.app`, `N8-Gateway-Image-Builder` unter Linux).
+- In der App: großes Symbol mit Schriftzug oben in der Seitenleiste, Symbol und Name auch auf der Willkommensseite.
+
+**📥 Downloads leichter zu finden**
+- Neue Dateinamen ohne Versionsnummer: `N8-Gateway-Image-Builder-Windows-x64.zip`, `N8-Gateway-Image-Builder-macOS.zip`,
+  `N8-Gateway-Image-Builder-Linux-x64.tar.gz`, Kommandozeile `n8image-Windows-x64.exe`, `n8image-Linux-x64`,
+  `n8image-macOS-arm64`. So zeigen die Links in README und Doku immer auf die **neueste Version**
+  (`releases/latest/download/…`).
+- **README:** hervorgehobener Kasten ganz oben mit App-Symbol und direkten Download-Links für Windows, macOS und Linux;
+  im Schnellstart der Schriftzug mit Links.
+- **Release-Text:** oben Schriftzug, Download-Tabelle mit direkten Links und Kurzanleitung je System – automatisch bei
+  jeder Version, Titel und Text danach aus dem CHANGELOG.
+- **Linux:** im Archiv liegen jetzt Symbol, `.desktop`-Datei und `menue-eintrag.sh`, das die App mit Symbol ins
+  Startmenü einträgt (nur für den eigenen Benutzer, ohne root).
+
+**📖 Doku**
+- [docs/IMAGE.md](https://github.com/dhartmann1979/N8-Gateway/blob/main/docs/IMAGE.md): Schriftzug, App-Symbol,
+  Download-Tabelle mit direkten Links, Hinweis zu `make_branding.py`; alle Screenshots neu.
+- README, Installation, Handbuch und Anleitung (9 Sprachen) nennen die App einheitlich „N8 Gateway Image-Builder“.
+
+**📸 Bilder**
+
+![N8 Gateway Image-Builder – Schriftzug](https://raw.githubusercontent.com/dhartmann1979/N8-Gateway/main/docs/screenshots/image-builder/logo.png)
+![N8 Gateway Image-Builder – Willkommen](https://raw.githubusercontent.com/dhartmann1979/N8-Gateway/main/docs/screenshots/image-builder/1-willkommen.png)
+![N8 Gateway Image-Builder – Platine (Englisch)](https://raw.githubusercontent.com/dhartmann1979/N8-Gateway/main/docs/screenshots/image-builder/en-platine.png)
+
 ## [0.4.0] – 2026-11-29
 
 ### 💡 Status-LEDs an GPIO · 🧷 Orange Pi Zero mit VoltNode-Belegung · 📌 Pinbelegung per Knopf

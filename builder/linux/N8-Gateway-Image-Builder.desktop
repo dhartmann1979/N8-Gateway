@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=N8 Gateway Image-Builder
+GenericName=SD-Karten-Image bauen
+Comment=Fertiges DietPi-Image für das N8 Gateway bauen (Orange Pi, Raspberry Pi, Tinker Board)
+Exec=N8-Gateway-Image-Builder
+Icon=N8-Gateway-Image-Builder
+Terminal=false
+Categories=Utility;System;
+StartupWMClass=de.n8schicht.n8_image_builder

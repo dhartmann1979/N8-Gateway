@@ -18,6 +18,19 @@ oder ein **serielles Interface**. Es ist ein reines **Gateway** (FRN-Client-Typ 
 Alles im Stil von N8-Client und N8 Crosslink: Live-Ansicht wie ein Funkgerät, Last Heard, Statistik, Adminportal mit
 Baummenü, Updates, Keep-Alive, Absturz-Erkennung, verschlüsselte Datenbank und Backups – und das alles im Browser.
 
+<table align="center"><tr>
+<td width="150" align="center"><a href="docs/IMAGE.md"><img src="docs/screenshots/image-builder/app-icon.png" width="128" alt="N8 Gateway Image-Builder"></a></td>
+<td>
+<h3>💾 N8 Gateway Image-Builder – das fertige SD-Karten-Image per App</h3>
+Platine wählen, WLAN und Passwort eintragen, Image bauen, Karte schreiben – fertig. Ohne Shell, ohne Bildschirm.<br><br>
+<b>Download:</b>
+<a href="https://github.com/dhartmann1979/N8-Gateway/releases/latest/download/N8-Gateway-Image-Builder-Windows-x64.zip">🪟 Windows</a> ·
+<a href="https://github.com/dhartmann1979/N8-Gateway/releases/latest/download/N8-Gateway-Image-Builder-macOS.zip">🍎 macOS</a> ·
+<a href="https://github.com/dhartmann1979/N8-Gateway/releases/latest/download/N8-Gateway-Image-Builder-Linux-x64.tar.gz">🐧 Linux</a> ·
+<a href="docs/IMAGE.md">📖 Anleitung mit Bildern</a>
+</td>
+</tr></table>
+
 > ⚠️ **Nie ohne Antenne senden!** Ein SA818/SA868 oder Funkgerät ohne Antenne oder Dummy-Load kann beim Senden in
 > Sekunden die Endstufe zerstören. Das Webinterface zeigt dazu eine Warntafel und lässt ohne Bestätigung nichts senden.
 
@@ -49,14 +62,17 @@ Baummenü, Updates, Keep-Alive, Absturz-Erkennung, verschlüsselte Datenbank und
 
 ## Schnellstart
 
-### 💾 Am einfachsten: fertiges Image mit dem N8 Image-Builder
+### 💾 Am einfachsten: fertiges Image mit dem N8 Gateway Image-Builder
 
-Die App **N8 Image-Builder** (Windows, macOS, Linux – [Releases](https://github.com/dhartmann1979/N8-Gateway/releases))
+<p align="center"><a href="docs/IMAGE.md"><img src="docs/screenshots/image-builder/logo.png" width="520" alt="N8 Gateway Image-Builder"></a></p>
+
+Die App **N8 Gateway Image-Builder** (Download: [Windows](https://github.com/dhartmann1979/N8-Gateway/releases/latest/download/N8-Gateway-Image-Builder-Windows-x64.zip) ·
+[macOS](https://github.com/dhartmann1979/N8-Gateway/releases/latest/download/N8-Gateway-Image-Builder-macOS.zip) · [Linux](https://github.com/dhartmann1979/N8-Gateway/releases/latest/download/N8-Gateway-Image-Builder-Linux-x64.tar.gz))
 lädt das offizielle DietPi für deine Platine, trägt Netzwerk, Passwort und die SA818-Schnittstellen ein und legt die
 Ersteinrichtung bei. Karte schreiben, Antenne dran, einschalten, 15–30 Minuten warten, `http://n8gateway.local/` öffnen.
 Anleitung mit Bildern: **[docs/IMAGE.md](docs/IMAGE.md)**.
 
-<p align="center"><img src="docs/screenshots/image-builder/2-platine.png" width="700" alt="N8 Image-Builder – Platine wählen, Pinbelegung VoltNode"></p>
+<p align="center"><img src="docs/screenshots/image-builder/2-platine.png" width="700" alt="N8 Gateway Image-Builder – Platine wählen, Pinbelegung VoltNode"></p>
 
 ### 🧰 Von Hand
 
@@ -102,7 +118,7 @@ Die vollständige Pinbelegung jeder Platine steht im Webinterface unter **📻 F
 
 | | |
 |---|---|
-| 💾 [Fertiges Image (N8 Image-Builder)](docs/IMAGE.md) | App für Windows, macOS, Linux: Image bauen, SD-Karte schreiben, erster Start |
+| 💾 [Fertiges Image (N8 Gateway Image-Builder)](docs/IMAGE.md) | App für Windows, macOS, Linux: Image bauen, SD-Karte schreiben, erster Start |
 | 📘 [Anleitung in 9 Sprachen](docs/anleitung/README.md) | Schritt für Schritt mit Bildern |
 | 📗 [Handbuch](docs/HANDBUCH.md) | alle Einstellungen: SA818, Funkgerät & Interface, VOX, Display, Routing, Audio, FRN |
 | 🧰 [Installation & Update](docs/INSTALLATION.md) | DietPi, Platinen, Schnittstellen, Installer-Optionen |

@@ -52,7 +52,7 @@ jobs:
             gh release view "$tag" --json body,name -q .body > alt.md
             name=$(gh release view "$tag" --json name -q .name)
             : > neu.md
-            if grep -q "N8 Image-Builder – Downloads" alt.md; then awk '{print} /^---$/{exit}' alt.md > neu.md; echo >> neu.md; fi
+            if grep -qE "N8 Image-Builder – Downloads|n8-image-builder-downloads" alt.md; then awk '{print} /^---$/{exit}' alt.md > neu.md; echo >> neu.md; fi
             cat notes.md >> neu.md
             if [[ "$name" != "$title" ]] || ! diff -q <(sed 's/\r$//' alt.md) neu.md >/dev/null; then
               gh release edit "$tag" --title "$title" --notes-file neu.md

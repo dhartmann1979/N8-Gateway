@@ -1,4 +1,4 @@
-# N8 Image-Builder: Tests, Desktop-App für Linux, Windows und macOS sowie das Kommandozeilen-Werkzeug n8image.
+# N8 Gateway Image-Builder: Tests, Desktop-App für Linux, Windows und macOS sowie das Kommandozeilen-Werkzeug n8image.
 # Auf main werden die fertigen Programme an das GitHub-Release „v<VERSION>“ gehängt (das Release selbst legt release.yml an).
 name: Image-Builder
 on:
@@ -57,23 +57,27 @@ jobs:
         run: |
           mkdir -p ../dist
           V=$(cat ../VERSION)
+          # Dateinamen ohne Versionsnummer: so funktionieren die festen Links „releases/latest/download/…“ in README und Doku
           case "${{ runner.os }}" in
             Linux)
-              cp -r build/linux/x64/release/bundle "N8-Image-Builder"
-              tar -czf "../dist/N8-Image-Builder-$V-linux-x64.tar.gz" "N8-Image-Builder"
-              cp n8image "../dist/n8image-$V-linux-x64" ;;
+              cp -r build/linux/x64/release/bundle "N8-Gateway-Image-Builder"
+              cp assets/logos/app-icon.png "N8-Gateway-Image-Builder/N8-Gateway-Image-Builder.png"
+              cp linux/N8-Gateway-Image-Builder.desktop linux/menue-eintrag.sh "N8-Gateway-Image-Builder/"
+              chmod +x "N8-Gateway-Image-Builder/menue-eintrag.sh"
+              tar -czf "../dist/N8-Gateway-Image-Builder-Linux-x64.tar.gz" "N8-Gateway-Image-Builder"
+              cp n8image "../dist/n8image-Linux-x64" ;;
             Windows)
-              cp -r build/windows/x64/runner/Release "N8-Image-Builder"
-              7z a -bd "../dist/N8-Image-Builder-$V-windows-x64.zip" "N8-Image-Builder" >/dev/null
-              cp n8image.exe "../dist/n8image-$V-windows-x64.exe" ;;
+              cp -r build/windows/x64/runner/Release "N8-Gateway-Image-Builder"
+              7z a -bd "../dist/N8-Gateway-Image-Builder-Windows-x64.zip" "N8-Gateway-Image-Builder" >/dev/null
+              cp n8image.exe "../dist/n8image-Windows-x64.exe" ;;
             macOS)
-              ditto -c -k --keepParent "build/macos/Build/Products/Release/N8 Image-Builder.app" "../dist/N8-Image-Builder-$V-macos.zip"
-              cp n8image "../dist/n8image-$V-macos-$(uname -m)" ;;
+              ditto -c -k --keepParent "build/macos/Build/Products/Release/N8 Gateway Image-Builder.app" "../dist/N8-Gateway-Image-Builder-macOS.zip"
+              cp n8image "../dist/n8image-macOS-$(uname -m)" ;;
           esac
           ls -l ../dist
       - uses: actions/upload-artifact@v4
         with:
-          name: N8-Image-Builder-${{ matrix.name }}
+          name: N8-Gateway-Image-Builder-${{ matrix.name }}
           path: dist/*
 
   release:
@@ -100,16 +104,21 @@ jobs:
           awk -v v="$V" '/^## \[/{p = index($0, "[" v "]") > 0; next} p' CHANGELOG.md > notes.md
           title=$(grep -m1 -oP '^### \K.*' notes.md || echo "N8 Gateway $V")
           {
-            echo "## 💾 N8 Image-Builder – Downloads"
+            echo "<!-- n8-image-builder-downloads -->"
+            echo "<p align=\"center\"><img src=\"https://raw.githubusercontent.com/${{ github.repository }}/main/docs/screenshots/image-builder/logo.png\" width=\"560\" alt=\"N8 Gateway Image-Builder\"></p>"
             echo
-            echo "Desktop-App zum Bauen fertiger SD-Karten-Images (DietPi) für Orange Pi Zero / Zero 2 / Zero 3, Raspberry Pi und ASUS Tinker Board."
+            echo "## 💾 N8 Gateway Image-Builder – fertiges SD-Karten-Image per App"
             echo
-            echo "* **Windows:** \`N8-Image-Builder-$V-windows-x64.zip\` entpacken, \`n8_image_builder.exe\` starten (bei „Der Computer wurde geschützt“: *Weitere Informationen → Trotzdem ausführen*)."
-            echo "* **macOS:** \`N8-Image-Builder-$V-macos.zip\` entpacken, App in *Programme* ziehen, beim ersten Mal **Rechtsklick → Öffnen** (nicht von Apple signiert)."
-            echo "* **Linux:** \`N8-Image-Builder-$V-linux-x64.tar.gz\` entpacken, \`N8-Image-Builder/n8_image_builder\` starten."
-            echo "* **Kommandozeile:** \`n8image-$V-…\` – \`n8image help\`."
+            echo "Platine wählen, WLAN und Passwort eintragen, Image bauen, auf die SD-Karte schreiben – fertig. Für Orange Pi Zero / Zero 2 / Zero 3, Raspberry Pi und ASUS Tinker Board."
             echo
-            echo "Anleitung mit Bildern: [docs/IMAGE.md](https://github.com/${{ github.repository }}/blob/main/docs/IMAGE.md)"
+            echo "| System | Download | So geht's |"
+            echo "|---|---|---|"
+            echo "| 🪟 **Windows** 10/11 | [N8-Gateway-Image-Builder-Windows-x64.zip](https://github.com/${{ github.repository }}/releases/download/$tag/N8-Gateway-Image-Builder-Windows-x64.zip) | entpacken, \`N8-Gateway-Image-Builder.exe\` starten (bei „Der Computer wurde geschützt“: *Weitere Informationen → Trotzdem ausführen*) |"
+            echo "| 🍎 **macOS** 12+ | [N8-Gateway-Image-Builder-macOS.zip](https://github.com/${{ github.repository }}/releases/download/$tag/N8-Gateway-Image-Builder-macOS.zip) | entpacken, „N8 Gateway Image-Builder“ in *Programme* ziehen, beim ersten Mal **Rechtsklick → Öffnen** |"
+            echo "| 🐧 **Linux** x64 | [N8-Gateway-Image-Builder-Linux-x64.tar.gz](https://github.com/${{ github.repository }}/releases/download/$tag/N8-Gateway-Image-Builder-Linux-x64.tar.gz) | entpacken, \`N8-Gateway-Image-Builder/N8-Gateway-Image-Builder\` starten; \`menue-eintrag.sh\` legt einen Eintrag im Startmenü an |"
+            echo "| ⌨️ Kommandozeile | \`n8image-Windows-x64.exe\`, \`n8image-Linux-x64\`, \`n8image-macOS-arm64\` | \`n8image help\` |"
+            echo
+            echo "📖 Anleitung mit Bildern: [docs/IMAGE.md](https://github.com/${{ github.repository }}/blob/main/docs/IMAGE.md)"
             echo
             echo "---"
             echo

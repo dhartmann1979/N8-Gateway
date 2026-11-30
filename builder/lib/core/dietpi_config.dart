@@ -1,4 +1,4 @@
-// N8 Image-Builder – Textdateien von DietPi anpassen (dietpi.txt, dietpi-wifi.txt, dietpiEnv.txt,
+// N8 Gateway Image-Builder – Textdateien von DietPi anpassen (dietpi.txt, dietpi-wifi.txt, dietpiEnv.txt,
 // config.txt, cmdline.txt) und das Ersteinrichtungs-Skript erzeugen. Reine Textfunktionen, gut testbar.
 
 /// Setzt `KEY=wert`-Zeilen. Vorhandene aktive Zeile wird ersetzt, sonst die erste auskommentierte
@@ -140,7 +140,7 @@ String renderFirstbootScript(String template, Map<String, String> config) {
   final b = template.indexOf(begin);
   final e = template.indexOf(end);
   if (b < 0 || e < b) throw StateError('Vorlage ohne N8-CONFIG-Block');
-  final block = StringBuffer('$begin (vom N8 Image-Builder geschrieben)\n');
+  final block = StringBuffer('$begin (vom N8 Gateway Image-Builder geschrieben)\n');
   for (final kv in config.entries) {
     if (!RegExp(r'^N8G_[A-Z0-9_]+$').hasMatch(kv.key)) throw ArgumentError('ungültiger Schlüssel ${kv.key}');
     block.writeln('${kv.key}=${shellSingleQuote(kv.value)}');

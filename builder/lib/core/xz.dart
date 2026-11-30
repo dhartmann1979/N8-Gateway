@@ -1,4 +1,4 @@
-// N8 Image-Builder – .img.xz entpacken (in einem eigenen Isolate, Fortschritt über die Dateigröße).
+// N8 Gateway Image-Builder – .img.xz entpacken (in einem eigenen Isolate, Fortschritt über die Dateigröße).
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';

@@ -1,4 +1,4 @@
-// N8 Image-Builder – Corporate Design der N8schicht (Farben, Schriften, Glas-Karten, Pillen-Knöpfe).
+// N8 Gateway Image-Builder – Corporate Design der N8schicht (Farben, Schriften, Glas-Karten, Pillen-Knöpfe).
 import 'package:material_ui/material_ui.dart';
 
 class N8 {

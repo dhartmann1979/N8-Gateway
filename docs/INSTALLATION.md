@@ -7,7 +7,7 @@ N8 Gateway wird in **zwei Teilen** eingerichtet:
 2. **Im Webinterface** – alles Weitere: Funkmodul, Band, Kanal, PTT/Squelch, FRN-Zugang, Display. Ein
    **Einrichtungsassistent** öffnet sich nach dem ersten Login von selbst.
 
-> 💾 **Ohne Shell:** Der [N8 Image-Builder](IMAGE.md) baut ein fertiges Image, das beim ersten Start genau diesen
+> 💾 **Ohne Shell:** Der [N8 Gateway Image-Builder](IMAGE.md) baut ein fertiges Image, das beim ersten Start genau diesen
 > Installer unbeaufsichtigt ausführt (`install.sh --auto`). Diese Seite beschreibt den Weg von Hand.
 
 ## Voraussetzungen
@@ -152,6 +152,6 @@ sudo N8G_TITLE="Funkgateway" N8G_PORT=80 N8G_PRESET=voltnode ./install.sh --auto
 
 Alle Fragen werden mit der Vorgabe beantwortet (Ausgabe „→ … (automatisch)“), Passwörter bleiben leer (das Webinterface
 verlangt beim ersten Anmelden ein eigenes). Statt nach einem Neustart zu fragen, legt der Installer
-`/var/lib/n8gateway/reboot.request` an. So arbeitet die Ersteinrichtung der Images vom [N8 Image-Builder](IMAGE.md).
+`/var/lib/n8gateway/reboot.request` an. So arbeitet die Ersteinrichtung der Images vom [N8 Gateway Image-Builder](IMAGE.md).
 `N8G_PRESET=voltnode` setzt die Belegung des VoltNode-Aufsatzes (SA818 `/dev/ttyS1`, PTT Leitung 7, Squelch Leitung 10,
 Ton über den analogen Codec).

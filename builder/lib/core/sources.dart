@@ -1,4 +1,4 @@
-// N8 Image-Builder – woher die Bausteine kommen: offizielle DietPi-Images und Armbian-U-Boot-Pakete.
+// N8 Gateway Image-Builder – woher die Bausteine kommen: offizielle DietPi-Images und Armbian-U-Boot-Pakete.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';

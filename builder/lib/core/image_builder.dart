@@ -1,4 +1,4 @@
-// N8 Image-Builder – der ganze Ablauf: Image holen → prüfen → entpacken → einrichten → fertig.
+// N8 Gateway Image-Builder – der ganze Ablauf: Image holen → prüfen → entpacken → einrichten → fertig.
 import 'dart:io';
 import 'dart:typed_data';
 

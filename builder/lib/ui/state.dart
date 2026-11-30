@@ -1,4 +1,4 @@
-// N8 Image-Builder – Zustand der App (Eingaben, Bau-Fortschritt, Sprache).
+// N8 Gateway Image-Builder – Zustand der App (Eingaben, Bau-Fortschritt, Sprache).
 import 'dart:async';
 import 'dart:io';
 
@@ -164,9 +164,9 @@ Directory cacheDir() {
   final sep = Platform.pathSeparator;
   if (Platform.isWindows) {
     final base = Platform.environment['LOCALAPPDATA'] ?? _home();
-    return Directory('$base${sep}N8 Image-Builder${sep}Cache');
+    return Directory('$base${sep}N8 Gateway Image-Builder${sep}Cache');
   }
-  if (Platform.isMacOS) return Directory('${_home()}/Library/Caches/N8 Image-Builder');
+  if (Platform.isMacOS) return Directory('${_home()}/Library/Caches/N8 Gateway Image-Builder');
   final xdg = Platform.environment['XDG_CACHE_HOME'];
   return Directory('${xdg ?? '${_home()}/.cache'}/n8-image-builder');
 }

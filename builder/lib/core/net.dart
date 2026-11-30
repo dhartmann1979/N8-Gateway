@@ -1,4 +1,4 @@
-// N8 Image-Builder – Downloads (mit Fortsetzen, Fortschritt, Abbruch) und kleine Textabrufe.
+// N8 Gateway Image-Builder – Downloads (mit Fortsetzen, Fortschritt, Abbruch) und kleine Textabrufe.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

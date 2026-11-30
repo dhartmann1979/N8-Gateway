@@ -1,4 +1,4 @@
-// N8 Image-Builder – Partitionstabelle (MBR und GPT) eines Disk-Images lesen.
+// N8 Gateway Image-Builder – Partitionstabelle (MBR und GPT) eines Disk-Images lesen.
 import 'dart:io';
 import 'dart:typed_data';
 

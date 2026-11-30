@@ -1,4 +1,4 @@
-// N8 Image-Builder – ein entpacktes DietPi-Image (.img) für das N8 Gateway einrichten.
+// N8 Gateway Image-Builder – ein entpacktes DietPi-Image (.img) für das N8 Gateway einrichten.
 //
 // Alles passiert direkt in der Image-Datei: Partitionstabelle lesen, die FAT-Partition mit dietpi.txt
 // suchen (DIETPISETUP bzw. die Boot-Partition beim Raspberry Pi), Dateien ändern, bei Bedarf den

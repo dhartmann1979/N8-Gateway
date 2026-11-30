@@ -1,4 +1,4 @@
-// N8 Image-Builder – Rahmen: Seitenleiste mit Schritten, Seite, Zurück/Weiter.
+// N8 Gateway Image-Builder – Rahmen: Seitenleiste mit Schritten, Seite, Zurück/Weiter.
 import 'package:material_ui/material_ui.dart';
 
 import '../core/version.dart';
@@ -122,9 +122,14 @@ class _Sidebar extends StatelessWidget {
       ),
       padding: const EdgeInsets.fromLTRB(18, 22, 18, 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.asset('assets/logos/gateway-logo.png')),
-        const SizedBox(height: 10),
-        const Text('Image-Builder', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Exo2', fontWeight: FontWeight.w700, fontSize: 18, color: N8.accent2)),
+        // Eigenes App-Icon + Schriftzug, damit man den Image-Builder sofort vom Gateway unterscheidet
+        Center(child: Image.asset('assets/logos/app-icon.png', width: 118, height: 118, semanticLabel: 'N8 Gateway Image-Builder')),
+        const SizedBox(height: 8),
+        const Text('N8 Gateway', textAlign: TextAlign.center,
+            style: TextStyle(fontFamily: 'Exo2', fontWeight: FontWeight.w600, fontSize: 15, color: N8.accent2, letterSpacing: .8)),
+        const Center(
+          child: GradientTitle('Image-Builder', style: TextStyle(fontFamily: 'Exo2', fontWeight: FontWeight.w700, fontSize: 26)),
+        ),
         const SizedBox(height: 18),
         for (var i = 0; i < pages.length; i++) _StepTile(i, enabled: !busy && (i <= app.page || _reachable(i))),
         const Spacer(),
