@@ -243,6 +243,7 @@ def main() -> None:
         bridge.crash.install()
         await bridge.start()
         bridge.start_background()
+        bridge.bg_tasks.append(asyncio.create_task(app.state.legal_sync_loop()))   # ⚖️ Impressum & Datenschutz vom Portal
         log.info("N8 Gateway %s – Weboberfläche auf http://%s:%s", __version__, host, port)
 
         async def ready() -> None:
