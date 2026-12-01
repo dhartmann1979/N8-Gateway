@@ -18,6 +18,7 @@ N8 Gateway verbindt een portofoon of een SA818-module met een FRN-kamer. Deze ha
 8. [Bijwerken](#8-bijwerken)
 9. [Back-up maken](#9-back-up-maken)
 10. [Pinindeling en status-leds](#10-pinindeling-en-status-leds)
+11. [Audio instellen](#11-audio-instellen)
 
 ## 1. Installeren
 
@@ -93,6 +94,12 @@ Het tabblad **Live** toont wie er spreekt (FRN of radio), niveaus, audiospectrum
 <p align="center"><img src="../../screenshots/admin-status-leds.png" alt="Pinindeling en status-leds" width="90%"></p>
 
 Onder **📻 Radio & interface** zet **📌 Pinindeling overnemen** de juiste pinnen: Orange Pi Zero met **VoltNode** (PTT pin 12, squelch pin 26, SA818 op `/dev/ttyS1`) of Raspberry Pi. Elke pin blijft vrij instelbaar. Onder **💡 Status-leds** krijgt elk van de 8 leds een functie (in bedrijf, TX, RX, FRN, RS232, CM108, fout …), een GPIO-pin en de logica; **💡 Test** laat hem 3 s branden. De live-weergave toont dezelfde leds.
+
+## 11. Audio instellen
+
+<p align="center"><img src="../../screenshots/admin-audio.png" alt="Audio" width="90%"></p>
+
+Kies onder **🔊 Audio** de geluidskaart (🍊 Orange Pi-codec of 🎧 CM108) en druk op **⭐ Aanbevolen instelling** – de belangrijkste regelaars staan goed en meeluisteren staat uit. Laat dan iemand op de frequentie praten en druk op **🎯 6 s meten**: de gateway stelt het juiste opnameniveau voor, **✔ Overnemen** stelt het in. **⏺ 5 s opnemen & beluisteren** speelt het geluid van de radio af in de browser, **🔈 Testtoon zonder PTT** controleert de uitgang. Alles wordt opgeslagen en bij het starten opnieuw ingesteld.
 
 ---
 

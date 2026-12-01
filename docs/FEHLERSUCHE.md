@@ -31,6 +31,18 @@ Logzeilen; gespeichert in `/tmp/n8gateway-diagnose.txt`, ohne Passwörter.
 | VoltNode (Orange Pi Zero) sendet nicht / Squelch tot | 📌 **Belegung übernehmen** (PTT Leitung 7, Squelch Leitung 10, beide nicht invertiert); Soundkarte = Codec des Orange Pi |
 | Echo / Ping-Pong | *Sperrzeit nach dem Senden* erhöhen, Squelch-Nachlauf prüfen |
 
+## Audio (🔊 Audio)
+
+| Symptom | Ursache / Lösung |
+|---|---|
+| Funkgerät hört seinen eigenen Empfang / Pfeifen | Mithör-Weg an: CM108 „Mic“ als Wiedergabe, Codec „Mic1“ als Wiedergabe – die Seite warnt; **⭐ Empfohlene Einstellung** schaltet ihn aus |
+| „Vom Funkgerät“ bleibt bei –, kein Ton nach FRN | Aufnahme-Karte falsch, „Mic“/„Mic1“ *nimmt auf* aus, Squelch geschlossen – **🎧 Aufnahme-Test** zeigt, was ankommt |
+| Ton nach FRN verzerrt, Zähler *Übersteuert* steigt | **🎯 Einpegeln** → Vorschlag übernehmen; beim SA818 zusätzlich die Modul-Lautstärke (📡 SA818) senken |
+| Kein Ton zum Funkgerät | „Line Out“/„Speaker“ stumm (Warnung), Wiedergabe-Karte falsch – **🔈 Testton ohne PTT** und „Zum Funkgerät“ beobachten |
+| Mischpult: „amixer fehlt“ | Paket `alsa-utils` – System → Berechtigungen → **Korrigieren** oder `sudo apt install alsa-utils` |
+| Mischpult-Regler springen nach dem Neustart zurück | *Mischpult beim Start setzen* aus oder nichts gespeichert – **💾 Alle Regler speichern** |
+| Orange-Pi-Codec fehlt in der Liste | Codec im System aus: `dietpi-config` → Audio Options → Soundkarte `default` / H3-Codec einschalten, dann neu starten |
+
 ## Display
 
 | Symptom | Ursache / Lösung |

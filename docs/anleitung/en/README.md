@@ -18,6 +18,7 @@ N8 Gateway connects a radio or an SA818 module to an FRN room. This guide takes 
 8. [Update](#8-update)
 9. [Back up](#9-back-up)
 10. [Pin layout and status LEDs](#10-pin-layout-and-status-leds)
+11. [Set up audio](#11-set-up-audio)
 
 ## 1. Install
 
@@ -93,6 +94,12 @@ The **Live** tab shows who is talking (FRN or radio), levels, audio spectrum, si
 <p align="center"><img src="../../screenshots/admin-status-leds.png" alt="Pin layout and status LEDs" width="90%"></p>
 
 Under **📻 Radio & interface**, **📌 Apply pin layout** sets the matching pins: Orange Pi Zero with **VoltNode** (PTT pin 12, squelch pin 26, SA818 on `/dev/ttyS1`) or Raspberry Pi. Every pin stays freely adjustable. Under **💡 Status LEDs** each of up to 8 LEDs gets a function (running, TX, RX, FRN, RS232, CM108, error …), a GPIO pin and its logic; **💡 Test** lights it for 3 s. The live view shows the same LEDs.
+
+## 11. Set up audio
+
+<p align="center"><img src="../../screenshots/admin-audio.png" alt="Audio" width="90%"></p>
+
+Under **🔊 Audio**, tap the sound card (🍊 Orange Pi codec or 🎧 CM108) and press **⭐ Recommended setting** – the key controls are set and the monitor path is off. Then let someone talk on the frequency and press **🎯 Measure 6 s**: the gateway suggests the right capture level, **✔ Apply** sets it. **⏺ Record 5 s & listen** plays the audio from the radio in your browser, **🔈 Test tone without PTT** checks the output. Everything is saved and applied again at start.
 
 ---
 

@@ -18,6 +18,7 @@ N8 Gateway conecta una radio o un módulo SA818 con una sala FRN. Esta guía te 
 8. [Actualizar](#8-actualizar)
 9. [Copia de seguridad](#9-copia-de-seguridad)
 10. [Asignación de pines y LED de estado](#10-asignación-de-pines-y-led-de-estado)
+11. [Ajustar el audio](#11-ajustar-el-audio)
 
 ## 1. Instalar
 
@@ -93,6 +94,12 @@ La pestaña **Live** muestra quién habla (FRN o radio), niveles, espectro de au
 <p align="center"><img src="../../screenshots/admin-status-leds.png" alt="Asignación de pines y LED de estado" width="90%"></p>
 
 En **📻 Radio e interfaz**, **📌 Aplicar asignación de pines** ajusta los pines: Orange Pi Zero con **VoltNode** (PTT pin 12, squelch pin 26, SA818 en `/dev/ttyS1`) o Raspberry Pi. Cada pin sigue siendo configurable. En **💡 LED de estado** cada uno de los 8 LED recibe una función (en marcha, TX, RX, FRN, RS232, CM108, error …), un pin GPIO y su lógica; **💡 Prueba** lo enciende 3 s. La vista en directo muestra los mismos LED.
+
+## 11. Ajustar el audio
+
+<p align="center"><img src="../../screenshots/admin-audio.png" alt="Audio" width="90%"></p>
+
+En **🔊 Audio**, elige la tarjeta de sonido (🍊 códec del Orange Pi o 🎧 CM108) y pulsa **⭐ Ajuste recomendado**: los controles importantes quedan bien y la escucha de retorno se apaga. Luego deja que alguien hable en la frecuencia y pulsa **🎯 Medir 6 s**: el gateway propone el nivel de captura adecuado y **✔ Aplicar** lo ajusta. **⏺ Grabar 5 s y escuchar** reproduce el audio de la radio en el navegador, **🔈 Tono de prueba sin PTT** comprueba la salida. Todo se guarda y se vuelve a aplicar al arrancar.
 
 ---
 

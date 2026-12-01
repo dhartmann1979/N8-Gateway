@@ -18,7 +18,7 @@ import subprocess
 import threading
 import time
 
-from ..audio.dsp import FRAME_BYTES
+from ..audio.dsp import FRAME_BYTES, level_dbfs
 
 log = logging.getLogger("audio")
 SILENCE = b"\0" * FRAME_BYTES
@@ -88,6 +88,7 @@ class AlsaAudio:
         self.error = ""
         self.frames_in = self.frames_out = self.underruns = 0
         self.last_in = 0.0
+        self.out_level = -90.0
         self._threads: list[threading.Thread] = []
 
     def start(self) -> None:
@@ -137,6 +138,7 @@ class AlsaAudio:
         p = self.play
         while self.running and p and p.stdin:
             frame = self.outq.popleft() if self.outq else SILENCE
+            self.out_level = level_dbfs(frame) if frame is not SILENCE else -90.0   # Pegel zum Funkgerät (Audio-Seite)
             try:
                 p.stdin.write(frame)
                 self.frames_out += 1
@@ -193,6 +195,7 @@ class NullAudio:
         self.frames_in = self.frames_out = self.underruns = 0
         self.last_in = 0.0
         self.task: asyncio.Task | None = None
+        self.out_level = -90.0
         self.cdev = self.pdev = "simuliert"
 
     def start(self) -> None:
@@ -208,7 +211,9 @@ class NullAudio:
             self.frames_in += 1
             self.last_in = time.time()
             self.on_frame(f)
+            self.out_level = -90.0
             if self.outq:
+                self.out_level = level_dbfs(self.outq[0])
                 self.played.append(self.outq.popleft())
                 self.played = self.played[-1500:]
                 self.frames_out += 1

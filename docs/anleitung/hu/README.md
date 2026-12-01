@@ -18,6 +18,7 @@ Az N8 Gateway egy rádiót vagy SA818 modult köt össze egy FRN szobával. Ez a
 8. [Frissítés](#8-frissítés)
 9. [Mentés](#9-mentés)
 10. [Lábkiosztás és állapot-LED-ek](#10-lábkiosztás-és-állapot-led-ek)
+11. [Hang beállítása](#11-hang-beállítása)
 
 ## 1. Telepítés
 
@@ -93,6 +94,12 @@ A **💾 Mentés** letölt egy `.n8gbak` fájlt minden beállítással. Új tele
 <p align="center"><img src="../../screenshots/admin-status-leds.png" alt="Lábkiosztás és állapot-LED-ek" width="90%"></p>
 
 A **📻 Rádió és interfész** alatt a **📌 Lábkiosztás átvétele** beállítja a lábakat: Orange Pi Zero **VoltNode**-dal (PTT 12-es láb, zajzár 26-os láb, SA818 a `/dev/ttyS1`-en) vagy Raspberry Pi. Minden láb szabadon módosítható. A **💡 Állapot-LED-ek** alatt mind a 8 LED kap funkciót (üzem, TX, RX, FRN, RS232, CM108, hiba …), GPIO-lábat és logikát; a **💡 Teszt** 3 mp-re felkapcsolja. Az élő nézet ugyanezeket a LED-eket mutatja.
+
+## 11. Hang beállítása
+
+<p align="center"><img src="../../screenshots/admin-audio.png" alt="Hang" width="90%"></p>
+
+A **🔊 Hang** oldalon válaszd ki a hangkártyát (🍊 Orange Pi kodek vagy 🎧 CM108), és nyomd meg a **⭐ Ajánlott beállítás** gombot – a fontos szabályzók beállnak, a visszahallgatás kikapcsol. Ezután beszéljen valaki a frekvencián, és nyomd meg a **🎯 6 s mérés** gombot: az átjáró javasolja a megfelelő felvételi szintet, a **✔ Átvétel** beállítja. A **⏺ 5 s felvétel és meghallgatás** lejátssza a rádió hangját a böngészőben, a **🔈 Teszthang PTT nélkül** a kimenetet ellenőrzi. Minden elmentődik, és induláskor újra beáll.
 
 ---
 

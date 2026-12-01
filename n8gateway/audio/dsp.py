@@ -17,6 +17,15 @@ def level_dbfs(pcm: bytes) -> float:
     return -90.0 if rms < 1 else max(-90.0, 20 * math.log10(rms / 32768.0))
 
 
+def peak_dbfs(pcm: bytes) -> float:
+    """Spitzenwert eines Rahmens in dBFS (0 = Vollaussteuerung)."""
+    if not pcm:
+        return -90.0
+    a = np.frombuffer(pcm, dtype="<i2")
+    pk = int(np.max(np.abs(a.astype(np.int32)))) if a.size else 0
+    return -90.0 if pk < 1 else max(-90.0, 20 * math.log10(pk / 32768.0))
+
+
 B64 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"   # 6 Bit je Band, ein Zeichen
 
 

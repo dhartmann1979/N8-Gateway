@@ -75,6 +75,24 @@ Beim Vergleich gilt für Frequenzen eine Toleranz von 0,7 kHz (Rundung der Firmw
 Änderung, über dieselbe GPIO-Schicht wie PTT/Squelch (`GpioLine`, v1-ABI). Die Live-Daten (`/ws`, `"leds"`) tragen die
 Zustände ohne Pin-Nummern. Platinen-Vorbelegung: `radio/control.py` → `BOARD_PRESETS` (Orange Pi Zero = VoltNode).
 
+## Audio: Mischpult (ALSA)
+
+`radio/mixer.py` liest das Mischpult über `amixer -c KARTE scontents` (kein Python-Audiopaket) in Regler mit
+Wiedergabe-/Aufnahme-Lautstärke (roh, %, dB), Schaltern und Auswahl. Gestellt wird in **rohen Stufen**
+(`amixer sset 'Mic,0' capture 8`, `… playback mute`, `… cap/nocap`, Auswahl per Text). `card_kind()` erkennt CM108,
+den H3-Codec des Orange Pi, den Kopfhörerausgang des Raspberry Pi und HDMI; `RECOMMENDED` enthält je Art die
+Grundeinstellung, `warnings()` typische Fehler (Mithör-Schleife, nimmt nicht auf, stumm, Karten-AGC).
+
+Gespeichert wird in `radio.mixer_saved` (`{karte: {"Regler,0": {pvol, cvol, pswitch, cswitch, enum}}}`, Prozent);
+`RadioPort.apply_mixer()` setzt das beim Start – für Karten ohne gespeicherten Stand wie bisher die einfachen Pegel
+`mixer_capture_pct`/`mixer_playback_pct`. Im Vorführmodus bildet `SimMixer` CM108 und Codec im Speicher nach.
+
+Webschnittstelle (`web/sound_api.py`, alles mit Anmeldung): `GET/POST /api/admin/sound` (Karten, Pegel, VOX – Pegel und
+VOX sofort, Kartenwechsel nach Neustart), `GET/POST /api/admin/sound/mixer`, `POST …/mixer/recommended|save|forget`,
+`GET /api/admin/sound/level` (Pegel, Spitze, Übersteuerungen, Ausgang), `POST /api/admin/sound/calibrate` (misst über
+einen Abgriff `RadioPort.taps`, Vorschlag über den dB-Bereich des Reglers aus `amixer cget`), `POST /api/admin/sound/record`
+(WAV, 8 kHz mono), `POST /api/admin/sound/tone` (mit PTT nur nach Warntafel).
+
 ## Display
 
 Jedes Bild wird mit Pillow in der Größe und Farbtiefe des Displays gerechnet (`1` einfarbig, `L` Graustufen, `RGB`) und über

@@ -8,7 +8,7 @@ Links steht das **Baum-Menü** wie in allen N8-Systemen:
 
 | Gruppe | Seiten |
 |---|---|
-| 📡 **Betrieb** | 🏠 Allgemein · 🧭 Einrichtung · 🔀 Betriebsart & Routing · 🌐 FRN · 📻 Funkgerät & Interface · 📡 SA818 Funkmodul · 🎙️ VOX & Kennung · 💡 Status-LEDs · 🎚️ Audio & AGC |
+| 📡 **Betrieb** | 🏠 Allgemein · 🧭 Einrichtung · 🔀 Betriebsart & Routing · 🌐 FRN · 📻 Funkgerät & Interface · 📡 SA818 Funkmodul · 🔊 Audio · 🎙️ VOX & Kennung · 💡 Status-LEDs · 🎚️ Klang & AGC |
 | 🖥️ **Display** | 🔌 Hardware · 🎨 Stil & Optik |
 | 👥 **Benutzer & Zugang** | Benutzer · Sitzungen · Protokoll |
 | 🎨 **Darstellung** | Aussehen (N8 Theme) |
@@ -30,10 +30,11 @@ Klartext angezeigt (Feld leer lassen = unverändert).
 - [📻 Funkgerät & Interface](#-funkgerät--interface)
 - [🔌 Anschluss am 40-Pin-Header](#-anschluss-am-40-pin-header)
 - [🧷 Orange Pi Zero mit VoltNode-Belegung](#-orange-pi-zero-mit-voltnode-belegung)
+- [🔊 Audio: Soundkarte, Mischpult, Pegel](#-audio-soundkarte-mischpult-pegel)
 - [🎙️ VOX & Kennung](#️-vox--kennung)
 - [💡 Status-LEDs](#-status-leds)
 - [🖥️ Display](#️-display)
-- [🎚️ Audio & AGC](#️-audio--agc)
+- [🎚️ Klang & AGC](#️-klang--agc)
 - [🌐 FRN](#-frn)
 - [🏠 Allgemein, Portal-Feed, Links](#-allgemein)
 - [⚖️ Impressum & Datenschutz](#️-impressum--datenschutz)
@@ -227,6 +228,66 @@ weitere Einstellungen:
 
 I2C0 an Pin 3/5 bleibt frei fürs OLED (I2C-Bus **0**).
 
+## 🔊 Audio: Soundkarte, Mischpult, Pegel
+
+![Audio](screenshots/admin-audio.png)
+
+Alles rund um den Ton zum und vom Funkgerät an einer Stelle (**⚙️ Admin → 📡 Betrieb → 🔊 Audio**). Regler wirken
+**sofort**, ohne Neustart, und werden in der Datenbank gespeichert – beim Start setzt das Gateway sie wieder.
+
+**🎛️ Soundkarte** – Kacheln mit allen gefundenen Karten und ihrer Art:
+
+| Karte | erkannt an | Hinweis |
+|---|---|---|
+| 🎧 USB-Soundkarte CM108/CM119 | „USB Audio Device“, „C-Media“, Karte `Device` | Aufnahme über **Mic**, Wiedergabe über **Speaker**, Karten-AGC aus |
+| 🍊 Analoger Codec des Orange Pi (H2+/H3) | „H3 Audio Codec“, Karte `Codec` | Aufnahme MIC1 (**Mic1**, **Mic1 Boost**, **ADC Gain**), Wiedergabe LINEOUT (**Line Out**, **DAC**) – VoltNode |
+| 🍓 Kopfhörerausgang Raspberry Pi | „bcm2835 Headphones“ | nur Wiedergabe – für Aufnahme eine CM108 |
+| 📺 HDMI | „hdmi“ | für Funk ungeeignet |
+
+Darunter **Aufnahme** und **Wiedergabe** wählen, **Puffer** (80 ms) und **Mischpult beim Start setzen**.
+**💾 Soundkarte übernehmen** – ein Wechsel der Karte wirkt nach dem Neustart des Gateways (Hinweisbalken).
+
+**📊 Pegel live** – zwei Balken in dBFS (−60 … 0, grün bis −18, gelb bis −6, rot darüber): *Vom Funkgerät* mit
+Spitzenmarke (hält 1,5 s, rot bei Übersteuerung) und – bei eingeschalteter VOX ohne Squelch-Leitung – der
+**VOX-Schwelle** als magentafarbene Marke; *Zum Funkgerät* zeigt, was gerade ausgegeben wird. Dazu LEDs für SQL, PTT,
+Soundkarte und einen Zähler für Übersteuerungen.
+
+![Pegel live](screenshots/admin-audio-pegel.png)
+
+**🎚️ Mischpult** – das Mischpult der gewählten Karte wie `alsamixer`, nur im Browser: je Regler Aufnahme-Lautstärke,
+Wiedergabe-Lautstärke, Verstärkung, die Schalter *nimmt auf* / *an* und Auswahlfelder (z. B. *Line Out Source*). Die
+für den Funkbetrieb wichtigen Regler stehen oben, alle anderen unter *Alle Regler der Karte*. 💾 an einem Regler heißt:
+wird beim Start gesetzt.
+
+![Mischpult](screenshots/admin-audio-mischpult.png)
+
+- **⭐ Empfohlene Einstellung** setzt die bewährte Grundeinstellung der Kartenart, z. B. beim Orange-Pi-Codec Line Out
+  81 % an, DAC 100 % an, Mic1 nimmt auf, **Mic1 als Wiedergabe aus**, Mic1 Boost niedrig, ADC Gain 57 %; bei der CM108
+  Speaker 70 %, Mic Aufnahme 50 %, **Mic als Wiedergabe aus**, AGC der Karte aus.
+- **💾 Alle Regler speichern** übernimmt den aktuellen Stand der ganzen Karte (auch was am Gerät mit `alsamixer` gestellt
+  wurde), **↺ Gespeichertes verwerfen** vergisst ihn – dann setzt der Start wieder nur die einfachen Pegel in % aus
+  📻 Funkgerät & Interface.
+- **Warnungen** zeigen typische Fehler sofort an: Mithör-Weg an (der Empfang läuft direkt zurück zum Funkgerät), Mic
+  nimmt nicht auf, Line Out/Speaker stumm, Karten-AGC an.
+
+![Warnungen im Werkszustand](screenshots/admin-audio-warnungen.png)
+
+**🎯 Einpegeln** – jemand spricht auf der Frequenz, **🎯 6 s messen** misst den Sprachpegel (RMS der Rahmen über −50 dBFS),
+die Spitze und Übersteuerungen und vergleicht mit dem **Ziel** (Standard −20 dBFS). Ergebnis *passt*, *zu leise*,
+*zu laut* oder *übersteuert* und ein **Vorschlag** für den Aufnahme-Regler der Karte (Codec: ADC Gain, CM108: Mic) in
+echten Stufen, notfalls zusätzlich digital *Pegel Funk → FRN*. **✔ Übernehmen** stellt beides, danach zur Kontrolle
+nochmal messen.
+
+![Einpegeln](screenshots/admin-audio-einpegeln.png)
+
+**🎧 Aufnahme-Test** nimmt 5 s direkt von der Soundkarte auf (vor AGC) und spielt sie im Browser ab, mit Hüllkurve
+(gelb ab −6 dBFS, rot bei Übersteuerung). **🔊 Testton** (Hz, dBFS, Dauer) geht *ohne PTT* nur auf den Ausgang – zum
+Messen mit Kopfhörer oder Oszilloskop – oder **mit PTT** übers Funkgerät (nur mit bestätigter Warntafel: nie ohne
+Antenne!).
+
+**🎚️ Digitale Pegel & 🎙️ VOX** – *Pegel Funk → FRN* und *FRN → Funk* (±20 dB) sowie VOX ein/aus (**Standard: aus**),
+Schwelle, Ansprech- und Haltezeit; wirkt sofort. Dieselben VOX-Werte stehen auch unter 🎙️ VOX & Kennung.
+
 ## 🎙️ VOX & Kennung
 
 ![VOX & Kennung](screenshots/admin-vox.png)
@@ -320,9 +381,11 @@ Eigene Kategorie mit **Live-Vorschau** (echte Daten des Gateways, Umschalter *Li
 In der Live-Ansicht spiegelt die Karte **Display** das Gerätedisplay (`/api/display.png`, ohne IP-Adresse für nicht
 angemeldete Besucher).
 
-## 🎚️ Audio & AGC
+## 🎚️ Klang & AGC
 
-![Audio & AGC](screenshots/admin-klang.png)
+![Klang & AGC](screenshots/admin-klang.png)
+
+(Bis 0.6.0 hieß diese Seite *Audio & AGC*. Soundkarte, Mischpult und Pegel stehen jetzt unter [🔊 Audio](#-audio-soundkarte-mischpult-pegel).)
 
 Klangaufbereitung – **wirkt sofort, ohne Neustart**:
 

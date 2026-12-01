@@ -605,7 +605,7 @@ const SCHEMA = {
       <button class="btn secondary" type="button" id="annBtn">▶ Ansage anhören</button></div>` },
   setup: { title: '🧭 Einrichtung', custom: renderSetupPage },
   routes: { title: '🔀 Betriebsart & Routing', custom: renderRoutes },
-  audio: { title: '🎚️ Audio & AGC', fields: [
+  audio: { title: '🎚️ Klang & AGC', fields: [
     F('agc_in_frn', 'AGC Eingang FRN', 'bool'), F('agc_in_radio', 'AGC Eingang Funk', 'bool'),
     F('agc_out_frn', 'AGC Ausgang FRN', 'bool'), F('agc_out_radio', 'AGC Ausgang Funk', 'bool'),
     F('in_target_dbfs', 'Zielpegel Eingang (dBFS RMS)', 'number', { step: 0.5, help: 'Worauf jede Seite geregelt wird, bevor sie weitergeht. −20 dBFS ist ein guter Wert.' }),
@@ -644,6 +644,7 @@ const SCHEMA = {
       <a class="btn secondary" href="http://log.freeradionetwork.de:60080/error_log.php" target="_blank" rel="noopener">📋 Komplettes Fehlerprotokoll öffnen ↗</a></div>` },
   radio: { title: '📻 Funkgerät & Interface', custom: renderRadio },
   sa818: { title: '📡 SA818 Funkmodul', custom: renderSa818 },
+  sound: { title: '🔊 Audio', custom: () => renderSound() },
   vox: { title: '🎙️ VOX & Kennung', custom: renderVox },
   leds: { title: '💡 Status-LEDs', custom: renderLeds },
   'disp-hw': { title: '🔌 Hardware', custom: renderDisplayHw },
@@ -666,7 +667,7 @@ const SCHEMA = {
   'sys-crashes': { title: '💥 Abstürze', custom: () => sysView('crashes') },
 };
 // Admin-Menü: derselbe Baum wie in allen N8-Systemen (N8 Kit) – Betrieb · Display · Benutzer & Zugang · Darstellung · Netz & Domains · System
-const ADMIN_GROUPS = [['betrieb', ['general', 'setup', 'routes', 'frn', 'radio', 'sa818', 'vox', 'leds', 'audio']], ['display', ['disp-hw', 'disp-style']], ['zugang', ['users', 'sessions', 'audit']], ['darstellung', ['appearance', 'legal']],
+const ADMIN_GROUPS = [['betrieb', ['general', 'setup', 'routes', 'frn', 'radio', 'sa818', 'sound', 'vox', 'leds', 'audio']], ['display', ['disp-hw', 'disp-style']], ['zugang', ['users', 'sessions', 'audit']], ['darstellung', ['appearance', 'legal']],
   ['netz', ['ports', 'domains']], ['system', ['system', 'sys-dbcrypt', 'sys-update', 'sys-services', 'sys-perms', 'sys-keepalive', 'sys-crashes', 'backup']]];
 const GROUP_LABELS = { display: '🖥️ Display' };
 const ADMIN_OLD = { update: 'sys-update' };
@@ -1316,6 +1317,7 @@ async function renderRadio() {
   $('#adminBody').innerHTML = `<h2 class="section-header">📻 Funkgerät & Interface</h2>
     <p class="intro">Soundkarte und Steuerleitungen des Funkgeräts oder SA818. PTT und Squelch über <b>CM108</b>-USB-Soundkarte, <b>seriell</b> (RTS/DTR, CTS/DSR/DCD) oder <b>GPIO</b> am 40-Pin-Header. Ohne Squelch-Leitung arbeitet das Gateway mit <b>VOX</b> (Standard: aus, siehe 🎙️ VOX & Kennung).</p>
     <div class="kv-strip">🖥️ <b>${esc(det.model || '–')}</b> · erkannt als <b>${esc(dev.boards?.[det.board]?.title || det.board || '–')}</b> · ${(dev.audio?.capture || []).length} Aufnahme- / ${(dev.audio?.playback || []).length} Wiedergabegeräte · ${(dev.serial || []).length} seriell · ${(dev.cm108 || []).length} CM108 · ${(dev.gpiochips || []).length} GPIO-Chips</div>
+    <div class="banner">🔊 <span class="grow">Mischpult der Soundkarte Regler für Regler, Pegel live, Einpegeln und Aufnahme-Test: <a href="#" id="rdToSound"><b>🔊 Audio</b></a>${Object.keys(c.mixer_saved || {}).length ? ' – dort gespeicherte Regler ersetzen beim Start die einfachen Pegel in % unten.' : ''}</span></div>
     <div class="form">${RADIO_FIELDS.map(field).join('')}</div>
     <div class="form-actions"><button class="btn secondary" id="rdRescan">🔄 Geräte neu suchen</button><button class="btn" id="saveBtn">💾 Speichern</button></div>
     ${pins ? `<h2 class="section-header">📌 Pinbelegung ${esc(board.title)}</h2><p class="intro">${esc(board.hint || '')}</p><div class="form-actions" style="justify-content:flex-start">${presetButton(dev, c.board)}</div><div class="card">${pins}</div>` : ''}
@@ -1343,6 +1345,7 @@ async function renderRadio() {
   $('#f_radio_ptt_mode').onchange = vis; $('#f_radio_cos_mode').onchange = vis; vis();
   $('#saveBtn').onclick = () => saveSection('radio', RADIO_FIELDS);
   $('#rdRescan').onclick = () => renderRadio();
+  $('#rdToSound').onclick = (e) => { e.preventDefault(); S.adminSec = 'sound'; loadAdmin(); };
   $$('[data-preset]').forEach(b => b.onclick = () => applyBoardPreset(b.dataset.preset, () => renderRadio()));
   $('#rdPtt').onclick = async () => {
     if (!await ensureAntenna()) return;

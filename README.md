@@ -51,7 +51,8 @@ Platine wählen, WLAN und Passwort eintragen, Image bauen, Karte schreiben – f
 | 🖥️ **Display** | **I2C-OLED** (SSD1306, SH1106, SH1107, SSD1309, SSD1327) und **SPI-Displays** (SSD1322, SSD1331, SSD1351, ST7735, ST7789, ILI9341, ILI9486/9488) von 96×16 bis 480×320 – eigene Kategorie **„Display → Stil & Optik“** mit Live-Vorschau: Farbstile, Schriften, Aufteilungen, Ruhebild, Abdunkeln, Pixelversatz gegen Einbrennen |
 | 🧭 **Einrichtung im Browser** | Der Shell-Installer bringt nur das Nötigste auf die Platine (Netzwerk, UART/I2C/SPI, Dienst). Danach führt ein **Assistent im Webinterface** durch Funkmodul, Band, Kanal, Anschluss und FRN-Zugang |
 | 🔀 **Routing** | FRN → Funk und Funk → FRN einzeln schaltbar, Sperrzeit gegen Echo, Sende-Höchstdauer, Quittungston, Kennung in CW |
-| 🎚️ **Audio & AGC** | AGC und Limiter je Richtung, FRN-Ton aufbereitet, CTCSS-Reste vom Funkgerät gefiltert – wirkt sofort |
+| 🔊 **Audio im Browser** | Soundkarte wählen (CM108, Orange-Pi-Codec, Raspberry Pi), **Mischpult der Karte Regler für Regler** mit Empfehlung je Kartenart und Warnungen (Mithör-Schleife!), **Pegel live** mit Spitze, **Einpegeln** mit Vorschlag, Aufnahme-Test im Browser, Testton mit/ohne PTT, VOX – gespeichert und beim Start gesetzt |
+| 🎚️ **Klang & AGC** | AGC und Limiter je Richtung, FRN-Ton aufbereitet, CTCSS-Reste vom Funkgerät gefiltert – wirkt sofort |
 | 🔐 **N8 DB-Crypt** | Datenbank mit SQLCipher (AES-256) verschlüsselt – Schlüssel aus einem Salt, das nur du kennst; Assistent im Webinterface oder schon im Installer |
 | 💾 **Backup** | vollständig verschlüsselte Sicherung (Schlüssel: Superadmin-Passwort), Wiederherstellen im Webinterface, per CLI oder im Installer |
 | ⬆️ **Updates** | stündliche Prüfung, „Update jetzt“ im Webinterface, automatischer **Rollback**, wenn die neue Version nicht startet |
@@ -121,7 +122,7 @@ Die vollständige Pinbelegung jeder Platine steht im Webinterface unter **📻 F
 |---|---|
 | 💾 [Fertiges Image (N8 Gateway Image-Builder)](docs/IMAGE.md) | App für Windows, macOS, Linux: Image bauen, SD-Karte schreiben, erster Start |
 | 📘 [Anleitung in 9 Sprachen](docs/anleitung/README.md) | Schritt für Schritt mit Bildern |
-| 📗 [Handbuch](docs/HANDBUCH.md) | alle Einstellungen: SA818, Funkgerät & Interface, VOX, Display, Routing, Audio, FRN |
+| 📗 [Handbuch](docs/HANDBUCH.md) | alle Einstellungen: SA818, Funkgerät & Interface, 🔊 Audio (Soundkarte, Mischpult, Pegel), VOX, Display, Routing, Klang & AGC, FRN |
 | 🧰 [Installation & Update](docs/INSTALLATION.md) | DietPi, Platinen, Schnittstellen, Installer-Optionen |
 | 🛠️ [Betrieb](docs/BETRIEB.md) | Watchdogs, Keep-Alive, Abstürze, Updates, sudo & Berechtigungen |
 | 🔐 [Sicherheit & DB-Crypt](docs/SICHERHEIT.md) | Anmeldung, Header, N8 Guard, Datenbank-Verschlüsselung |
@@ -136,6 +137,8 @@ Die vollständige Pinbelegung jeder Platine steht im Webinterface unter **📻 F
 | **📡 SA818** – Firmware, Prüfung beim Start, Kanalliste, CTCSS, Squelch, Lautstärke | **🖥️ Display – Stil & Optik** mit Live-Vorschau |
 | <img src="docs/screenshots/admin-funkgeraet.png" width="440" alt="Funkgerät & Interface"> | <img src="docs/screenshots/banner-antenne-assistent.png" width="440" alt="Warntafel"> |
 | **📻 Funkgerät & Interface** – PTT, Squelch, Pinbelegung | **⚠️ Warntafel** – nie ohne Antenne senden |
+| <img src="docs/screenshots/admin-audio-mischpult.png" width="440" alt="Audio – Mischpult"> | <img src="docs/screenshots/admin-audio-einpegeln.png" width="440" alt="Audio – Einpegeln"> |
+| **🔊 Audio – Mischpult** der Soundkarte im Browser, mit Empfehlung je Kartenart | **🎯 Einpegeln** mit Vorschlag für den Aufnahme-Regler |
 
 ## Lizenz
 

@@ -75,6 +75,8 @@ DEFAULTS: dict = {
         "simulate": False,           # Vorführung/Tests: ohne Soundkarte und Interface
         "audio_in": "default", "audio_out": "default", "audio_buffer_ms": 80,
         "set_mixer": True, "mixer_capture_pct": 50, "mixer_playback_pct": 70,
+        "mixer_saved": {},           # 🔊 Audio-Seite: {karte: {"Regler,0": {pvol, cvol, pswitch, cswitch, enum}}} – beim Start gesetzt
+        "level_target_dbfs": -20.0,  # Einpegeln: Ziel für die Sprache vom Funkgerät (RMS)
         "rx_gain_db": 0.0, "tx_gain_db": 0.0,
         "rx_name": "Funk",           # Name des Durchgangs, wenn eine Station über Funk kommt
         "freq": "446.00625", "modulation": "FM", "tone_type": "ctcss", "tone": "88.5",   # ohne SA818: Angaben zum Funkgerät (FRN-Band)

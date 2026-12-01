@@ -2,6 +2,80 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [0.7.0] – 2026-12-01
+
+### 🔊 Audio-Einstellungen direkt im Webinterface – Soundkarte, Mischpult, Pegel live, Einpegeln, Aufnahme- und Testton
+
+![Audio](docs/screenshots/admin-audio.png)
+
+Neue Seite **⚙️ Admin → 📡 Betrieb → 🔊 Audio**. Bisher waren Soundkarte, Pegel in % und VOX über mehrere Seiten
+verteilt, und alles Feinere ging nur per SSH mit `alsamixer`. Jetzt steht alles rund um den Ton an einer Stelle – und
+wirkt sofort.
+
+**🎛️ Soundkarte**
+- Alle gefundenen Karten als Kacheln mit ihrer **Art**: 🎧 USB-Soundkarte **CM108/CM119**, 🍊 **analoger Codec des Orange Pi**
+  (H2+/H3, VoltNode), 🍓 Kopfhörerausgang des **Raspberry Pi** (nur Wiedergabe), 📺 HDMI (ungeeignet). Dazu, was die Karte
+  kann (Aufnahme/Wiedergabe), ob sie in Betrieb ist und ob ihr Mischpult gespeichert ist.
+- Aufnahme- und Wiedergabegerät, Puffer und *Mischpult beim Start setzen*; ein Kartenwechsel wirkt nach dem Neustart
+  (Hinweisbalken wie gewohnt).
+
+**🎚️ Mischpult der Karte – wie `alsamixer`, aber im Browser**
+- Jeder Regler mit Aufnahme-/Wiedergabe-Lautstärke (Prozent **und** dB), Verstärkung, den Schaltern *nimmt auf* / *an*
+  und Auswahlfeldern (z. B. *Line Out Source*). Die für Funk wichtigen Regler oben, alle übrigen aufklappbar.
+- Jede Änderung wirkt **sofort** und wird **gespeichert** (💾 am Regler) – beim Start setzt das Gateway sie wieder.
+- **⭐ Empfohlene Einstellung** je Kartenart. Orange-Pi-Codec: Line Out 81 % an, DAC 100 % an, Mic1 nimmt auf,
+  Mic1-Mithören aus, Mic1 Boost niedrig, ADC Gain 57 %, Line In/Mic2/Mixer aus. CM108: Speaker 70 %, Mic Aufnahme 50 %,
+  Mic-Mithören aus, Karten-AGC aus.
+- **Warnungen** für die typischen Fehler: **Mithör-Weg an** (der Empfang läuft direkt zurück zum Funkgerät – Pfeifen,
+  Echo), Mic nimmt nicht auf, Line Out/Speaker/DAC stumm, Karten-AGC an.
+- **💾 Alle Regler speichern** übernimmt den kompletten Stand (auch was per SSH gestellt wurde), **↺ Gespeichertes
+  verwerfen** kehrt zu den einfachen Pegeln in % zurück.
+
+![Mischpult](docs/screenshots/admin-audio-mischpult.png)
+
+**📊 Pegel live**
+- Zwei Balken in dBFS (−60 … 0, grün/gelb/rot): **vom Funkgerät** mit Spitzenmarke (1,5 s, rot bei Übersteuerung)
+  und VOX-Schwelle, **zum Funkgerät** mit dem, was gerade ausgegeben wird. LEDs für SQL, PTT, Soundkarte und ein
+  Übersteuerungs-Zähler. Fünfmal pro Sekunde, ohne dass ein Durchgang laufen muss.
+
+![Pegel live](docs/screenshots/admin-audio-pegel.png)
+
+**🎯 Einpegeln mit Vorschlag**
+- 6 s messen, während jemand auf der Frequenz spricht: Sprachpegel (RMS), Spitze, Übersteuerungen, Urteil *passt /
+  zu leise / zu laut / übersteuert* gegenüber dem **Ziel** (Standard −20 dBFS, einstellbar).
+- Vorschlag für den Aufnahme-Regler der Karte (Codec: ADC Gain, CM108: Mic) in echten Stufen – über den dB-Bereich des
+  Reglers aus `amixer cget` – und, falls der Regler nicht reicht, digital *Pegel Funk → FRN*. **✔ Übernehmen** stellt beides.
+
+![Einpegeln](docs/screenshots/admin-audio-einpegeln.png)
+
+**🎧 Aufnahme-Test und 🔊 Testton**
+- **⏺ 5 s aufnehmen & anhören**: Ton direkt von der Soundkarte (vor der AGC), Wiedergabe im Browser mit Hüllkurve.
+- **Testton** mit Frequenz, Pegel und Dauer – **ohne PTT** nur auf den Ausgang (Kopfhörer/Oszilloskop), **mit PTT**
+  übers Funkgerät nur mit bestätigter Warntafel (*nie ohne Antenne senden!*).
+
+**🎚️ Digitale Pegel & 🎙️ VOX**
+- *Pegel Funk → FRN* und *FRN → Funk* als Schieberegler (±20 dB), VOX ein/aus (**Standard weiterhin: aus**), Schwelle,
+  Ansprech- und Haltezeit – wirken jetzt **sofort**, ohne Neustart.
+
+**🔁 Sonstiges**
+- Die bisherige Seite *🎚️ Audio & AGC* heißt jetzt **🎚️ Klang & AGC** (Inhalt unverändert).
+- 📻 Funkgerät & Interface verweist auf die neue Seite; gespeicherte Mischpult-Regler ersetzen beim Start die einfachen
+  Pegel in % für diese Karte.
+- Englische Oberfläche und Menünamen in allen Sprachen ergänzt.
+
+**🧩 Technik**
+- Neu: `n8gateway/radio/mixer.py` (amixer lesen/stellen, Kartenart, Empfehlungen, Warnungen, Vorführ-Mischpult),
+  `n8gateway/web/sound_api.py` (Routen `/api/admin/sound…`), `n8gateway/web/static/gateway-sound.js`.
+- `RadioPort`: `apply_mixer()` beim Start, Spitzenwert/Übersteuerungen, Abgriffe für Einpegeln und Aufnahme, `test_tone()`;
+  Soundkarten-Ausgabe meldet ihren Pegel (`out_level`). Neue Einstellungen `radio.mixer_saved`, `radio.level_target_dbfs`.
+- Neuer Test `tests/test_sound.py` (21 Prüfungen: amixer-Ausgabe von CM108 und Codec, amixer-Aufrufe, Kartenart,
+  Warnungen, Empfehlung, Start mit gespeichertem Mischpult, Webinterface, Einpegeln/Aufnahme/Testton mit laufender
+  Funkseite, Warntafel beim Testton mit PTT).
+
+**📖 Doku**
+- Handbuch: neuer Abschnitt [🔊 Audio](docs/HANDBUCH.md#-audio-soundkarte-mischpult-pegel) mit Screenshots;
+  Anleitung in 9 Sprachen Schritt 11 *Audio einstellen*; Fehlersuche *Audio*; Technik *Audio: Mischpult (ALSA)*.
+
 ## [0.6.0] – 2026-11-30
 
 ### ⚖️ Impressum und Datenschutzerklärung – auf jeder Seite, im Adminpanel pflegbar (N8 Legal, gleich in allen N8-Systemen)

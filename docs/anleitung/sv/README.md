@@ -18,6 +18,7 @@ N8 Gateway kopplar en radio eller en SA818-modul till ett FRN-rum. Den här guid
 8. [Uppdatera](#8-uppdatera)
 9. [Säkerhetskopiera](#9-säkerhetskopiera)
 10. [Stiftbeläggning och status-lysdioder](#10-stiftbeläggning-och-status-lysdioder)
+11. [Ställ in ljudet](#11-ställ-in-ljudet)
 
 ## 1. Installera
 
@@ -93,6 +94,12 @@ Fliken **Live** visar vem som pratar (FRN eller radio), nivåer, ljudspektrum, s
 <p align="center"><img src="../../screenshots/admin-status-leds.png" alt="Stiftbeläggning och status-lysdioder" width="90%"></p>
 
 Under **📻 Radio & gränssnitt** ställer **📌 Använd stiftbeläggning** in stiften: Orange Pi Zero med **VoltNode** (PTT stift 12, brusspärr stift 26, SA818 på `/dev/ttyS1`) eller Raspberry Pi. Alla stift går att ändra. Under **💡 Status-lysdioder** får var och en av upp till 8 lysdioder en funktion (drift, TX, RX, FRN, RS232, CM108, fel …), ett GPIO-stift och logik; **💡 Test** tänder den i 3 s. Livevyn visar samma lysdioder.
+
+## 11. Ställ in ljudet
+
+<p align="center"><img src="../../screenshots/admin-audio.png" alt="Ljud" width="90%"></p>
+
+Under **🔊 Ljud** väljer du ljudkortet (🍊 Orange Pi-kodek eller 🎧 CM108) och trycker på **⭐ Rekommenderad inställning** – de viktiga reglagen ställs in och medhörningen stängs av. Låt sedan någon prata på frekvensen och tryck på **🎯 Mät 6 s**: gatewayen föreslår rätt inspelningsnivå, **✔ Använd** ställer in den. **⏺ Spela in 5 s och lyssna** spelar upp ljudet från radion i webbläsaren, **🔈 Testton utan PTT** kontrollerar utgången. Allt sparas och ställs in igen vid start.
 
 ---
 

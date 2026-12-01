@@ -680,3 +680,24 @@ N8Kit.i18n.add({ base: 'de', en: {
  "GPIO-Interface (PTT/Squelch)": "GPIO interface (PTT/squelch)"
 } });
 N8Kit.i18n.add({ base: 'en', es: {"💡 Status LEDs": "💡 LED de estado", "Apply pin layout": "Aplicar asignación de pines", "active low": "activo en bajo", "Transmit (PTT)": "Transmitir (PTT)", "Receive (squelch open)": "Recepción (squelch abierto)", "Error": "Error"}, fr: {"💡 Status LEDs": "💡 LED d’état", "Apply pin layout": "Appliquer le brochage", "active low": "actif bas", "Transmit (PTT)": "Émission (PTT)", "Receive (squelch open)": "Réception (squelch ouvert)", "Error": "Erreur"}, hu: {"💡 Status LEDs": "💡 Állapot-LED-ek", "Apply pin layout": "Lábkiosztás átvétele", "active low": "alacsony aktív", "Transmit (PTT)": "Adás (PTT)", "Receive (squelch open)": "Vétel (zajzár nyitva)", "Error": "Hiba"}, it: {"💡 Status LEDs": "💡 LED di stato", "Apply pin layout": "Applica piedinatura", "active low": "attivo basso", "Transmit (PTT)": "Trasmissione (PTT)", "Receive (squelch open)": "Ricezione (squelch aperto)", "Error": "Errore"}, nl: {"💡 Status LEDs": "💡 Status-leds", "Apply pin layout": "Pinindeling overnemen", "active low": "actief laag", "Transmit (PTT)": "Zenden (PTT)", "Receive (squelch open)": "Ontvangst (squelch open)", "Error": "Fout"}, sv: {"💡 Status LEDs": "💡 Status-lysdioder", "Apply pin layout": "Använd stiftbeläggning", "active low": "aktiv låg", "Transmit (PTT)": "Sändning (PTT)", "Receive (squelch open)": "Mottagning (brusspärr öppen)", "Error": "Fel"} });
+/* ---- N8 Gateway 0.7.0: 🔊 Audio (gateway-sound.js) ---- */
+N8Kit.i18n.add({ base: 'de', en: {
+ "🔊 Audio": "🔊 Audio", "🎚️ Klang & AGC": "🎚️ Sound & AGC",
+ "🎛️ Soundkarte": "🎛️ Sound card", "📊 Pegel live": "📊 Live levels", "🎚️ Mischpult": "🎚️ Mixer", "🎯 Einpegeln": "🎯 Level calibration",
+ "Aufnahme (vom Funkgerät)": "Capture (from radio)", "Wiedergabe (zum Funkgerät)": "Playback (to radio)", "Puffer Wiedergabe (ms)": "Playback buffer (ms)",
+ "Mischpult beim Start setzen": "Set mixer at start", "🔄 Geräte neu suchen": "🔄 Rescan devices", "💾 Soundkarte übernehmen": "💾 Use sound card",
+ "🎙️ Vom Funkgerät": "🎙️ From radio", "🔈 Zum Funkgerät": "🔈 To radio", "🎙️ Aufnahme": "🎙️ Capture", "🔈 Wiedergabe": "🔈 Playback",
+ "🔈 Mithören / Wiedergabe": "🔈 Monitor / playback", "🎚️ Verstärkung": "🎚️ Gain", "Auswahl": "Selection", "🎙️ nimmt auf": "🎙️ captures", "🔈 an": "🔈 on",
+ "💾 Alle Regler speichern": "💾 Save all controls", "🔄 Neu lesen": "🔄 Reload", "🎯 6 s messen": "🎯 Measure 6 s",
+ "🎧 Vom Funkgerät anhören": "🎧 Listen to the radio", "⏺ 5 s aufnehmen & anhören": "⏺ Record 5 s & listen", "▶ Nochmal": "▶ Again",
+ "🔊 Testton zum Funkgerät": "🔊 Test tone to radio", "🔈 Testton ohne PTT": "🔈 Test tone without PTT", "📡 Testton mit PTT": "📡 Test tone with PTT",
+ "Pegel Funk → FRN": "Level radio → FRN", "Pegel FRN → Funk": "Level FRN → radio", "VOX einschalten (Standard: aus)": "Enable VOX (default: off)",
+ "VOX-Schwelle": "VOX threshold", "VOX-Ansprechzeit (ms)": "VOX attack (ms)", "VOX-Haltezeit (ms)": "VOX hang (ms)", "💾 Pegel & VOX speichern": "💾 Save levels & VOX",
+ "Aufnahme-Test & Ausgangstest": "Capture test & output test"
+} });
+N8Kit.i18n.add({ base: 'en', es: {"🔊 Audio": "🔊 Audio", "🎛️ Sound card": "🎛️ Tarjeta de sonido", "🎚️ Mixer": "🎚️ Mezclador", "📊 Live levels": "📊 Niveles en vivo", "🎯 Level calibration": "🎯 Calibrar nivel"},
+ fr: {"🔊 Audio": "🔊 Audio", "🎛️ Sound card": "🎛️ Carte son", "🎚️ Mixer": "🎚️ Mélangeur", "📊 Live levels": "📊 Niveaux en direct", "🎯 Level calibration": "🎯 Réglage du niveau"},
+ hu: {"🔊 Audio": "🔊 Hang", "🎛️ Sound card": "🎛️ Hangkártya", "🎚️ Mixer": "🎚️ Keverő", "📊 Live levels": "📊 Élő szintek", "🎯 Level calibration": "🎯 Szintbeállítás"},
+ it: {"🔊 Audio": "🔊 Audio", "🎛️ Sound card": "🎛️ Scheda audio", "🎚️ Mixer": "🎚️ Mixer", "📊 Live levels": "📊 Livelli dal vivo", "🎯 Level calibration": "🎯 Taratura livello"},
+ nl: {"🔊 Audio": "🔊 Audio", "🎛️ Sound card": "🎛️ Geluidskaart", "🎚️ Mixer": "🎚️ Mixer", "📊 Live levels": "📊 Live niveaus", "🎯 Level calibration": "🎯 Niveau inregelen"},
+ sv: {"🔊 Audio": "🔊 Ljud", "🎛️ Sound card": "🎛️ Ljudkort", "🎚️ Mixer": "🎚️ Mixer", "📊 Live levels": "📊 Nivåer live", "🎯 Level calibration": "🎯 Nivåkalibrering"} });

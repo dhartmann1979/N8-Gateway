@@ -18,6 +18,7 @@ N8 Gateway verbindet ein Funkgerät oder ein SA818-Modul mit einem FRN-Raum. Die
 8. [Aktualisieren](#8-aktualisieren)
 9. [Sichern](#9-sichern)
 10. [Pinbelegung und Status-LEDs](#10-pinbelegung-und-status-leds)
+11. [Audio einstellen](#11-audio-einstellen)
 
 ## 1. Installieren
 
@@ -95,6 +96,12 @@ Der Reiter **Live** zeigt, wer gerade spricht (FRN oder Funk), Pegel, Audio-Spek
 <p align="center"><img src="../../screenshots/admin-status-leds.png" alt="Pinbelegung und Status-LEDs" width="90%"></p>
 
 Unter **📻 Funkgerät & Interface** übernimmt **📌 Belegung übernehmen** die passende Pinbelegung: Orange Pi Zero mit **VoltNode** (PTT Pin 12, Squelch Pin 26, SA818 an `/dev/ttyS1`) oder Raspberry Pi. Danach ist jeder Pin frei änderbar. Unter **💡 Status-LEDs** bekommt jede der bis zu 8 LEDs eine Funktion (Betrieb, TX, RX, FRN, RS232, CM108, Fehler …), einen GPIO-Pin und die Logik; **💡 Test** lässt sie 3 s leuchten. Dieselben LEDs zeigt die Live-Ansicht.
+
+## 11. Audio einstellen
+
+<p align="center"><img src="../../screenshots/admin-audio.png" alt="Audio" width="90%"></p>
+
+Unter **🔊 Audio** die Soundkarte antippen (🍊 Orange-Pi-Codec oder 🎧 CM108) und **⭐ Empfohlene Einstellung** drücken – damit stimmen die wichtigsten Regler und der Mithör-Weg ist aus. Dann jemanden auf der Frequenz sprechen lassen und **🎯 6 s messen**: das Gateway schlägt den passenden Aufnahme-Pegel vor, **✔ Übernehmen** stellt ihn. **⏺ 5 s aufnehmen & anhören** spielt den Ton vom Funkgerät im Browser ab, **🔈 Testton ohne PTT** prüft den Ausgang. Alles wird gespeichert und beim Start wieder gesetzt.
 
 ---
 

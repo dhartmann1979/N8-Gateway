@@ -18,6 +18,7 @@ N8 Gateway relie une radio ou un module SA818 à un salon FRN. Ce guide vous mè
 8. [Mettre à jour](#8-mettre-à-jour)
 9. [Sauvegarder](#9-sauvegarder)
 10. [Brochage et LED d’état](#10-brochage-et-led-détat)
+11. [Régler l’audio](#11-régler-laudio)
 
 ## 1. Installer
 
@@ -93,6 +94,12 @@ L’onglet **Live** montre qui parle (FRN ou radio), les niveaux, le spectre aud
 <p align="center"><img src="../../screenshots/admin-status-leds.png" alt="Brochage et LED d’état" width="90%"></p>
 
 Sous **📻 Radio et interface**, **📌 Appliquer le brochage** règle les broches : Orange Pi Zero avec **VoltNode** (PTT broche 12, squelch broche 26, SA818 sur `/dev/ttyS1`) ou Raspberry Pi. Chaque broche reste modifiable. Sous **💡 LED d’état**, chacune des 8 LED reçoit une fonction (marche, TX, RX, FRN, RS232, CM108, erreur …), une broche GPIO et sa logique ; **💡 Test** l’allume 3 s. La vue en direct montre les mêmes LED.
+
+## 11. Régler l’audio
+
+<p align="center"><img src="../../screenshots/admin-audio.png" alt="Audio" width="90%"></p>
+
+Dans **🔊 Audio**, choisis la carte son (🍊 codec de l’Orange Pi ou 🎧 CM108) et appuie sur **⭐ Réglage recommandé** : les réglages importants sont corrects et l’écoute de retour est coupée. Fais ensuite parler quelqu’un sur la fréquence et appuie sur **🎯 Mesurer 6 s** : la passerelle propose le bon niveau d’enregistrement, **✔ Appliquer** le règle. **⏺ Enregistrer 5 s et écouter** joue le son de la radio dans le navigateur, **🔈 Tonalité de test sans PTT** vérifie la sortie. Tout est enregistré et réappliqué au démarrage.
 
 ---
 

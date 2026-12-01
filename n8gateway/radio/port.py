@@ -18,9 +18,9 @@ import asyncio
 import logging
 import time
 
-from ..audio.dsp import gain, level_dbfs
+from ..audio.dsp import gain, level_dbfs, peak_dbfs
 from ..core import Port, Talker
-from . import audio_io, control
+from . import audio_io, control, mixer
 from .sa818 import Sa818, Sa818Error, tone_label
 
 log = logging.getLogger("radio")
@@ -58,6 +58,8 @@ class RadioPort(Port):
         self.cos = self.cos_raw = False
         self.ptt = False
         self.level = -90.0
+        self.peak, self.peak_at, self.clips, self.level_hold = -90.0, 0.0, 0, -90.0    # Spitzenwert (dBFS) und Übersteuerungen für die Audio-Seite
+        self.taps: list = []             # Abgriffe der Rohdaten (Einpegeln, Aufnahme-Test)
         self.raw_since = 0.0
         self.ptt_off_at = 0.0
         self.ptt_on_at = 0.0
@@ -127,13 +129,10 @@ class RadioPort(Port):
             else:
                 self.audio = audio_io.AlsaAudio(loop, self.c.get("audio_in", "default"), self.c.get("audio_out", "default"),
                                                 self._on_frame, int(self.c.get("audio_buffer_ms", 80)))
-                if self.c.get("set_mixer", True):
-                    done = await asyncio.to_thread(audio_io.set_mixer, self.c.get("audio_in", ""),
-                                                   self.c.get("mixer_capture_pct"), None)
-                    done += await asyncio.to_thread(audio_io.set_mixer, self.c.get("audio_out", ""), None,
-                                                    self.c.get("mixer_playback_pct"))
-                    if done:
-                        self.router.event("info", "Soundkarte: " + ", ".join(done))
+            if self.c.get("set_mixer", True):
+                done = await asyncio.to_thread(self.apply_mixer)
+                if done:
+                    self.router.event("info", "Soundkarte: " + ", ".join(done))
             self.audio.start()
             self.audio_error = ""
         except audio_io.AudioError as e:
@@ -145,6 +144,29 @@ class RadioPort(Port):
         if self.sa.get("enabled") and self.sa.get("rssi_poll", True) and not sim:
             self.spawn(self._rssi_loop())
         self._update_state()
+
+    def apply_mixer(self) -> list[str]:
+        """🔊 Mischpult beim Start: gespeicherte Regler aus dem Webinterface (Audio-Seite) – sonst die einfachen Pegel in %."""
+        sim = bool(self.c.get("simulate"))
+        saved = self.c.get("mixer_saved") or {}
+        done: list[str] = []
+        seen: set[str] = set()
+        for dev, cap, pb in ((self.c.get("audio_in", ""), self.c.get("mixer_capture_pct"), None),
+                             (self.c.get("audio_out", ""), None, self.c.get("mixer_playback_pct"))):
+            card = audio_io.card_of(dev)
+            if not card:
+                continue
+            if saved.get(card):
+                if card in seen:                 # Aufnahme und Wiedergabe auf derselben Karte: nur einmal
+                    continue
+                seen.add(card)
+                try:
+                    done += [f"{card}: {t}" for t in mixer.apply_saved(card, saved, sim)]
+                except mixer.MixerError as e:
+                    self.router.event("warn", f"Soundkarte {card}: Mischpult nicht gesetzt – {e}")
+            elif not sim:
+                done += audio_io.set_mixer(dev, cap, pb)
+        return done
 
     async def stop(self) -> None:
         self._cancel_timers()
@@ -357,6 +379,21 @@ class RadioPort(Port):
             self.audio.write(b"\0" * 2400 + audio_io.tone(tone_hz, int(seconds * 1000), -14))
         self._schedule_release()
 
+    def test_tone(self, seconds: float = 2.0, hz: float = 1000.0, db: float = -14.0, ptt: bool = False) -> None:
+        """🔊 Audio-Seite: Testton zur Soundkarte – mit PTT (sendet!) oder ohne (nur Pegel am Ausgang prüfen)."""
+        if self.tx_state != "idle" or self.rx_active or self.cos:
+            raise RuntimeError("Gateway ist gerade belegt")
+        if not self.audio:
+            raise RuntimeError("Soundkarte ist nicht geöffnet")
+        pcm = audio_io.tone(hz, int(seconds * 1000), db)
+        if ptt:
+            self.tx_state = "tail"
+            self.set_ptt(True)
+            self.audio.write(b"\0" * 2400 + pcm)
+            self._schedule_release()
+        else:
+            self.audio.write(pcm)
+
     def send_ident(self) -> None:
         txt = (self.c.get("ident_text") or self.cfg.get("frn", {}).get("callsign") or "").strip()
         if not txt or not self.audio:
@@ -373,6 +410,14 @@ class RadioPort(Port):
     # ------------------------------------------------------------ Squelch (Funkgerät empfängt → nach FRN)
     def _on_frame(self, frame: bytes) -> None:
         self.level = level_dbfs(frame)
+        self.level_hold = max(self.level_hold, self.level)     # höchster Pegel seit der letzten Abfrage (Audio-Seite)
+        pk = peak_dbfs(frame)
+        if pk >= self.peak or time.monotonic() - self.peak_at > 1.5:   # Spitze hält 1,5 s
+            self.peak, self.peak_at = pk, time.monotonic()
+        if pk > -0.3:
+            self.clips += 1
+        for tap in list(self.taps):
+            tap(frame, self.level)
         if self.rx_active and self.cos:
             g = float(self.c.get("rx_gain_db", 0))
             self.router.rx_audio(self, gain(frame, g) if g else frame)

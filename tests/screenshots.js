@@ -5,6 +5,7 @@
  *   node tests/screenshots.js main
  *   N8G_DEMO_SETUP=1 N8G_DEMO_ANT=1 python3 tests/demo_server.py &   → frisch installiert (Assistent, Warntafel)
  *   node tests/screenshots.js setup
+ *   node tests/screenshots.js audio                      → nur die 🔊 Audio-Seite (Mischpult, Pegel, Einpegeln)
  *
  * Braucht Playwright (Node) mit Chromium. Bilder landen in docs/screenshots/.
  */
@@ -49,6 +50,25 @@ async function shot(ctx, file, url, png) {   // Display-Vorschau direkt als Bild
   page.on('pageerror', e => console.log('Seitenfehler:', e.message));
   await page.goto(BASE); await sleep(2500);
 
+  if (MODE === 'audio') {
+    await login(page);
+    await page.click('button[data-tab=admin]'); await sleep(1200);
+    await admin(page, 'radio', 'admin-funkgeraet.png');
+    await admin(page, 'audio', 'admin-klang.png');
+    await admin(page, 'sound', 'admin-audio-werkszustand.png', false);
+    const mix = await page.$('#sndMixer');
+    if (mix) await mix.evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 200));
+    if (mix) await mix.screenshot({ path: path.join(OUT, 'admin-audio-warnungen.png') });
+    await page.click('#mxRec'); await sleep(1500);
+    await waitLive(page, 'Funk');                                  // Sprache vom Funkgerät für Pegel und Einpegeln
+    await page.click('#sndCal'); await sleep(7500);
+    await page.screenshot({ path: path.join(OUT, 'admin-audio.png'), fullPage: true });
+    const mx2 = await page.$('#sndMixer'); if (mx2) await mx2.evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 200)); if (mx2) await mx2.screenshot({ path: path.join(OUT, 'admin-audio-mischpult.png') });
+    const cal = await page.$('#sndCal'); if (cal) { await cal.evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 400)); const box = await cal.evaluateHandle(e => e.closest('.snd-box')); await box.asElement().screenshot({ path: path.join(OUT, 'admin-audio-einpegeln.png') }); }
+    await waitLive(page, 'Funk');
+    const m = await page.$('.snd-meters'); if (m) { await m.evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 300)); await sleep(300); } if (m) await m.screenshot({ path: path.join(OUT, 'admin-audio-pegel.png') });
+    await b.close(); return;
+  }
   if (MODE === 'setup') {
     await login(page);
     await page.click('button[data-tab=live]'); await sleep(800);
@@ -82,7 +102,7 @@ async function shot(ctx, file, url, png) {   // Display-Vorschau direkt als Bild
   await login(page);
   await page.click('button[data-tab=admin]'); await sleep(1200);
   for (const [s, f] of [['general', 'admin-allgemein'], ['routes', 'admin-betriebsart'], ['frn', 'admin-frn'], ['radio', 'admin-funkgeraet'],
-                        ['sa818', 'admin-sa818'], ['vox', 'admin-vox'], ['leds', 'admin-status-leds'], ['audio', 'admin-klang'], ['disp-hw', 'admin-display-hardware'],
+                        ['sa818', 'admin-sa818'], ['sound', 'admin-audio'], ['vox', 'admin-vox'], ['leds', 'admin-status-leds'], ['audio', 'admin-klang'], ['disp-hw', 'admin-display-hardware'],
                         ['disp-style', 'admin-display-stil'], ['users', 'admin-benutzer'], ['ports', 'admin-ports'], ['domains', 'admin-domains'],
                         ['sys-dbcrypt', 'admin-dbcrypt'], ['sys-update', 'admin-update'], ['sys-perms', 'admin-berechtigungen'], ['sys-services', 'admin-dienste'],
                         ['sys-keepalive', 'admin-keepalive'], ['sys-crashes', 'admin-abstuerze'], ['backup', 'admin-backup']]) {

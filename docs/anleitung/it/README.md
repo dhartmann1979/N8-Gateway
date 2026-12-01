@@ -18,6 +18,7 @@ N8 Gateway collega una radio o un modulo SA818 a una stanza FRN. Questa guida ti
 8. [Aggiornare](#8-aggiornare)
 9. [Backup](#9-backup)
 10. [Piedinatura e LED di stato](#10-piedinatura-e-led-di-stato)
+11. [Regolare l’audio](#11-regolare-laudio)
 
 ## 1. Installare
 
@@ -93,6 +94,12 @@ La scheda **Live** mostra chi sta parlando (FRN o radio), livelli, spettro audio
 <p align="center"><img src="../../screenshots/admin-status-leds.png" alt="Piedinatura e LED di stato" width="90%"></p>
 
 In **📻 Radio e interfaccia**, **📌 Applica piedinatura** imposta i pin: Orange Pi Zero con **VoltNode** (PTT pin 12, squelch pin 26, SA818 su `/dev/ttyS1`) o Raspberry Pi. Ogni pin resta modificabile. In **💡 LED di stato** ciascuno degli 8 LED riceve una funzione (funzionamento, TX, RX, FRN, RS232, CM108, errore …), un pin GPIO e la logica; **💡 Test** lo accende per 3 s. La vista live mostra gli stessi LED.
+
+## 11. Regolare l’audio
+
+<p align="center"><img src="../../screenshots/admin-audio.png" alt="Audio" width="90%"></p>
+
+In **🔊 Audio** scegli la scheda audio (🍊 codec dell’Orange Pi o 🎧 CM108) e premi **⭐ Impostazione consigliata**: i controlli principali sono a posto e l’ascolto di ritorno è spento. Poi fai parlare qualcuno sulla frequenza e premi **🎯 Misura 6 s**: il gateway propone il livello di registrazione giusto, **✔ Applica** lo imposta. **⏺ Registra 5 s e ascolta** riproduce l’audio della radio nel browser, **🔈 Tono di prova senza PTT** controlla l’uscita. Tutto viene salvato e riapplicato all’avvio.
 
 ---
 
