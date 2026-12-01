@@ -77,9 +77,42 @@ def set_mixer(dev: str, capture_pct: int | None, playback_pct: int | None) -> li
     return done
 
 
+CHANNELS = ("mix", "left", "right")       # Aufnahme-Kanal: Mono-Mix (beide gemittelt), nur links, nur rechts
+
+
+def proc_cards(path: str = "/proc/asound/cards") -> list[dict]:
+    """Eingesteckte Soundkarten aus /proc/asound/cards – billig genug für eine Prüfung alle paar Sekunden (Hotplug)."""
+    try:
+        txt = open(path, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return []
+    return [{"index": int(m.group(1)), "card": m.group(2), "driver": m.group(3).strip(), "name": m.group(4).strip()}
+            for m in re.finditer(r"^\s*(\d+) \[(\S+)\s*\]: (.*?) - (.*)$", txt, re.M)]
+
+
+def split_channels(raw: bytes, channel: str) -> tuple[bytes, float, float]:
+    """Stereo-Rahmen (S16 LE, verschränkt) → Mono nach Wahl + Pegel links/rechts in dBFS."""
+    import numpy as np
+    a = np.frombuffer(raw, dtype="<i2").reshape(-1, 2).astype(np.float32)
+    lv = []
+    for k in (0, 1):
+        rms = float(np.sqrt(np.mean(a[:, k] * a[:, k]))) if a.size else 0.0
+        lv.append(-90.0 if rms < 1 else max(-90.0, 20 * np.log10(rms / 32768.0)))
+    if channel == "left":
+        m = a[:, 0]
+    elif channel == "right":
+        m = a[:, 1]
+    else:
+        m = (a[:, 0] + a[:, 1]) * 0.5
+    return np.clip(m, -32768, 32767).astype("<i2").tobytes(), float(lv[0]), float(lv[1])
+
+
 class AlsaAudio:
-    def __init__(self, loop: asyncio.AbstractEventLoop, capture: str, playback: str, on_frame, buffer_ms: int = 80) -> None:  # noqa: ANN001
+    def __init__(self, loop: asyncio.AbstractEventLoop, capture: str, playback: str, on_frame, buffer_ms: int = 80,  # noqa: ANN001
+                 channel: str = "mix") -> None:
         self.loop, self.cdev, self.pdev, self.on_frame = loop, capture or "default", playback or "default", on_frame
+        self.channel = channel if channel in CHANNELS else "mix"     # live umschaltbar (Audio-Seite)
+        self.ch_lv = (-90.0, -90.0)                                # Pegel links/rechts des letzten Rahmens
         self.buffer_ms = max(40, int(buffer_ms))
         self.rec: subprocess.Popen | None = None
         self.play: subprocess.Popen | None = None
@@ -96,9 +129,12 @@ class AlsaAudio:
             raise AudioError("arecord/aplay fehlen – Paket alsa-utils installieren (System → Berechtigungen → Korrigieren)")
         fmt = ["-q", "-f", "S16_LE", "-r", "8000", "-c", "1", "-t", "raw", f"--buffer-time={self.buffer_ms * 1000}",
                f"--period-time={20000}"]
+        # Aufnahme immer zweikanalig: plughw verdoppelt bei Mono-Karten (CM108) den Kanal, bei Stereo-Karten (Codec) lässt sich
+        # so der Kanal mit dem Funkgerät wählen und erkennen
+        rfmt = [x if x != "1" else "2" for x in fmt]
         self.running = True
         try:
-            self.rec = subprocess.Popen(["arecord", "-D", self.cdev, *fmt], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            self.rec = subprocess.Popen(["arecord", "-D", self.cdev, *rfmt], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                         bufsize=0)
             self.play = subprocess.Popen(["aplay", "-D", self.pdev, *fmt], stdin=subprocess.PIPE, stderr=subprocess.PIPE,
                                          bufsize=0)
@@ -113,9 +149,10 @@ class AlsaAudio:
     def _reader(self) -> None:
         r = self.rec
         buf = b""
+        want = FRAME_BYTES * 2
         while self.running and r and r.stdout:
             try:
-                d = r.stdout.read(FRAME_BYTES - len(buf))
+                d = r.stdout.read(want - len(buf))
             except (OSError, ValueError):
                 d = b""
             if not d:
@@ -124,9 +161,11 @@ class AlsaAudio:
                     self.error = f"Aufnahme beendet: {err or 'Soundkarte getrennt?'} ({self.cdev})"
                 break
             buf += d
-            if len(buf) < FRAME_BYTES:
+            if len(buf) < want:
                 continue
-            frame, buf = buf, b""
+            frame, left, right = split_channels(buf, self.channel)
+            buf = b""
+            self.ch_lv = (left, right)
             self.frames_in += 1
             self.last_in = time.time()
             try:
@@ -196,6 +235,8 @@ class NullAudio:
         self.last_in = 0.0
         self.task: asyncio.Task | None = None
         self.out_level = -90.0
+        self.channel = "mix"
+        self.ch_lv = (-90.0, -90.0)
         self.cdev = self.pdev = "simuliert"
 
     def start(self) -> None:
@@ -208,6 +249,7 @@ class NullAudio:
             nxt += 0.02
             await asyncio.sleep(max(0.0, nxt - time.monotonic()))
             f = self.inq.popleft() if self.inq else SILENCE
+            f = self._stereo(f)
             self.frames_in += 1
             self.last_in = time.time()
             self.on_frame(f)
@@ -217,6 +259,17 @@ class NullAudio:
                 self.played.append(self.outq.popleft())
                 self.played = self.played[-1500:]
                 self.frames_out += 1
+
+    def _stereo(self, f: bytes) -> bytes:
+        """Vorführung wie am Orange-Pi-Codec: Funkgerät am linken Kanal, rechts nur leises Rauschen."""
+        import numpy as np
+        a = np.frombuffer(f, dtype="<i2").astype(np.float32)
+        r = np.random.default_rng().normal(0, 6.0, a.size).astype(np.float32)    # ≈ −75 dBFS Rauschen
+        st = np.empty(a.size * 2, dtype=np.float32)
+        st[0::2], st[1::2] = a, r
+        mono, left, right = split_channels(np.clip(st, -32768, 32767).astype("<i2").tobytes(), self.channel)
+        self.ch_lv = (left, right)
+        return mono
 
     def feed(self, pcm: bytes) -> None:
         for i in range(0, len(pcm), FRAME_BYTES):

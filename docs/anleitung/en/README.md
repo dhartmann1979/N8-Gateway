@@ -99,7 +99,9 @@ Under **📻 Radio & interface**, **📌 Apply pin layout** sets the matching pi
 
 <p align="center"><img src="../../screenshots/admin-audio.png" alt="Audio" width="90%"></p>
 
-Under **🔊 Audio**, tap the sound card (🍊 Orange Pi codec or 🎧 CM108) and press **⭐ Recommended setting** – the key controls are set and the monitor path is off. Then let someone talk on the frequency and press **🎯 Measure 6 s**: the gateway suggests the right capture level, **✔ Apply** sets it. **⏺ Record 5 s & listen** plays the audio from the radio in your browser, **🔈 Test tone without PTT** checks the output. Everything is saved and applied again at start.
+Under **🔊 Audio**, tap the sound card (🍊 Orange Pi codec or 🎧 CM108) and press **⭐ Recommended setting** – the key controls are set and the monitor path is off. Then let someone talk on the frequency and press **🎯 Measure 6 s**: the gateway suggests the right capture level, **✔ Apply** sets it. **⏺ Record 5 s & listen** plays the audio from the radio in your browser, **🔈 Test tone without PTT** checks the output. Everything is saved and applied again at start. If it still says “default”, the page suggests the right card (**✔ Use this card**); plugging and unplugging is detected automatically. **🔍 Detect channel** finds out whether the radio is on the left or right channel. The **spectrum** shows while levelling whether CTCSS (below 300 Hz) gets through and where the voice sits.
+
+<p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
 
 ---
 

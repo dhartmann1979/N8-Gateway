@@ -21,7 +21,9 @@ async function renderSound() {
     .concat(list.filter(x => x.id !== 'default').map(x => { const k = cards.find(k => k.card === x.card);
       return `<option value="${esc(x.id)}" ${x.id === val ? 'selected' : ''}>${k ? k.icon + ' ' : ''}${esc(x.name)}</option>`; }))
     .concat(val && val !== 'default' && !list.some(x => x.id === val) ? [`<option value="${esc(val)}" selected>${esc(val)} (nicht gefunden)</option>`] : []).join('');
-  const inUse = d.in_use || [];
+  const inUse = d.in_use || [], det = d.detected;
+  const cardOk = v => { const k = cardOf(v); const x = cards.find(y => y.card === k); return !!x && x.kind !== 'hdmi'; };   // default / fehlt / HDMI → Vorschlag zeigen
+  SND.rev = d.cards_rev; SND.edges = d.spec_edges || [];
   if (!SND.card || !cards.some(k => k.card === SND.card)) SND.card = inUse.find(x => cards.some(k => k.card === x)) || cards[0]?.card || null;
   const sw = (id, on, label) => `<label class="switch"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span></span>${label}</label>`;
   const range = (id, label, val, lo, hi, step, unit, help) => `<div class="field"><label for="${id}">${label} <b id="${id}V">${esc(val)} ${unit}</b></label>
@@ -34,7 +36,9 @@ async function renderSound() {
     ${d.simulate ? '<div class="banner">🟣 <span class="grow"><b>Vorführmodus</b> – Soundkarten und Mischpult sind nachgebildet, es wird nichts an echter Hardware verstellt.</span></div>' : ''}
     ${!d.amixer ? '<div class="banner warn">⚠️ <span class="grow"><b>amixer</b> fehlt – Paket <code>alsa-utils</code> installieren (System → Berechtigungen → Korrigieren). Ohne amixer lässt sich das Mischpult nicht stellen.</span></div>' : ''}
 
-    <h2 class="section-header">🎛️ Soundkarte</h2>
+    <h2 class="section-header">🎛️ Soundkarte <span class="grow"></span><span class="dim" style="text-transform:none;letter-spacing:0">🔌 Ein- und Ausstecken wird von selbst erkannt</span></h2>
+    ${det && [c.audio_in, c.audio_out].some(v => !cardOk(v)) ? `<div class="banner">🔍 <span class="grow"><b>Erkannt:</b> ${esc(det.why)}${c.audio_in === 'default' ? ' – noch ist „default“ eingestellt.' : ' – die eingestellte Karte fehlt.'}</span>
+      <button class="btn" id="sndDetApply">✔ Diese Karte verwenden</button></div>` : ''}
     <div class="snd-cards">${cards.map(k => `<button type="button" class="snd-card ${k.card === SND.card ? 'active' : ''}" data-card="${esc(k.card)}">
         <span class="snd-ic">${k.icon}</span><b>${esc(k.name)}</b><small>${esc(k.title)}</small>
         <span class="snd-tags">${k.capture ? '<span class="badge rf">🎙️ Aufnahme</span>' : ''}${k.playback ? '<span class="badge frn">🔈 Wiedergabe</span>' : ''}
@@ -44,16 +48,27 @@ async function renderSound() {
       <div class="field"><label for="snd_in">Aufnahme (vom Funkgerät)</label><select id="snd_in">${opt(d.devices.capture || [], c.audio_in)}</select></div>
       <div class="field"><label for="snd_out">Wiedergabe (zum Funkgerät)</label><select id="snd_out">${opt(d.devices.playback || [], c.audio_out)}</select></div>
       <div class="field"><label for="snd_buf">Puffer Wiedergabe (ms)</label><input type="number" id="snd_buf" min="40" max="1000" step="10" value="${esc(c.audio_buffer_ms)}"><small>80 ms passen fast immer. Bei Knacksern höher.</small></div>
+      <div class="field"><label for="snd_ch">Aufnahme-Kanal</label><div class="snd-chpick"><select id="snd_ch">${[['mix', 'Mono-Mix (beide Kanäle)'], ['left', 'Links'], ['right', 'Rechts']]
+        .map(([v, l]) => `<option value="${v}" ${c.capture_channel === v ? 'selected' : ''}>${l}</option>`).join('')}</select><button class="btn secondary" type="button" id="sndChDet">🔍 Kanal erkennen</button></div>
+        <small id="sndChNote">Am Orange-Pi-Codec hängt das Funkgerät oft nur an einem Kanal – Mono-Mix kostet dann 6 dB. Wirkt sofort.</small></div>
       <div class="field">${sw('snd_setmix', c.set_mixer, 'Mischpult beim Start setzen')}<small>Setzt die gespeicherten Regler (unten) bei jedem Start – sonst bleibt die Karte, wie sie ist.</small></div>
     </div>
-    <div class="form-actions"><button class="btn secondary" id="sndRescan">🔄 Geräte neu suchen</button><button class="btn" id="sndSaveCard">💾 Soundkarte übernehmen</button></div>
+    <div class="form-actions"><button class="btn secondary" id="sndRescan">🔄 Geräte neu suchen</button><button class="btn secondary" id="sndAuto">🔍 Automatisch wählen</button><button class="btn" id="sndSaveCard">💾 Soundkarte übernehmen</button></div>
 
     <h2 class="section-header">📊 Pegel live</h2>
     <div class="snd-meters card">
       <div class="snd-meter"><span class="snd-ml">🎙️ Vom Funkgerät</span><span class="snd-bar" id="sndInBar"><i></i><s></s><em id="sndVoxMark" ${d.uses_vox ? '' : 'hidden'}></em></span><b id="sndInV">–</b></div>
       <div class="snd-meter"><span class="snd-ml">🔈 Zum Funkgerät</span><span class="snd-bar" id="sndOutBar"><i></i></span><b id="sndOutV">–</b></div>
       <div class="snd-scale"><span>−60</span><span>−48</span><span>−36</span><span>−24</span><span>−18</span><span>−12</span><span>−6</span><span>0 dBFS</span></div>
+      <div class="snd-lr"><span>Kanal <b id="sndChLbl"></b></span><span class="snd-lrbar" id="sndL"><i></i><small>L</small></span><span class="snd-lrbar" id="sndR"><i></i><small>R</small></span></div>
       <div class="led-row" id="sndLeds"></div>
+      <div class="snd-quick" id="sndQuick"></div>
+    </div>
+    <div class="snd-spec card">
+      <div class="snd-spec-h"><b>🎛️ Spektrum vom Funkgerät</b><span class="dim">0 – 4 kHz · 64 Bänder · Spitzen halten 1 s</span><span class="grow"></span><span id="sndHz" class="snd-hz">–</span></div>
+      <canvas id="sndSpec" width="1100" height="200"></canvas>
+      <canvas id="sndFall" width="1100" height="90"></canvas>
+      <div class="snd-spec-k"><span><i class="k-ctcss"></i>CTCSS/Brummen &lt; 300 Hz – sollte nach dem Filter leise sein</span><span><i class="k-voice"></i>Sprache 300 – 3000 Hz</span><span>Testton → Spitzenfrequenz oben rechts</span></div>
     </div>
 
     <h2 class="section-header">🎚️ Mischpult <span class="grow"></span><span id="sndMixTitle" class="dim" style="text-transform:none;letter-spacing:0"></span></h2>
@@ -101,6 +116,10 @@ async function renderSound() {
   // Soundkarte
   $$('.snd-card').forEach(b => b.onclick = () => { SND.card = b.dataset.card; $$('.snd-card').forEach(x => x.classList.toggle('active', x === b)); loadMixer(); });
   $('#sndRescan').onclick = () => renderSound();
+  $('#sndAuto').onclick = () => autoDetect(true);
+  if ($('#sndDetApply')) $('#sndDetApply').onclick = () => autoDetect(true);
+  $('#snd_ch').onchange = () => saveSound({ capture_channel: $('#snd_ch').value });
+  $('#sndChDet').onclick = channelDetect;
   $('#sndSaveCard').onclick = () => saveSound({ audio_in: $('#snd_in').value, audio_out: $('#snd_out').value, audio_buffer_ms: $('#snd_buf').value, set_mixer: $('#snd_setmix').checked });
   ['#snd_in', '#snd_out'].forEach(q => $(q).addEventListener('change', e => { const k = cardOf(e.target.value); if (k && cards.some(x => x.card === k)) { SND.card = k;
     $$('.snd-card').forEach(x => x.classList.toggle('active', x.dataset.card === k)); loadMixer(); } }));
@@ -116,7 +135,89 @@ async function renderSound() {
   $('#sndTone').onclick = () => testTone(false); $('#sndTonePtt').onclick = () => testTone(true);
   voxMark();
   loadMixer();
+  loadQuick();
+  SND.spec = null; SND.specPk = null;
   startLevel();
+}
+
+/* ---------- 🔍 Erkennung: Karte und Kanal ---------- */
+async function autoDetect(apply) {
+  try {
+    const r = await api('/api/admin/sound/autodetect', { method: 'POST', body: { apply } });
+    toast(`🔍 ${r.card}: ${r.why}`);
+    if (r.restart_required) $('#restartBanner').hidden = false;
+    Object.assign(S.cfg.radio, { audio_in: r.audio_in, audio_out: r.audio_out }); SND.card = r.card; renderSound();
+  } catch (e) { toast('⚠️ ' + e.message); }
+}
+async function channelDetect() {
+  const b = $('#sndChDet'), note = $('#sndChNote'); b.disabled = true; const old = b.textContent; b.textContent = '🔍 höre 3 s …';
+  note.textContent = 'Bitte jetzt sprechen oder Squelch öffnen …';
+  try {
+    const r = await api('/api/admin/sound/channel-detect', { method: 'POST', body: { seconds: 3, apply: true } });
+    note.innerHTML = r.ok ? `${esc(r.message)} <b>L ${fmtDb(r.left).replace(' dB', '')} · R ${fmtDb(r.right).replace(' dB', '')} dBFS</b>${r.applied ? ' – übernommen ✔' : ''}` : '⚠️ ' + esc(r.message);
+    if (r.ok) { $('#snd_ch').value = r.channel; S.cfg.radio.capture_channel = r.channel; }
+  } catch (e) { note.textContent = '⚠️ ' + e.message; } finally { b.disabled = false; b.textContent = old; }
+}
+
+/* ---------- Schnellregler: Aufnahme- und Wiedergabe-Lautstärke der Karte in Betrieb ---------- */
+async function loadQuick() {
+  const el = $('#sndQuick'); if (!el) return;
+  const c = S.cfg.radio, card = id => (String(id || '').match(/CARD=([^,]+)/) || [])[1] || '';
+  const rows = [];
+  for (const [dir, dev] of [['cap', c.audio_in], ['pb', c.audio_out]]) {
+    const k = card(dev); if (!k) continue;
+    let m; try { m = await api('/api/admin/sound/mixer?card=' + encodeURIComponent(k)); } catch { continue; }
+    const id = dir === 'cap' ? m.capture_main : m.playback_main, ctl = (m.controls || []).find(x => x.id === id); if (!ctl) continue;
+    const key = dir === 'cap' ? (ctl.cvol ? 'cvol' : 'pvol') : 'pvol', v = ctl[key];
+    rows.push(`<div class="snd-q"><span>${dir === 'cap' ? '🎙️ Aufnahme-Lautstärke' : '🔈 Wiedergabe-Lautstärke'} <small class="dim">${esc(k)} · ${esc(ctl.name)}</small></span>
+      <input type="range" min="0" max="100" step="${Math.max(1, Math.round(100 / Math.max(1, v.max - v.min)))}" value="${v.pct}" data-card="${esc(k)}" data-id="${esc(ctl.id)}" data-key="${key}">
+      <output>${v.pct} %</output><small class="dim" data-db>${v.db != null ? fmtDb(v.db) : ''}</small></div>`);
+  }
+  if ($('#sndQuick') !== el) return;
+  el.innerHTML = rows.join('') || '<small class="dim">Schnellregler erscheinen, sobald eine Soundkarte (nicht „default“) gewählt ist.</small>';
+  el.querySelectorAll('input[type=range]').forEach(r => {
+    r.oninput = () => { r.nextElementSibling.textContent = r.value + ' %'; clearTimeout(r._t); r._t = setTimeout(() => quickSet(r), 120); };
+    r.onchange = () => quickSet(r);
+  });
+}
+async function quickSet(r) {
+  try { const x = await api('/api/admin/sound/mixer', { method: 'POST', body: { card: r.dataset.card, id: r.dataset.id, [r.dataset.key]: Number(r.value) } });
+    const v = x.control?.[r.dataset.key]; const db = r.parentElement.querySelector('[data-db]'); if (v && db) db.textContent = v.db != null ? fmtDb(v.db) : '';
+    if (r.dataset.card === SND.card && !r._reload) { r._reload = setTimeout(() => { r._reload = null; loadMixer(); }, 900); }
+  } catch (e) { toast('⚠️ ' + e.message); }
+}
+
+/* ---------- 🎛️ Spektrum und Wasserfall ---------- */
+function drawSpec(bands, hz) {
+  const cv = $('#sndSpec'), wf = $('#sndFall'); if (!cv || !bands) return;
+  const n = bands.length, now = performance.now();
+  SND.spec = SND.spec || new Array(n).fill(0); SND.specPk = SND.specPk || new Array(n).fill(0); SND.pkT = SND.pkT || new Array(n).fill(0);
+  for (let i = 0; i < n; i++) {
+    SND.spec[i] = bands[i] > SND.spec[i] ? bands[i] : Math.max(bands[i], SND.spec[i] - 3);          // schnell hoch, weich runter
+    if (bands[i] >= SND.specPk[i]) { SND.specPk[i] = bands[i]; SND.pkT[i] = now; } else if (now - SND.pkT[i] > 1000) SND.specPk[i] = Math.max(bands[i], SND.specPk[i] - 1.5);
+  }
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height, padB = 18, h = H - padB, css = getComputedStyle(document.documentElement);
+  const acc = (css.getPropertyValue('--accent') || '#5ac8fa').trim(), edges = SND.edges || [];
+  g.clearRect(0, 0, W, H);
+  const xOf = f => { if (!edges.length) return f / 4000 * W; let i = edges.findIndex(e => e >= f); if (i <= 0) return 0; const a = edges[i - 1], b = edges[i]; return ((i - 1) + (f - a) / Math.max(1, b - a)) / (edges.length - 1) * W; };
+  g.fillStyle = 'rgba(255,69,58,.07)'; g.fillRect(0, 0, xOf(300), h);                                   // CTCSS / Brummen
+  g.fillStyle = 'rgba(48,209,88,.05)'; g.fillRect(xOf(300), 0, xOf(3000) - xOf(300), h);               // Sprache
+  g.strokeStyle = 'rgba(255,255,255,.08)'; g.fillStyle = 'rgba(235,240,250,.5)'; g.font = '11px system-ui, sans-serif'; g.textAlign = 'center';
+  for (const db of [-12, -24, -36, -48, -60]) { const y = h * (1 - (db + 72) / 72); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); g.textAlign = 'left'; g.fillText(db + ' dB', 4, y - 2); }
+  g.textAlign = 'center';
+  for (const f of [100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 4000]) { const x = Math.min(W - 14, xOf(f)); g.fillText(f >= 1000 ? (f / 1000) + 'k' : String(f), x, H - 4); g.beginPath(); g.moveTo(x, h); g.lineTo(x, h - 4); g.stroke(); }
+  const bw = W / n;
+  for (let i = 0; i < n; i++) {
+    const v = SND.spec[i] / 63, y = h * (1 - v), grad = g.createLinearGradient(0, h, 0, 0);
+    grad.addColorStop(0, acc); grad.addColorStop(0.7, '#30d158'); grad.addColorStop(0.9, '#ffd60a'); grad.addColorStop(1, '#ff453a');
+    g.fillStyle = grad; g.fillRect(i * bw + 1, y, bw - 2, h - y);
+    const py = h * (1 - SND.specPk[i] / 63); g.fillStyle = '#fff'; g.fillRect(i * bw + 1, py - 1, bw - 2, 2);
+  }
+  if (hz) { const x = xOf(hz); g.strokeStyle = '#ff2dd1'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); g.setLineDash([]); }
+  $('#sndHz').innerHTML = hz ? `Spitze bei <b>${Math.round(hz).toLocaleString('de-DE')} Hz</b>` : '–';
+  // Wasserfall: eine Zeile je Abfrage, ältere wandern nach unten
+  if (wf) { const w = wf.getContext('2d'); w.drawImage(wf, 0, 0, wf.width, wf.height - 2, 0, 2, wf.width, wf.height - 2);
+    for (let i = 0; i < n; i++) { const v = bands[i] / 63; w.fillStyle = `hsl(${220 - v * 220}, 95%, ${8 + v * 52}%)`; w.fillRect(i * wf.width / n, 0, wf.width / n + 1, 2); } }
 }
 
 async function saveSound(vals) {
@@ -209,8 +310,10 @@ function startLevel() {
   SND.timer = setInterval(async () => {
     if (!$('#sndInBar') || document.hidden) { if (!$('#sndInBar')) clearInterval(SND.timer); return; }
     if (SND.busy) return; SND.busy = true;
-    try { showLevel(await api('/api/admin/sound/level')); } catch { /* nächster Versuch */ } finally { SND.busy = false; }
-  }, 200);
+    try { const l = await api('/api/admin/sound/level'); showLevel(l); drawSpec(l.spec, l.hz);
+      if (l.cards_rev != null && SND.rev != null && l.cards_rev !== SND.rev) { SND.rev = l.cards_rev; toast('🔌 Soundkarte ein- oder ausgesteckt – Liste neu'); renderSound(); }
+    } catch { /* nächster Versuch */ } finally { SND.busy = false; }
+  }, 120);
 }
 function showLevel(l) {
   const ib = $('#sndInBar'), ob = $('#sndOutBar'); if (!ib) return;
@@ -220,6 +323,9 @@ function showLevel(l) {
   ib.querySelector('s').style.left = dbPct(SND.peakHold) + '%';
   ib.classList.toggle('clip', SND.peakHold > -0.5);
   ob.querySelector('i').style.clipPath = `inset(0 ${100 - dbPct(l.out)}% 0 0)`;
+  if (l.lr) { [['#sndL', 0], ['#sndR', 1]].forEach(([q, i]) => { const e = $(q); if (e) { e.querySelector('i').style.width = dbPct(l.lr[i]) + '%';
+      e.classList.toggle('used', l.channel === 'mix' || (l.channel === 'left') === (i === 0)); } });
+    $('#sndChLbl').textContent = ({ mix: 'Mono-Mix', left: 'links', right: 'rechts' })[l.channel] || l.channel; }
   $('#sndInV').innerHTML = l.running === false ? 'aus' : `${fmtDb(l.in).replace(' dB', '')} <small>Spitze ${fmtDb(SND.peakHold).replace(' dB', '')}</small>`;
   $('#sndOutV').textContent = l.out > -89 ? fmtDb(l.out).replace(' dB', ' dBFS') : 'Ruhe';
   $('#sndLeds').innerHTML = `<span class="led ${l.cos ? 'on m' : l.cos_raw ? 'on a' : ''}"><i></i>SQL${l.uses_vox ? ' (VOX)' : ''}</span><span class="led ${l.ptt ? 'on r' : ''}"><i></i>PTT</span>

@@ -701,3 +701,10 @@ N8Kit.i18n.add({ base: 'en', es: {"🔊 Audio": "🔊 Audio", "🎛️ Sound car
  it: {"🔊 Audio": "🔊 Audio", "🎛️ Sound card": "🎛️ Scheda audio", "🎚️ Mixer": "🎚️ Mixer", "📊 Live levels": "📊 Livelli dal vivo", "🎯 Level calibration": "🎯 Taratura livello"},
  nl: {"🔊 Audio": "🔊 Audio", "🎛️ Sound card": "🎛️ Geluidskaart", "🎚️ Mixer": "🎚️ Mixer", "📊 Live levels": "📊 Live niveaus", "🎯 Level calibration": "🎯 Niveau inregelen"},
  sv: {"🔊 Audio": "🔊 Ljud", "🎛️ Sound card": "🎛️ Ljudkort", "🎚️ Mixer": "🎚️ Mixer", "📊 Live levels": "📊 Nivåer live", "🎯 Level calibration": "🎯 Nivåkalibrering"} });
+/* ---- N8 Gateway 0.8.0: Erkennung, Kanal, Spektrum ---- */
+N8Kit.i18n.add({ base: 'de', en: {
+ "Aufnahme-Kanal": "Capture channel", "Mono-Mix (beide Kanäle)": "Mono mix (both channels)", "Links": "Left", "Rechts": "Right",
+ "🔍 Kanal erkennen": "🔍 Detect channel", "🔍 Automatisch wählen": "🔍 Choose automatically", "✔ Diese Karte verwenden": "✔ Use this card",
+ "🎙️ Aufnahme-Lautstärke": "🎙️ Capture volume", "🔈 Wiedergabe-Lautstärke": "🔈 Playback volume",
+ "🎛️ Spektrum vom Funkgerät": "🎛️ Spectrum from radio", "🔌 Ein- und Ausstecken wird von selbst erkannt": "🔌 Plugging and unplugging is detected automatically"
+} });

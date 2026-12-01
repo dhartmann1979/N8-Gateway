@@ -93,6 +93,14 @@ VOX sofort, Kartenwechsel nach Neustart), `GET/POST /api/admin/sound/mixer`, `PO
 einen Abgriff `RadioPort.taps`, Vorschlag über den dB-Bereich des Reglers aus `amixer cget`), `POST /api/admin/sound/record`
 (WAV, 8 kHz mono), `POST /api/admin/sound/tone` (mit PTT nur nach Warntafel).
 
+**0.8.0 – Erkennung, Kanal, Spektrum:** `arecord` nimmt immer **zweikanalig** auf (`plughw` verdoppelt bei Mono-Karten);
+`audio_io.split_channels()` liefert Mono nach `radio.capture_channel` (mix/left/right, live umschaltbar) und die Pegel
+links/rechts je Rahmen. `POST /api/admin/sound/channel-detect` vergleicht beide Seiten über einige Sekunden (10 dB
+Unterschied = ein Kanal). Hotplug: `RadioPort._watch_cards()` liest alle 2 s `/proc/asound/cards`, meldet Änderungen
+(`cards_rev` in `/api/admin/sound/level`) und öffnet die gewählte Karte neu, wenn die Aufnahme abgerissen ist (höchstens alle
+10 s). `POST /api/admin/sound/autodetect` wählt die beste Karte (CM108 > Codec > USB; nie HDMI/RPi-Kopfhörer). Spektrum:
+`SpectrumMeter(bands=64, size=512, nfft=1024)` über die Aufnahme, Spitzenfrequenz per FFT mit Parabel-Interpolation.
+
 ## Display
 
 Jedes Bild wird mit Pillow in der Größe und Farbtiefe des Displays gerechnet (`1` einfarbig, `L` Graustufen, `RGB`) und über

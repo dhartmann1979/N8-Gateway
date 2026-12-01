@@ -244,7 +244,20 @@ Alles rund um den Ton zum und vom Funkgerät an einer Stelle (**⚙️ Admin →
 | 🍓 Kopfhörerausgang Raspberry Pi | „bcm2835 Headphones“ | nur Wiedergabe – für Aufnahme eine CM108 |
 | 📺 HDMI | „hdmi“ | für Funk ungeeignet |
 
+**🔍 Automatische Erkennung:** Das Gateway sucht die beste Karte fürs Funkgerät – sie muss aufnehmen und wiedergeben
+können; CM108 vor Orange-Pi-Codec vor anderen USB-Karten, nie HDMI oder der Kopfhörerausgang des Raspberry Pi. Steht
+noch „default“ oder fehlt die eingestellte Karte, zeigt die Seite den Vorschlag mit **✔ Diese Karte verwenden**;
+**🔍 Automatisch wählen** geht jederzeit. **🔌 Hotplug:** Ein- und Ausstecken erkennt das Gateway von selbst (Meldung
+im Ereignisprotokoll, die Seite lädt die Liste neu); ist die gewählte Karte wieder da, öffnet es sie neu – ohne Neustart.
+
 Darunter **Aufnahme** und **Wiedergabe** wählen, **Puffer** (80 ms) und **Mischpult beim Start setzen**.
+
+**🎚️ Aufnahme-Kanal:** *Mono-Mix* (beide Kanäle gemittelt), *Links* oder *Rechts*. Am Orange-Pi-Codec hängt das
+Funkgerät oft nur an einem Kanal – Mono-Mix kostet dann 6 dB und mischt Rauschen dazu. **🔍 Kanal erkennen** hört 3 s
+zu (bitte sprechen oder Squelch öffnen), vergleicht links und rechts und stellt den Kanal mit dem Ton ein; die Balken
+*L* und *R* unter dem Pegel zeigen beide Seiten live. Wirkt sofort.
+
+![Aufnahme-Kanal](screenshots/admin-audio-kanal.png)
 **💾 Soundkarte übernehmen** – ein Wechsel der Karte wirkt nach dem Neustart des Gateways (Hinweisbalken).
 
 **📊 Pegel live** – zwei Balken in dBFS (−60 … 0, grün bis −18, gelb bis −6, rot darüber): *Vom Funkgerät* mit
@@ -253,6 +266,16 @@ Spitzenmarke (hält 1,5 s, rot bei Übersteuerung) und – bei eingeschalteter V
 Soundkarte und einen Zähler für Übersteuerungen.
 
 ![Pegel live](screenshots/admin-audio-pegel.png)
+
+Darunter zwei **Schnellregler** für die Karte in Betrieb: **🎙️ Aufnahme-Lautstärke** (Codec: ADC Gain, CM108: Mic) und
+**🔈 Wiedergabe-Lautstärke** (Codec: Line Out, CM108: Speaker) – wirken beim Ziehen, mit dB-Anzeige, und werden gespeichert.
+
+**🎛️ Spektrum vom Funkgerät** – 64 Bänder von 0 bis 4 kHz (Mel-Skala, unten feiner), etwa achtmal pro Sekunde, mit
+Spitzenhaltung (1 s) und einem **Wasserfall** darunter, der die letzten Sekunden zeigt. Rot hinterlegt: unter 300 Hz
+(CTCSS und Brummen), grün: Sprache 300–3000 Hz. Oben rechts die **Spitzenfrequenz** – beim Testton vom zweiten Funkgerät
+auf wenige Hz genau. So sieht man beim Auspegeln sofort, ob CTCSS durchkommt, ob der Ton dumpf ist oder ob ein Brummen stört.
+
+![Spektrum](screenshots/admin-audio-spektrum.png)
 
 **🎚️ Mischpult** – das Mischpult der gewählten Karte wie `alsamixer`, nur im Browser: je Regler Aufnahme-Lautstärke,
 Wiedergabe-Lautstärke, Verstärkung, die Schalter *nimmt auf* / *an* und Auswahlfelder (z. B. *Line Out Source*). Die

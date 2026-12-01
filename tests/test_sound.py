@@ -257,6 +257,15 @@ def test_calibrate_record_and_tone():
         assert c.get("/api/admin/sound/level").json()["running"] is True
         t = np.arange(8000 * 8) / 8000
         speech = (np.sin(2 * np.pi * 700 * t) * 32768 * 10 ** (-32 / 20) * np.sqrt(2)).astype("<i2").tobytes()   # −32 dBFS RMS
+        # Kanal-Erkennung: im Vorführmodus hängt das Funkgerät links (wie am Orange-Pi-Codec), Mono-Mix kostet 6 dB
+        assert radio.audio.channel == "mix"
+        assert c.post("/api/admin/sound/channel-detect", json={"seconds": 1}).json()["ok"] is False     # Stille
+        radio.audio.feed(speech)
+        d = c.post("/api/admin/sound/channel-detect", json={"seconds": 2, "apply": True}).json()
+        assert d["ok"] and d["channel"] == "left" and d["applied"] and d["left"] - d["right"] > 30
+        assert radio.audio.channel == "left" and gw.db.load_config()["radio"]["capture_channel"] == "left"
+        lv = c.get("/api/admin/sound/level").json()
+        assert len(lv["spec"]) == 64 and len(lv["lr"]) == 2 and "cards_rev" in lv
         radio.audio.feed(speech)
         r = c.post("/api/admin/sound/calibrate", json={"seconds": 2}).json()
         assert r["ok"] and abs(r["rms"] + 32) < 1 and r["verdict"] == "zu leise"
@@ -267,6 +276,13 @@ def test_calibrate_record_and_tone():
         assert w.status_code == 200 and w.headers["content-type"] == "audio/wav"
         with wave.open(io.BytesIO(w.content)) as f:
             assert f.getframerate() == 8000 and f.getnchannels() == 1 and 6000 <= f.getnframes() <= 10000
+        # Testton ohne PTT: Spektrum zeigt die Frequenz (Schleife Ausgang → Eingang im Vorführmodus nachgestellt)
+        radio.audio.inq.clear()
+        radio.audio.feed((np.sin(2 * np.pi * 1234 * t[:8000]) * 8000).astype("<i2").tobytes())
+        import time as _t
+        _t.sleep(0.5)
+        hz = c.get("/api/admin/sound/level").json()["hz"]
+        assert hz is not None and abs(hz - 1234) < 8
         assert c.post("/api/admin/sound/tone", json={"seconds": 1, "ptt": False}).json()["ok"]
         assert radio.ptt is False and radio.audio.pending_ms() > 0
         radio.audio.clear()
@@ -282,3 +298,78 @@ def test_admin_menu_has_audio_page():
     js = (ROOT / "n8gateway/web/static/gateway.js").read_text()
     assert "sound: { title: '🔊 Audio'" in js and "'sa818', 'sound', 'vox'" in js
     assert "gateway-sound.js" in (ROOT / "n8gateway/web/templates/index.html").read_text()
+
+
+def test_autodetect_ranking():
+    dev = {"capture": [{"id": "plughw:CARD=Codec,DEV=0", "card": "Codec", "name": "H3 Audio Codec – x"},
+                       {"id": "plughw:CARD=Device,DEV=0", "card": "Device", "name": "USB Audio Device – y"}],
+           "playback": [{"id": "plughw:CARD=Codec,DEV=0", "card": "Codec", "name": "H3 Audio Codec – x"},
+                        {"id": "plughw:CARD=Device,DEV=0", "card": "Device", "name": "USB Audio Device – y"},
+                        {"id": "plughw:CARD=vc4hdmi,DEV=0", "card": "vc4hdmi", "name": "vc4-hdmi – z"}]}
+    cards = [{"card": "Codec", "name": "H3 Audio Codec", "kind": "h3codec", "icon": "🍊", "title": "Codec", "capture": True, "playback": True},
+             {"card": "Device", "name": "USB Audio Device", "kind": "cm108", "icon": "🎧", "title": "CM108", "capture": True, "playback": True},
+             {"card": "vc4hdmi", "name": "vc4-hdmi", "kind": "hdmi", "icon": "📺", "title": "HDMI", "capture": False, "playback": True}]
+    d = sound_api.autodetect(cards, dev)
+    assert d["card"] == "Device" and d["audio_in"] == "plughw:CARD=Device,DEV=0" and "vor H3 Audio Codec" in d["why"]
+    assert sound_api.autodetect(cards[2:], dev) is None                       # HDMI allein taugt nicht
+
+
+def test_channel_verdict_and_split():
+    from n8gateway.radio import audio_io
+    assert sound_api.channel_verdict([-20.0] * 50, [-75.0] * 50)["channel"] == "left"
+    assert sound_api.channel_verdict([-80.0] * 50, [-22.0] * 50)["channel"] == "right"
+    assert sound_api.channel_verdict([-20.0] * 50, [-21.0] * 50)["channel"] == "mix"
+    assert sound_api.channel_verdict([-80.0] * 50, [-80.0] * 50)["ok"] is False
+    st = np.array([1000, -3000] * 160, dtype="<i2").tobytes()
+    m, l, r = audio_io.split_channels(st, "right")
+    assert np.frombuffer(m, "<i2")[0] == -3000 and l < r
+    assert np.frombuffer(audio_io.split_channels(st, "mix")[0], "<i2")[0] == -1000
+
+
+def test_proc_cards(tmp_path):
+    from n8gateway.radio import audio_io
+    f = tmp_path / "cards"
+    f.write_text(" 0 [Codec          ]: H3_Audio_Codec - H3 Audio Codec\n                      H3 Audio Codec\n"
+                 " 1 [Device         ]: USB-Audio - USB Audio Device\n                      C-Media USB Audio Device at usb-1, full speed\n")
+    assert [c["card"] for c in audio_io.proc_cards(str(f))] == ["Codec", "Device"]
+    assert audio_io.proc_cards(str(tmp_path / "fehlt")) == []
+
+
+def test_hotplug_event_and_reopen():
+    """Karte abgezogen/eingesteckt: Meldung; ist die gewählte Karte wieder da und die Aufnahme tot, wird neu geöffnet."""
+    import asyncio
+    from n8gateway.radio import audio_io
+    events = []
+
+    class Router:
+        def event(self, lvl, txt):
+            events.append(txt)
+
+        def notify(self):
+            pass
+    p = RadioPort.__new__(RadioPort)
+    p.section = {"simulate": False, "audio_in": "plughw:CARD=Device,DEV=0", "audio_out": "plughw:CARD=Device,DEV=0"}
+    p.router, p.tx_state, p.cards_rev, p.reopen_at = Router(), "idle", 0, 0.0
+    p.cards_seen = [{"card": "Codec", "name": "H3 Audio Codec"}]
+
+    class Dead:
+        alive = False
+
+        def stop(self):
+            pass
+    p.audio = Dead()
+    opened = []
+
+    async def fake_open(loop, sim, quiet=False):
+        opened.append(True)
+        return True
+    p._open_audio = fake_open
+    p._update_state = lambda: None
+    orig = audio_io.proc_cards
+    audio_io.proc_cards = lambda: [{"card": "Codec", "name": "H3 Audio Codec"}, {"card": "Device", "name": "USB Audio Device"}]
+    try:
+        asyncio.run(p._watch_cards())
+    finally:
+        audio_io.proc_cards = orig
+    assert any("eingesteckt: USB Audio Device" in e for e in events) and p.cards_rev == 1
+    assert opened and any("wieder geöffnet" in e for e in events)

@@ -59,7 +59,13 @@ class RadioPort(Port):
         self.ptt = False
         self.level = -90.0
         self.peak, self.peak_at, self.clips, self.level_hold = -90.0, 0.0, 0, -90.0    # Spitzenwert (dBFS) und Übersteuerungen für die Audio-Seite
-        self.taps: list = []             # Abgriffe der Rohdaten (Einpegeln, Aufnahme-Test)
+        self.taps: list = []
+        self.cards_seen: list[dict] = []   # 🔌 Hotplug: zuletzt gesehene Soundkarten (/proc/asound/cards)
+        self.cards_rev = 0
+        self.reopen_at = 0.0
+        self.ch_levels = (-90.0, -90.0)   # Pegel links/rechts der Aufnahme (Kanal-Erkennung)
+        from ..audio.dsp import SpectrumMeter
+        self.spec = SpectrumMeter(bands=64, size=512, nfft=1024)   # 🎛️ Live-Spektrum der Aufnahme (Audio-Seite)             # Abgriffe der Rohdaten (Einpegeln, Aufnahme-Test)
         self.raw_since = 0.0
         self.ptt_off_at = 0.0
         self.ptt_on_at = 0.0
@@ -123,27 +129,59 @@ class RadioPort(Port):
         if self.sa.get("enabled") and self.sa.get("program_on_start", True) and not self.c.get("simulate"):
             await self.program_sa818()
         sim = bool(self.c.get("simulate"))
-        try:
-            if sim:
-                self.audio = audio_io.NullAudio(loop, self._on_frame)
-            else:
-                self.audio = audio_io.AlsaAudio(loop, self.c.get("audio_in", "default"), self.c.get("audio_out", "default"),
-                                                self._on_frame, int(self.c.get("audio_buffer_ms", 80)))
-            if self.c.get("set_mixer", True):
-                done = await asyncio.to_thread(self.apply_mixer)
-                if done:
-                    self.router.event("info", "Soundkarte: " + ", ".join(done))
-            self.audio.start()
-            self.audio_error = ""
-        except audio_io.AudioError as e:
-            self.audio_error = str(e)
-            self.router.event("warn", f"Funk: {e}")
+        await self._open_audio(loop, sim)
+        self.cards_seen = await asyncio.to_thread(audio_io.proc_cards)
         await self._open_ctl(log_it=True)
         self.last_ident = time.time()
         self.main_task = self.spawn(self._tick())
         if self.sa.get("enabled") and self.sa.get("rssi_poll", True) and not sim:
             self.spawn(self._rssi_loop())
         self._update_state()
+
+    async def _open_audio(self, loop: asyncio.AbstractEventLoop, sim: bool, quiet: bool = False) -> bool:
+        try:
+            if sim:
+                self.audio = audio_io.NullAudio(loop, self._on_frame)
+            else:
+                self.audio = audio_io.AlsaAudio(loop, self.c.get("audio_in", "default"), self.c.get("audio_out", "default"),
+                                                self._on_frame, int(self.c.get("audio_buffer_ms", 80)))
+            self.audio.channel = self.c.get("capture_channel", "mix") if self.c.get("capture_channel") in audio_io.CHANNELS else "mix"
+            if self.c.get("set_mixer", True):
+                done = await asyncio.to_thread(self.apply_mixer)
+                if done:
+                    self.router.event("info", "Soundkarte: " + ", ".join(done))
+            self.audio.start()
+            self.audio_error = ""
+            return True
+        except audio_io.AudioError as e:
+            self.audio_error = str(e)
+            if not quiet:
+                self.router.event("warn", f"Funk: {e}")
+            return False
+
+    async def _watch_cards(self) -> None:
+        """🔌 Hotplug: Soundkarten ein-/ausgesteckt? Meldung, und die gewählte Karte wird von selbst wieder geöffnet."""
+        cards = await asyncio.to_thread(audio_io.proc_cards)
+        old = {c["card"]: c for c in self.cards_seen}
+        new = {c["card"]: c for c in cards}
+        if set(old) != set(new):
+            for k in set(new) - set(old):
+                self.router.event("info", f"🔌 Soundkarte eingesteckt: {new[k]['name']} ({k})")
+            for k in set(old) - set(new):
+                self.router.event("warn", f"🔌 Soundkarte abgezogen: {old[k]['name']} ({k})")
+            self.cards_seen = cards
+            self.cards_rev += 1
+            self.router.notify()
+        if self.c.get("simulate") or self.tx_state != "idle":
+            return
+        want = {audio_io.card_of(self.c.get(k, "")) for k in ("audio_in", "audio_out")} - {""}
+        present = want <= set(new) if new else True       # ohne /proc/asound (Tests) nichts erzwingen
+        if self.audio and not self.audio.alive and present and time.time() - self.reopen_at > 10:
+            self.reopen_at = time.time()
+            self.audio.stop()
+            if await self._open_audio(asyncio.get_running_loop(), False, quiet=True):
+                self.router.event("info", "🔌 Soundkarte wieder geöffnet")
+                self._update_state()
 
     def apply_mixer(self) -> list[str]:
         """🔊 Mischpult beim Start: gespeicherte Regler aus dem Webinterface (Audio-Seite) – sonst die einfachen Pegel in %."""
@@ -410,7 +448,9 @@ class RadioPort(Port):
     # ------------------------------------------------------------ Squelch (Funkgerät empfängt → nach FRN)
     def _on_frame(self, frame: bytes) -> None:
         self.level = level_dbfs(frame)
-        self.level_hold = max(self.level_hold, self.level)     # höchster Pegel seit der letzten Abfrage (Audio-Seite)
+        self.level_hold = max(self.level_hold, self.level)
+        self.spec.push(frame)
+        self.ch_levels = getattr(self.audio, "ch_lv", (self.level, self.level))     # höchster Pegel seit der letzten Abfrage (Audio-Seite)
         pk = peak_dbfs(frame)
         if pk >= self.peak or time.monotonic() - self.peak_at > 1.5:   # Spitze hält 1,5 s
             self.peak, self.peak_at = pk, time.monotonic()
@@ -469,6 +509,7 @@ class RadioPort(Port):
             if now - last_state > 2:
                 last_state = now
                 self._update_state()
+                await self._watch_cards()
 
     def _ident_check(self, now: float) -> None:
         if not self.c.get("ident_enabled") or not self.online:

@@ -19,7 +19,7 @@ from ..radio import audio_io, mixer
 
 # Diese Werte wirken sofort (die Funkseite liest sie bei jedem Rahmen), der Rest nach einem Neustart
 LIVE_KEYS = {"rx_gain_db": float, "tx_gain_db": float, "vox": bool, "vox_db": float, "vox_attack_ms": int, "vox_hang_ms": int,
-             "set_mixer": bool, "level_target_dbfs": float}
+             "set_mixer": bool, "level_target_dbfs": float, "capture_channel": str}
 RESTART_KEYS = {"audio_in": str, "audio_out": str, "audio_buffer_ms": int}
 LIMITS = {"rx_gain_db": (-30, 30), "tx_gain_db": (-30, 30), "vox_db": (-60, -10), "vox_attack_ms": (0, 2000), "vox_hang_ms": (0, 10000),
           "audio_buffer_ms": (40, 1000), "level_target_dbfs": (-40, -6)}
@@ -46,6 +46,55 @@ def list_cards(simulate: bool) -> dict:
                                        "capture": False, "playback": False})
             c[k] = True
     return {"devices": dev, "cards": list(cards.values())}
+
+
+RANK = {"cm108": 50, "h3codec": 40, "usb": 30, "other": 10, "rpi": 0, "hdmi": -50}
+
+
+def autodetect(cards: list[dict], devices: dict) -> dict | None:
+    """🔍 Beste Karte fürs Funkgerät: kann aufnehmen und wiedergeben, CM108 vor Orange-Pi-Codec vor anderen USB-Karten;
+    HDMI und der Kopfhörerausgang des Raspberry Pi nie für die Aufnahme."""
+    full = sorted((c for c in cards if c["capture"] and c["playback"] and RANK.get(c["kind"], 0) > 0),
+                  key=lambda c: -RANK.get(c["kind"], 0))
+    if not full:
+        return None
+    best = full[0]
+    pick = lambda kind: next((d["id"] for d in devices[kind] if d.get("card") == best["card"]), "")  # noqa: E731
+    why = f"{best['icon']} {best['name']} – {best['title']}, nimmt auf und gibt wieder"
+    if len(full) > 1:
+        why += f" (vor {', '.join(c['name'] for c in full[1:])})"
+    return {"card": best["card"], "audio_in": pick("capture"), "audio_out": pick("playback"), "why": why}
+
+
+def dominant_hz(spec) -> float | None:  # noqa: ANN001
+    """Stärkste Frequenz (60 Hz … 3,9 kHz) mit Parabel-Interpolation – bei einem Testton genau auf ein paar Hz."""
+    import numpy as np
+    x = np.fft.rfft(spec.buf * spec.win, spec.nfft)
+    pw = x.real * x.real + x.imag * x.imag
+    f = np.fft.rfftfreq(spec.nfft, 1.0 / spec.rate)
+    lo, hi = int(np.searchsorted(f, 60)), int(np.searchsorted(f, 3900))
+    if hi <= lo + 2:
+        return None
+    i = lo + int(np.argmax(pw[lo:hi]))
+    a, b, c = (math.log(max(float(pw[j]), 1e-12)) for j in (i - 1, i, i + 1))
+    d = 0.5 * (a - c) / (a - 2 * b + c) if (a - 2 * b + c) != 0 else 0.0
+    return round(float(f[i] + d * (f[1] - f[0])), 1)
+
+
+def channel_verdict(left: list[float], right: list[float], gate: float = -55.0) -> dict:
+    """🔍 Kanal-Erkennung: Leistungsmittel je Seite; 10 dB Unterschied = das Funkgerät hängt an einem Kanal."""
+    def avg(v: list[float]) -> float:
+        return 10 * math.log10(sum(10 ** (x / 10) for x in v) / len(v)) if v else -90.0
+    lv, rv = avg(left), avg(right)
+    if max(lv, rv) < gate:
+        return {"ok": False, "left": round(lv, 1), "right": round(rv, 1),
+                "message": "Kein Ton auf beiden Kanälen – Squelch offen? Während der Erkennung bitte sprechen oder Testsignal geben."}
+    diff = lv - rv
+    ch = "left" if diff > 10 else ("right" if diff < -10 else "mix")
+    txt = {"left": "Das Funkgerät hängt am linken Kanal – rechts ist nur Rauschen.",
+           "right": "Das Funkgerät hängt am rechten Kanal – links ist nur Rauschen.",
+           "mix": "Beide Kanäle tragen den Ton (Mono-Karte oder beide belegt) – Mono-Mix ist richtig."}[ch]
+    return {"ok": True, "left": round(lv, 1), "right": round(rv, 1), "diff": round(diff, 1), "channel": ch, "message": txt}
 
 
 def wav_bytes(pcm: bytes, rate: int = 8000) -> bytes:
@@ -116,7 +165,8 @@ def register(app: FastAPI, gw, require_admin) -> None:  # noqa: ANN001, C901
             c["saved"] = c["id"] in saved
         ctls.sort(key=lambda c: (not c["main"], c["name"].lower()))
         cap = mixer.capture_main(ctls, kind)
-        return {"card": card, "kind": kind, **{f: mixer.KINDS[kind][f] for f in ("title", "icon", "hint")}, "controls": ctls,
+        pb = mixer.playback_main(ctls, kind)
+        return {"playback_main": pb["id"] if pb else None, "card": card, "kind": kind, **{f: mixer.KINDS[kind][f] for f in ("title", "icon", "hint")}, "controls": ctls,
                 "warnings": mixer.warnings(kind, ctls), "saved": len(saved), "capture_main": cap["id"] if cap else None,
                 "recommended": [cid for cid, _ in mixer.recommended(kind)]}
 
@@ -144,6 +194,10 @@ def register(app: FastAPI, gw, require_admin) -> None:  # noqa: ANN001, C901
     async def sound_get(_: str = Depends(require_admin)) -> dict:
         info = await asyncio.to_thread(list_cards, sim())
         c = rc()
+        info["detected"] = autodetect(info["cards"], info["devices"])
+        p = gw.router.ports.get("radio")
+        info["cards_rev"] = getattr(p, "cards_rev", 0)
+        info["spec_edges"] = p.spec.edges if p is not None else []
         keys = {**LIVE_KEYS, **RESTART_KEYS}
         return {**info, "config": {k: c.get(k) for k in keys}, "in_use": cards_in_use(), "simulate": sim(),
                 "amixer": mixer.AlsaMixer.available() or sim(), "saved_cards": sorted((c.get("mixer_saved") or {}).keys()),
@@ -164,6 +218,10 @@ def register(app: FastAPI, gw, require_admin) -> None:  # noqa: ANN001, C901
                     lo, hi = LIMITS.get(k, (None, None))
                     if lo is not None and not lo <= v <= hi:
                         raise HTTPException(400, f"{k}: erlaubt {lo} … {hi}")
+                elif k == "capture_channel":
+                    v = str(v or "mix")
+                    if v not in audio_io.CHANNELS:
+                        raise HTTPException(400, "capture_channel: mix, left oder right")
                 else:
                     v = str(v or "").strip() or "default"
             except (TypeError, ValueError):
@@ -172,6 +230,9 @@ def register(app: FastAPI, gw, require_admin) -> None:  # noqa: ANN001, C901
         restart = any(k in vals and vals[k] != rc().get(k) for k in RESTART_KEYS)
         db.save_section("radio", vals)
         rc().update(vals)                    # Pegel und VOX sofort – die Funkseite liest dasselbe Wörterbuch
+        p = gw.router.ports.get("radio")
+        if "capture_channel" in vals and p is not None and p.audio is not None:
+            p.audio.channel = vals["capture_channel"]
         gw.router.event("info", f"Audio-Einstellungen gespeichert von {user}" + (" – Soundkarte nach Neustart" if restart else ""))
         gw.router.notify()
         return {"ok": True, "restart_required": restart}
@@ -243,9 +304,11 @@ def register(app: FastAPI, gw, require_admin) -> None:  # noqa: ANN001, C901
         return {"running": bool(a and a.alive), "in": round(lv, 1), "peak": round(p.peak, 1), "clips": p.clips,
                 "out": round(getattr(a, "out_level", -90.0) if a else -90.0, 1), "cos": p.cos, "cos_raw": p.cos_raw, "ptt": p.ptt,
                 "uses_vox": p.uses_vox, "vox_db": float(rc().get("vox_db", -38)), "tx_state": p.tx_state,
-                "error": (a.error if a else "") or p.audio_error, "pending_ms": a.pending_ms() if a else 0}
+                "error": (a.error if a else "") or p.audio_error, "pending_ms": a.pending_ms() if a else 0,
+                "lr": [round(x, 1) for x in p.ch_levels], "channel": getattr(a, "channel", "mix") if a else "mix",
+                "spec": p.spec.bands(), "hz": dominant_hz(p.spec) if p.level > -60 else None, "cards_rev": p.cards_rev}
 
-    async def capture(seconds: float, want_pcm: bool) -> tuple[list[float], list[float], bytes]:
+    async def capture(seconds: float, want_pcm: bool, each=None) -> tuple[list[float], list[float], bytes]:  # noqa: ANN001
         p = port()
         if not p.audio or not p.audio.alive:
             raise HTTPException(409, "Soundkarte ist nicht geöffnet – " + (p.audio_error or "Funkseite prüfen"))
@@ -259,6 +322,8 @@ def register(app: FastAPI, gw, require_admin) -> None:  # noqa: ANN001, C901
             peaks.append(peak_dbfs(frame))
             if want_pcm:
                 chunks.append(frame)
+            if each is not None:
+                each()
         p.taps.append(tap)
         try:
             await asyncio.sleep(seconds)
@@ -302,6 +367,40 @@ def register(app: FastAPI, gw, require_admin) -> None:  # noqa: ANN001, C901
         res["suggest"] = sug
         gw.router.event("info", f"Audio: eingepegelt von {user} – Sprache {res['rms']} dBFS, Spitze {res['peak']} dBFS ({res['verdict']})")
         return res
+
+    @app.post("/api/admin/sound/channel-detect")
+    async def sound_channel_detect(data: dict = Body(...), user: str = Depends(require_admin)) -> dict:
+        secs = max(1.0, min(10.0, float(data.get("seconds", 3) or 3)))
+        p = port()
+        left: list[float] = []
+        right: list[float] = []
+        await capture(secs, False, lambda: (left.append(p.ch_levels[0]), right.append(p.ch_levels[1])))
+        res = channel_verdict(left, right)
+        res["current"] = rc().get("capture_channel", "mix")
+        if res["ok"] and data.get("apply") and res["channel"] != res["current"]:
+            db.save_section("radio", {"capture_channel": res["channel"]})
+            rc()["capture_channel"] = res["channel"]
+            if p.audio is not None:
+                p.audio.channel = res["channel"]
+            res["applied"] = True
+            gw.router.event("info", f"Audio: Aufnahme-Kanal automatisch auf {res['channel']} gestellt von {user}")
+        return res
+
+    @app.post("/api/admin/sound/autodetect")
+    async def sound_autodetect(data: dict = Body(...), user: str = Depends(require_admin)) -> dict:
+        info = await asyncio.to_thread(list_cards, sim())
+        det = autodetect(info["cards"], info["devices"])
+        if det is None:
+            raise HTTPException(404, "Keine Soundkarte gefunden, die aufnehmen und wiedergeben kann – USB-Soundkarte (CM108) anstecken "
+                                     "oder beim Orange Pi den analogen Codec einschalten")
+        if data.get("apply"):
+            vals = {"audio_in": det["audio_in"], "audio_out": det["audio_out"]}
+            restart = any(vals[k] != rc().get(k) for k in vals)
+            db.save_section("radio", vals)
+            rc().update(vals)
+            gw.router.event("info", f"Audio: Soundkarte automatisch gewählt ({det['card']}) von {user}")
+            det["restart_required"] = restart
+        return det
 
     @app.post("/api/admin/sound/record")
     async def sound_record(data: dict = Body(...), _: str = Depends(require_admin)) -> Response:

@@ -2,6 +2,54 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [0.8.0] – 2026-12-01
+
+### 🔍 Audio: automatische Erkennung, Aufnahme-Kanal, Schnellregler und Live-Spektrum – sauber auspegeln
+
+![Spektrum](docs/screenshots/admin-audio-spektrum.png)
+
+Ausbau der Seite **⚙️ Admin → 📡 Betrieb → 🔊 Audio** aus 0.7.0, damit das Auspegeln wirklich sauber geht.
+
+**🔍 Automatische Hardware-Erkennung**
+- Das Gateway sucht die **beste Karte fürs Funkgerät**: Sie muss aufnehmen und wiedergeben können. Die Reihenfolge ist
+  CM108, dann Orange-Pi-Codec, dann andere USB-Karten. HDMI und der Kopfhörerausgang des Raspberry Pi werden nie gewählt.
+- Steht noch „default“ oder fehlt die eingestellte Karte, zeigt die Seite den Vorschlag mit **✔ Diese Karte verwenden**.
+  **🔍 Automatisch wählen** geht jederzeit.
+- **🔌 Hotplug:** Ein- und Ausstecken wird alle 2 s erkannt. Es gibt eine Meldung im Ereignisprotokoll, und die Audio-Seite
+  lädt ihre Liste neu. Ist die gewählte Karte wieder da und die Aufnahme abgerissen, öffnet das Gateway sie **von selbst
+  neu**, ohne Neustart (höchstens alle 10 s).
+
+**🎚️ Aufnahme-Kanal wählen und erkennen**
+- Neu: **Mono-Mix**, **Links** oder **Rechts**. Wirkt sofort und wird gespeichert (`radio.capture_channel`).
+- Hintergrund: Am Orange-Pi-Codec hängt das Funkgerät oft nur an einem Kanal. Der bisherige Mono-Mix kostete dann 6 dB
+  und mischte das Rauschen des leeren Kanals dazu.
+- **🔍 Kanal erkennen** hört 3 s zu, vergleicht links und rechts (10 dB Unterschied = ein Kanal) und stellt den Kanal mit
+  dem Ton ein. Die Balken **L** und **R** unter dem Pegel zeigen beide Seiten live.
+
+![Aufnahme-Kanal](docs/screenshots/admin-audio-kanal.png)
+
+**🎚️ Schnellregler**
+- Unter dem Pegel liegen **Aufnahme-** und **Wiedergabe-Lautstärke** der Karte in Betrieb (Codec: ADC Gain / Line Out,
+  CM108: Mic / Speaker).
+- Sie wirken schon beim Ziehen, zeigen dB an und werden gespeichert. So siehst du Regler und Pegel gleichzeitig.
+
+**🎛️ Live-Spektrum mit Wasserfall**
+- 64 Bänder von 0 bis 4 kHz, etwa achtmal pro Sekunde, mit Spitzenhaltung (1 s) und einem **Wasserfall** der letzten
+  Sekunden.
+- CTCSS/Brummen (< 300 Hz) und der Sprachbereich (300–3000 Hz) sind farbig hinterlegt.
+- Die **Spitzenfrequenz** wird auf wenige Hz genau angezeigt (FFT mit Parabel-Interpolation), ideal mit einem Testton.
+
+**🧩 Technik**
+- `arecord` nimmt immer zweikanalig auf; `audio_io.split_channels()` und `audio_io.proc_cards()` sind neu.
+- Neu in `RadioPort`: `_watch_cards()` und `_open_audio()`.
+- Neue Routen: `POST /api/admin/sound/autodetect` und `POST /api/admin/sound/channel-detect`.
+- `GET /api/admin/sound/level` liefert jetzt auch Spektrum, Pegel links/rechts, Spitzenfrequenz und `cards_rev`.
+- Im Vorführmodus hängt das Funkgerät wie beim VoltNode am linken Kanal.
+- Tests: `tests/test_sound.py` hat jetzt 25 Prüfungen, neu sind Erkennung, Kanal, Hotplug, Spektrum und Spitzenfrequenz.
+
+**📖 Doku**
+- Handbuch (Audio), Anleitung in 9 Sprachen (Schritt 11), Fehlersuche und Technik sind ergänzt, die Screenshots neu.
+
 ## [0.7.0] – 2026-12-01
 
 ### 🔊 Audio-Einstellungen direkt im Webinterface – Soundkarte, Mischpult, Pegel live, Einpegeln, Aufnahme- und Testton

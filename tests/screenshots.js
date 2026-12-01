@@ -65,6 +65,11 @@ async function shot(ctx, file, url, png) {   // Display-Vorschau direkt als Bild
     await page.screenshot({ path: path.join(OUT, 'admin-audio.png'), fullPage: true });
     const mx2 = await page.$('#sndMixer'); if (mx2) await mx2.evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 200)); if (mx2) await mx2.screenshot({ path: path.join(OUT, 'admin-audio-mischpult.png') });
     const cal = await page.$('#sndCal'); if (cal) { await cal.evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 400)); const box = await cal.evaluateHandle(e => e.closest('.snd-box')); await box.asElement().screenshot({ path: path.join(OUT, 'admin-audio-einpegeln.png') }); }
+    const sp = await page.$('.snd-spec'); if (sp) await sp.evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 420));
+    await waitLive(page, 'Funk'); await sleep(300);
+    if (sp) await sp.screenshot({ path: path.join(OUT, 'admin-audio-spektrum.png') });
+    await waitLive(page, 'Funk'); await page.click('#sndChDet'); await sleep(3800);
+    const kb = await page.$('#snd_ch'); if (kb) { const f = await kb.evaluateHandle(e => e.closest('.form')); await f.asElement().evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 200)); await sleep(300); await f.asElement().screenshot({ path: path.join(OUT, 'admin-audio-kanal.png') }); }
     await waitLive(page, 'Funk');
     const m = await page.$('.snd-meters'); if (m) { await m.evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 300)); await sleep(300); } if (m) await m.screenshot({ path: path.join(OUT, 'admin-audio-pegel.png') });
     await b.close(); return;

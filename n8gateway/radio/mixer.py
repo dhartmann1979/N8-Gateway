@@ -434,3 +434,15 @@ def warnings(kind: str, ctls: list[dict]) -> list[str]:
         if on("DAC,0", "pswitch") is False:
             w.append("„DAC“ ist stumm – es kommt kein Ton zum Funkgerät.")
     return w
+
+
+def playback_main(ctls: list[dict], kind: str) -> dict | None:
+    """Der Regler für die Lautstärke zum Funkgerät (CM108: Speaker, Codec: Line Out, Raspberry Pi: PCM)."""
+    pref = {"cm108": ["Speaker,0", "PCM,0"], "usb": ["Speaker,0", "PCM,0", "Headphone,0"], "h3codec": ["Line Out,0", "DAC,0"],
+            "rpi": ["PCM,0", "Headphone,0"]}.get(kind, ["Master,0", "PCM,0", "Speaker,0"])
+    by = {c["id"]: c for c in ctls}
+    for cid in pref:
+        c = by.get(cid)
+        if c and c.get("pvol") and not c["pvol"].get("generic"):
+            return c
+    return next((c for c in ctls if c.get("pvol") and not c["pvol"].get("generic") and not c.get("cvol")), None)
