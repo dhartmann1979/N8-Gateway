@@ -31,9 +31,9 @@ if [[ "${1:-}" == "--auto" ]]; then AUTO=1; shift; fi
 UDEV_RULES=/etc/udev/rules.d/99-n8gateway.rules
 STEPS=8
 # Gruppen für die Funk-Hardware (werden angelegt, falls das System sie nicht kennt)
-HW_GROUPS="dialout audio gpio i2c spi plugdev"
+HW_GROUPS="dialout audio gpio i2c spi plugdev video"
 declare -A HW_WHY=([dialout]="SA818 / Serial-PTT" [audio]="Soundkarte / CM108" [gpio]="PTT/Squelch über GPIO"
-                   [i2c]="I2C-OLED" [spi]="SPI-Display" [plugdev]="CM108-Taster (hidraw)")
+                   [i2c]="I2C-OLED / Zeichen-LCD" [spi]="SPI-Display" [plugdev]="CM108-Taster (hidraw)" [video]="Framebuffer-Display (HDMI/DSI/SPI)")
 
 # ---------------------------------------------------------------- Ausgabe
 if [[ -t 1 ]]; then

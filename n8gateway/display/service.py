@@ -51,11 +51,18 @@ class GpioShim:
 
     def output(self, pin, value) -> None:  # noqa: ANN001
         for p in (pin if isinstance(pin, (list, tuple)) else [pin]):
+            if p is None:                                   # kein Hintergrundlicht-Pin – luma schaltet trotzdem „an“
+                continue
             ln = self.lines.get(int(p))
             if ln:
                 ln.set(bool(value))
 
-    def cleanup(self, *_a) -> None:  # noqa: ANN002
+    def cleanup(self, *a) -> None:  # noqa: ANN002
+        if a and a[0] is not None and int(a[0]) in self.lines:      # luma räumt einzelne Pins auf
+            self.lines.pop(int(a[0])).close()
+            return
+        if a:
+            return
         for ln in self.lines.values():
             ln.close()
         self.lines.clear()
@@ -65,12 +72,50 @@ class GpioShim:
         raise RuntimeError("PWM nicht verfügbar")
 
 
+OLED_DRIVERS = ("ssd1306", "sh1106", "ssd1305", "ssd1309", "ch1115", "sh1107", "ssd1327", "ssd1325", "ssd1322", "ssd1362",
+                "ssd1331", "ssd1351")
+FIXED_SIZE = ("pcd8544", "st7567", "uc1701x")            # luma kennt nur eine Größe, Breite/Höhe nicht übergeben
+NATIVE_PORTRAIT = {"ili9486": (320, 480)}                # luma kann nur hochkant – für quer um 90° drehen
+
+
+def _addr(v) -> int:  # noqa: ANN001
+    try:
+        return int(str(v), 16) if isinstance(v, str) else int(v)
+    except ValueError:
+        raise RuntimeError(f"I2C-Adresse „{v}“ ungültig (z. B. 0x3C oder 0x27)") from None
+
+
+def _st7789_offset(dev, h_off: int, v_off: int) -> None:  # noqa: ANN001
+    """luma.lcd st7789 kennt keinen Versatz – 1,14″/1,69″/1,9″-Panels brauchen ihn (Bild liegt sonst daneben)."""
+    if not (h_off or v_off):
+        return
+    orig = dev.set_window
+
+    def set_window(x1: int, y1: int, x2: int, y2: int) -> None:
+        orig(x1 + h_off, y1 + v_off, x2 + h_off, y2 + v_off)
+    dev.set_window = set_window
+
+
 def open_device(o: dict):  # noqa: ANN201, C901
-    """luma-Gerät nach den Einstellungen ``display`` öffnen (wirft eine Ausnahme mit Klartext)."""
+    """Display nach den Einstellungen ``display`` öffnen (wirft eine Ausnahme mit Klartext).
+
+    Zeichen-LCD → ``charlcd.CharLcd``, Framebuffer → ``fbdev.FbDevice``, alles andere über luma.oled/luma.lcd."""
     drv = o.get("driver", "ssd1306")
     info = render.DRIVERS.get(drv)
     if not info:
         raise RuntimeError(f"Unbekannter Treiber {drv}")
+    if drv == "hd44780":
+        from .charlcd import CharLcd
+        try:
+            return CharLcd(int(o.get("i2c_port", 1)), _addr(o.get("i2c_address", "0x27")), int(o.get("width", 16)),
+                           int(o.get("height", 2)), backlight_low=o.get("backlight_active", "high") == "low")
+        except FileNotFoundError:
+            raise RuntimeError(f"/dev/i2c-{o.get('i2c_port', 1)} fehlt – I2C eingeschaltet?") from None
+        except PermissionError:
+            raise RuntimeError(f"/dev/i2c-{o.get('i2c_port', 1)}: keine Berechtigung – Gruppe „i2c“?") from None
+    if drv == "fbdev":
+        from .fbdev import FbDevice
+        return FbDevice(o.get("fb_device", "/dev/fb0") or "/dev/fb0", int(o.get("rotate", 0)))
     try:
         from luma.core.interface.serial import i2c, spi
     except ImportError:
@@ -78,11 +123,7 @@ def open_device(o: dict):  # noqa: ANN201, C901
     bus = o.get("bus", "i2c") if "i2c" in info["bus"] else "spi"
     shim = None
     if bus == "i2c":
-        addr = o.get("i2c_address", "0x3C")
-        try:
-            addr = int(str(addr), 16) if isinstance(addr, str) else int(addr)
-        except ValueError:
-            raise RuntimeError(f"I2C-Adresse „{o.get('i2c_address')}“ ungültig (z. B. 0x3C)") from None
+        addr = _addr(o.get("i2c_address", "0x3C"))
         try:
             serial = i2c(port=int(o.get("i2c_port", 1)), address=addr)
         except Exception as e:  # noqa: BLE001
@@ -97,9 +138,13 @@ def open_device(o: dict):  # noqa: ANN201, C901
             shim.cleanup()
             raise RuntimeError(f"SPI {o.get('spi_port', 0)}.{o.get('spi_device', 0)}: {e} – SPI eingeschaltet, Gruppe „spi“?") from None
     w, h, rot = int(o.get("width", 128)), int(o.get("height", 64)), int(o.get("rotate", 0)) % 4
+    if drv in NATIVE_PORTRAIT and (w, h) == NATIVE_PORTRAIT[drv][::-1]:
+        w, h, rot = h, w, (rot + 1) % 4
     kw: dict = {"width": w, "height": h, "rotate": rot}
+    if drv in FIXED_SIZE:
+        kw = {"rotate": rot}
     try:
-        if drv in ("ssd1306", "sh1106", "ssd1309", "sh1107", "ssd1327", "ssd1322", "ssd1331", "ssd1351"):
+        if drv in OLED_DRIVERS:
             import luma.oled.device as dev
             if drv == "ssd1351":
                 kw["bgr"] = bool(o.get("bgr"))
@@ -108,8 +153,10 @@ def open_device(o: dict):  # noqa: ANN201, C901
             import luma.lcd.device as dev
             bl = int(o.get("gpio_backlight", -1))
             kw.update(h_offset=int(o.get("h_offset", 0)), v_offset=int(o.get("v_offset", 0)), bgr=bool(o.get("bgr")))
-            if drv not in ("st7735",):
+            if drv not in ("st7735", "ili9341", "ili9486", "ili9488"):
                 kw.pop("h_offset"), kw.pop("v_offset")
+            if drv in FIXED_SIZE + ("st7789",):
+                kw.pop("bgr", None)
             if bl >= 0:
                 kw.update(gpio=shim, gpio_LIGHT=bl, active_low=o.get("backlight_active", "high") == "low")
             else:
@@ -120,9 +167,11 @@ def open_device(o: dict):  # noqa: ANN201, C901
                 for k in ("bgr", "h_offset", "v_offset"):
                     kw.pop(k, None)
                 d = getattr(dev, drv)(serial, **kw)
+            if drv == "st7789":
+                _st7789_offset(d, int(o.get("h_offset", 0)), int(o.get("v_offset", 0)))
             if o.get("invert_lcd"):
                 try:
-                    d.command(0x21)
+                    d.command(0x20 if drv == "st7789" else 0x21)   # luma schaltet beim ST7789 schon ein → hier aus
                 except Exception:  # noqa: BLE001
                     pass
     except Exception as e:  # noqa: BLE001
@@ -191,9 +240,12 @@ class DisplayService:
         if now - self.ip_t > 30:
             self.ip, self.ip_t = local_ip(), now
         lh = None
+        recent: list = []
         try:
-            rows = r.db.lh_recent(1)
+            rows = r.db.lh_recent(8)
             lh = rows[0] if rows else None
+            recent = [{"call": e.get("callsign") or e.get("name") or "?", "dir": "rx" if e.get("source") == "radio" else "tx",
+                       "ts": e.get("ts_end") or e.get("ts_start")} for e in rows]
         except Exception:  # noqa: BLE001
             pass
         rs = (radio.sa_state or {}).get("rssi") if radio is not None and radio.sa.get("enabled") else None
@@ -203,12 +255,16 @@ class DisplayService:
                 "callsign": (r.cfg.get("frn", {}).get("callsign") or "").upper(), "ip": self.ip,
                 "rssi_txt": f"RSSI {rs}" if rs is not None else "",
                 "last": (lh or {}).get("callsign") or (lh or {}).get("name") or "", "last_ts": (lh or {}).get("ts_end") or (lh or {}).get("ts_start"),
-                "idle_s": now - self.last_busy, "tx_name": radio.tx_talker.short() if radio is not None and radio.tx_talker else ""}
+                "idle_s": now - self.last_busy, "lh": recent, "tx_name": radio.tx_talker.short() if radio is not None and radio.tx_talker else ""}
 
     def image(self, opt: dict | None = None, scale: int = 1) -> bytes:
         o = dict(self.o, **(opt or {}))
-        st = self.state_for()
-        if o.pop("_scene", "") == "idle":         # Vorschau „Ruhe“ im Stil-Editor
+        scene = o.pop("_scene", "")
+        if scene.startswith("demo"):              # Beispielbilder/Galerie: feste Beispieldaten statt Live-Zustand
+            st = render.demo_state(scene[5:] or "rx")
+        else:
+            st = self.state_for()
+        if scene == "idle":                       # Vorschau „Ruhe“ im Stil-Editor
             st.update(talker=None, rx=False, tx=False, level=-90.0, peak=-90.0, history=[], idle_s=max(st["idle_s"], 600.0))
         o["_shift"] = int(time.time() // 60) % 4 if o.get("pixel_shift", True) else 0
         return render.preview_png(st, o, scale)
@@ -280,8 +336,11 @@ class DisplayService:
                             self.hidden = False
                         self._apply_contrast(int(o.get("dim_contrast", 20)) if dim_after and idle > dim_after else int(o.get("contrast", 200)))
                         oo = dict(o, _shift=int(time.time() // 60) % 4 if o.get("pixel_shift", True) else 0)
-                        img = render.render(st, oo, self.dev.size, self.dev.mode)
-                        await asyncio.to_thread(self.dev.display, img)
+                        if self.dev.mode == "char":
+                            await asyncio.to_thread(self.dev.show_lines, render.char_lines(st, oo))
+                        else:
+                            img = render.render(st, oo, self.dev.size, self.dev.mode)
+                            await asyncio.to_thread(self.dev.display, img)
                         self.frames += 1
                 except Exception as e:  # noqa: BLE001
                     if time.time() - last_err > 60:
@@ -289,7 +348,8 @@ class DisplayService:
                         self.error = f"Zeichnen: {e}"
                         self.router.event("warn", f"Display: {e}")
             busy = st["talker"] or st["tx"] or st["rx"]
-            await asyncio.sleep(1 / max(1, min(20, int(o.get("fps", 8)))) if busy else 0.5)
+            fps = max(1, min(4 if o.get("driver") == "hd44780" else 20, int(o.get("fps", 8))))
+            await asyncio.sleep(1 / fps if busy else 0.5)
 
     def info(self) -> dict:
         o = self.o
@@ -297,8 +357,11 @@ class DisplayService:
                 "driver": o.get("driver"), "size": f"{o.get('width')}×{o.get('height')}", "hidden": self.hidden}
 
 
-def detect_i2c(port: int) -> list[str]:
-    """Adressen am I2C-Bus (wie i2cdetect) – nur die üblichen Display-Adressen 0x3C/0x3D, mit SMBus-Quick-Read."""
+I2C_DISPLAY_ADDRS = (0x3C, 0x3D) + tuple(range(0x20, 0x28)) + tuple(range(0x38, 0x40))   # OLED · PCF8574 · PCF8574A
+
+
+def detect_i2c(port: int, addrs: tuple = I2C_DISPLAY_ADDRS) -> list[str]:
+    """Adressen am I2C-Bus (wie i2cdetect) – nur Display-Adressen: OLED 0x3C/0x3D, Zeichen-LCD-Adapter 0x20–0x27/0x38–0x3F."""
     found = []
     try:
         import fcntl
@@ -307,7 +370,7 @@ def detect_i2c(port: int) -> list[str]:
     except OSError:
         return found
     try:
-        for addr in (0x3C, 0x3D):
+        for addr in addrs:
             try:
                 fcntl.ioctl(fd, 0x0703, addr)                 # I2C_SLAVE
                 os.read(fd, 1)

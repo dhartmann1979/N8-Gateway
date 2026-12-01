@@ -649,6 +649,7 @@ const SCHEMA = {
   leds: { title: '💡 Status-LEDs', custom: renderLeds },
   'disp-hw': { title: '🔌 Hardware', custom: renderDisplayHw },
   'disp-style': { title: '🎨 Stil & Optik', custom: renderDisplayStyle },
+  'disp-gallery': { title: '🖼️ Beispiele & Größen', custom: renderDisplayGallery },
   appearance: { title: '🎨 Aussehen', custom: renderAppearance },
   legal: { title: '⚖️ Impressum & Datenschutz', custom: () => { const el = $('#adminBody'); el.classList.remove('card');
     return N8Legal.view(el, { req: legalReq, toast: m => toast(m), onChange: checkLegal }); } },
@@ -667,7 +668,7 @@ const SCHEMA = {
   'sys-crashes': { title: '💥 Abstürze', custom: () => sysView('crashes') },
 };
 // Admin-Menü: derselbe Baum wie in allen N8-Systemen (N8 Kit) – Betrieb · Display · Benutzer & Zugang · Darstellung · Netz & Domains · System
-const ADMIN_GROUPS = [['betrieb', ['general', 'setup', 'routes', 'frn', 'radio', 'sa818', 'sound', 'vox', 'leds', 'audio']], ['display', ['disp-hw', 'disp-style']], ['zugang', ['users', 'sessions', 'audit']], ['darstellung', ['appearance', 'legal']],
+const ADMIN_GROUPS = [['betrieb', ['general', 'setup', 'routes', 'frn', 'radio', 'sa818', 'sound', 'vox', 'leds', 'audio']], ['display', ['disp-hw', 'disp-style', 'disp-gallery']], ['zugang', ['users', 'sessions', 'audit']], ['darstellung', ['appearance', 'legal']],
   ['netz', ['ports', 'domains']], ['system', ['system', 'sys-dbcrypt', 'sys-update', 'sys-services', 'sys-perms', 'sys-keepalive', 'sys-crashes', 'backup']]];
 const GROUP_LABELS = { display: '🖥️ Display' };
 const ADMIN_OLD = { update: 'sys-update' };
@@ -1507,24 +1508,57 @@ async function renderSa818() {
     catch (e) { statusPopup('err', 'Programmieren fehlgeschlagen', e.message); } };
 }
 
-// ---------------------------------------------------------------- 🖥️ Display: Hardware und 🎨 Stil & Optik
-const DISP = { meta: null, t: 0 };
+// ---------------------------------------------------------------- 🖥️ Display: Hardware, 🎨 Stil & Optik, 🖼️ Beispiele & Größen
+const DISP = { meta: null, t: 0, gscene: 'demo_rx' };
 async function dispMeta() { if (!DISP.meta) DISP.meta = await api('/api/admin/display'); return DISP.meta; }
+const dispIsChar = d => d?.mode === 'char';
+const dispSizeLabel = (d, w, h) => dispIsChar(d) ? `${w} Zeichen × ${h} Zeilen` : `${w} × ${h}`;
+const dispInch = i => String(i).replace('.', ',') + '″';
+// Anschlusshinweis je Displayart – im N8-Stil als kleine Infokarte
+function dispWiring(drv, bus) {
+  if (drv === 'hd44780') return `<b>🔤 Zeichen-LCD mit I2C-Adapter (PCF8574)</b><br>GND → GND · VCC → <b>5 V</b> (Pin 2/4) · SDA → SDA (Pin 3) · SCL → SCL (Pin 5).<br>
+    ⚠️ Der Adapter zieht SDA/SCL mit seinen Widerständen auf 5 V – der Orange Pi und der Raspberry Pi vertragen an den GPIOs nur 3,3 V.
+    Entweder die beiden Pull-up-Widerstände auf dem Adapter entfernen oder einen Pegelwandler (z. B. BSS138-Modul) dazwischen setzen.<br>
+    Kontrast stellt das blaue Poti am Adapter ein. Adresse meist <code>0x27</code> (PCF8574) oder <code>0x3F</code> (PCF8574A).`;
+  if (bus === 'fb') return `<b>🖥️ Großes Display über den Framebuffer</b><br>HDMI und DSI erscheinen als <code>/dev/fb0</code>. SPI-Panels ab 3,5″ (ST7796, ILI9486, ILI9488 …) laufen über den Kerneltreiber
+    (<code>dtoverlay=…</code> in <code>/boot/config.txt</code> bzw. <code>dietpi-config</code>) und erscheinen meist als <code>/dev/fb1</code>.<br>
+    Mit „Erkennen“ siehst du alle Framebuffer samt Auflösung. Der Benutzer <code>n8gateway</code> braucht die Gruppe <code>video</code> (macht der Installer).`;
+  if (bus === 'i2c') return `<b>⚫ I2C-OLED</b><br>GND → GND · VCC → 3,3 V (Pin 1) · SDA → SDA (Pin 3) · SCL → SCL (Pin 5). Adresse <code>0x3C</code>, selten <code>0x3D</code>.`;
+  return `<b>🟦 SPI-Display</b><br>VCC → 3,3 V · GND · SCL/SCK → SCLK (Pin 23) · SDA/MOSI → MOSI (Pin 19) · CS → CE0 (Pin 24) · DC → frei wählbare GPIO · RST → frei wählbare GPIO · BL → 3,3 V oder GPIO.<br>
+    Ist das Bild verschoben oder sind Rot und Blau vertauscht: „Versatz“ bzw. „Farben BGR“ anpassen.`;
+}
+async function dispThumb(img, opt, scale) {
+  try { const r = await fetch('/api/admin/display/preview', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-N8': '1' }, body: JSON.stringify({ options: opt, scale }) });
+    if (r.ok && img) { const u = URL.createObjectURL(await r.blob()); const old = img.src; img.src = u; if (old.startsWith('blob:')) URL.revokeObjectURL(old); } } catch { /* egal */ }
+}
+const dispScale = (d, w) => dispIsChar(d) ? 1 : w <= 96 ? 4 : w <= 160 ? 3 : w <= 320 ? 2 : 1;
 async function renderDisplayHw() {
   const m = await dispMeta(), c = S.cfg.display, drv = m.drivers[c.driver] || m.drivers.ssd1306;
-  let info = {}; try { info = (await api('/api/admin/display')).info; } catch { /* egal */ }
+  let info = {}, prof = ''; try { const r = await api('/api/admin/display'); info = r.info; prof = r.profile; } catch { /* egal */ }
+  const groups = Object.entries(m.profile_groups).map(([g, gl]) => `<optgroup label="${esc(gl)}">${m.profiles.filter(p => p.group === g).map(p => `<option value="${p.id}" ${p.id === prof ? 'selected' : ''}>${esc(p.title)}</option>`).join('')}</optgroup>`).join('');
+  const addrs = ['0x3C', '0x3D', '0x27', '0x3F', '0x20', '0x21', '0x22', '0x23', '0x24', '0x25', '0x26', '0x38', '0x39', '0x3A', '0x3B', '0x3E'];
+  if (!addrs.includes(c.i2c_address)) addrs.unshift(c.i2c_address);
   $('#adminBody').innerHTML = `<h2 class="section-header">🔌 Display – Hardware</h2>
-    <p class="intro">I2C-OLED (SSD1306, SH1106 …) an SDA/SCL oder SPI-Display (ST7735, ST7789, ILI9341 …) an MOSI/SCLK/CE0 plus DC und RST. Auf DietPi I2C/SPI mit <code>dietpi-config</code> → Advanced Options einschalten – der Installer macht das auf Wunsch.</p>
-    <div class="kv-strip">${info.enabled ? (info.state === 'läuft' ? '🟢 läuft' : '🔴 ' + esc(info.error || info.state)) : '○ aus'} · ${esc(drv.title)} ${esc(info.size || '')} · ${info.frames || 0} Bilder</div>
-    <div class="form">
+    <p class="intro">Von 0,91″ bis 10,1″: Zeichen-LCD (16×2, 20×4) und OLED an I2C, OLED und TFT an SPI, große Displays über HDMI, DSI oder einen SPI-Kerneltreiber (Framebuffer).
+      Am einfachsten oben eine <b>Vorlage</b> wählen – Treiber, Anschluss, Größe und Versatz werden dann passend gesetzt. Auf DietPi I2C/SPI mit <code>dietpi-config</code> → Advanced Options einschalten – der Installer macht das auf Wunsch.</p>
+    <div class="kv-strip">${info.enabled ? (info.state === 'läuft' ? '🟢 läuft' : '🔴 ' + esc(info.error || info.state)) : '○ aus'} · ${esc(drv.title)} · ${esc(dispSizeLabel(drv, c.width, c.height))} · ${info.frames || 0} Bilder</div>
+    <div class="disp-studio">
+      <div class="disp-prev"><div class="disp-bezel"><img id="dpHwPrev" alt="Beispiel"></div><small id="dpHwNote"></small>
+        <div class="disp-wiring" id="dpWiring"></div></div>
+      <div class="form">
       ${fieldHtml('display', F('enabled', 'Display verwenden', 'bool'), c.enabled)}
+      <div class="field wide"><label for="f_display_profile">Vorlage (Modell)</label><select id="f_display_profile"><option value="">– eigene Einstellung –</option>${groups}</select>
+        <small>Setzt Treiber, Anschluss, Größe und Versatz. Pins und Stil bleiben, wie sie sind.</small></div>
       <div class="field"><label for="f_display_driver">Displaytyp (Treiber)</label><select id="f_display_driver">${Object.entries(m.drivers).map(([k, d]) => `<option value="${k}" ${k === c.driver ? 'selected' : ''}>${esc(d.title)}</option>`).join('')}</select></div>
-      <div class="field"><label for="f_display_bus">Anschluss</label><select id="f_display_bus">${drv.bus.map(b => `<option value="${b}" ${b === c.bus ? 'selected' : ''}>${b.toUpperCase()}</option>`).join('')}</select></div>
-      <div class="field"><label for="f_display_size">Größe (Pixel)</label><select id="f_display_size">${drv.sizes.map(([w, h]) => `<option value="${w}x${h}" ${w === c.width && h === c.height ? 'selected' : ''}>${w} × ${h}</option>`).join('')}</select></div>
-      ${fieldHtml('display', F('rotate', 'Drehen', 'select', { options: [[0, '0°'], [1, '90°'], [2, '180°'], [3, '270°']] }), c.rotate)}
+      <div class="field"><label for="f_display_bus">Anschluss</label><select id="f_display_bus">${drv.bus.map(b => `<option value="${b}" ${b === c.bus ? 'selected' : ''}>${b === 'fb' ? 'Framebuffer' : b.toUpperCase()}</option>`).join('')}</select></div>
+      <div class="field"><label for="f_display_size" id="dpSizeL">${dispIsChar(drv) ? 'Größe (Zeichen × Zeilen)' : 'Größe (Pixel)'}</label><select id="f_display_size">${drv.sizes.map(([w, h]) => `<option value="${w}x${h}" ${w === c.width && h === c.height ? 'selected' : ''}>${dispSizeLabel(drv, w, h)}</option>`).join('')}</select></div>
+      <div data-drv="graphic">${fieldHtml('display', F('rotate', 'Drehen', 'select', { options: [[0, '0°'], [1, '90°'], [2, '180°'], [3, '270°']] }), c.rotate)}</div>
       <div data-bus="i2c">${fieldHtml('display', F('i2c_port', 'I2C-Bus', 'number', { help: 'Raspberry Pi: 1 · OrangePi Zero: 0' }), c.i2c_port)}</div>
-      <div data-bus="i2c"><div class="field"><label for="f_display_i2c_address">I2C-Adresse</label><div class="room-pick"><select id="f_display_i2c_address">${['0x3C', '0x3D'].map(a => `<option ${a === c.i2c_address ? 'selected' : ''}>${a}</option>`).join('')}</select>
-        <button class="btn secondary" type="button" id="dpDetect">🔎 Suchen</button></div><small id="dpDetNote"></small></div></div>
+      <div data-bus="i2c"><div class="field"><label for="f_display_i2c_address">I2C-Adresse</label><div class="room-pick"><select id="f_display_i2c_address">${addrs.map(a => `<option ${a === c.i2c_address ? 'selected' : ''}>${a}</option>`).join('')}</select>
+        <button class="btn secondary" type="button" id="dpDetect">🔎 Suchen</button></div><small id="dpDetNote">OLED: 0x3C/0x3D · Zeichen-LCD: 0x27 (PCF8574) oder 0x3F (PCF8574A)</small></div></div>
+      <div data-drv="char">${fieldHtml('display', F('backlight_active', 'Hintergrundlicht am Adapter', 'select', { options: [['high', 'normal (P3 = an)'], ['low', 'umgekehrt (P3 = aus)']] }), c.backlight_active)}</div>
+      <div data-bus="fb"><div class="field"><label for="f_display_fb_device">Framebuffer</label><div class="room-pick"><input id="f_display_fb_device" value="${esc(c.fb_device || '/dev/fb0')}">
+        <button class="btn secondary" type="button" id="dpFb">🔎 Erkennen</button></div><small id="dpFbNote">HDMI/DSI: /dev/fb0 · SPI-Panel mit Kerneltreiber: meist /dev/fb1 · auto = letzter gefundener</small></div></div>
       <div data-bus="spi">${fieldHtml('display', F('spi_port', 'SPI-Bus', 'number'), c.spi_port)}</div>
       <div data-bus="spi">${fieldHtml('display', F('spi_device', 'SPI-Gerät (CE)', 'number'), c.spi_device)}</div>
       <div data-bus="spi">${fieldHtml('display', F('spi_speed_hz', 'SPI-Takt (Hz)', 'number'), c.spi_speed_hz)}</div>
@@ -1535,73 +1569,120 @@ async function renderDisplayHw() {
       <div data-bus="spi">${fieldHtml('display', F('h_offset', 'Versatz waagerecht', 'number'), c.h_offset)}</div>
       <div data-bus="spi">${fieldHtml('display', F('v_offset', 'Versatz senkrecht', 'number'), c.v_offset)}</div>
       <div data-bus="spi">${fieldHtml('display', F('bgr', 'Farben BGR statt RGB', 'bool'), c.bgr)}</div>
-      <div data-bus="spi">${fieldHtml('display', F('invert_lcd', 'LCD invertieren (manche ST7789)', 'bool'), c.invert_lcd)}</div>
-    </div>
+      <div data-bus="spi">${fieldHtml('display', F('invert_lcd', 'Farben invertieren (IPS-Panels / ST7789 ohne IPS)', 'bool'), c.invert_lcd)}</div>
+    </div></div>
     <div class="form-actions"><button class="btn secondary" id="dpRestart">🔄 Display neu starten</button><button class="btn" id="saveBtn">💾 Speichern</button></div>`;
-  const vis = () => { const b = $('#f_display_bus').value; $$('[data-bus]').forEach(el => { el.hidden = el.dataset.bus !== b; }); };
-  $('#f_display_driver').onchange = () => { const d = m.drivers[$('#f_display_driver').value];
-    $('#f_display_bus').innerHTML = d.bus.map(b => `<option value="${b}">${b.toUpperCase()}</option>`).join(''); $('#f_display_size').innerHTML = d.sizes.map(([w, h]) => `<option value="${w}x${h}">${w} × ${h}</option>`).join(''); vis(); };
+  const setVal = (k, v) => { const el = $('#f_display_' + k); if (!el) return; if (el.type === 'checkbox') el.checked = !!v; else el.value = v; };
+  const vis = () => { const b = $('#f_display_bus').value, d = m.drivers[$('#f_display_driver').value];
+    $$('[data-bus]').forEach(el => { el.hidden = el.dataset.bus !== b; });
+    $$('[data-drv]').forEach(el => { el.hidden = (el.dataset.drv === 'char') !== dispIsChar(d); });
+    $('#dpSizeL').textContent = dispIsChar(d) ? 'Größe (Zeichen × Zeilen)' : 'Größe (Pixel)';
+    $('#dpWiring').innerHTML = dispWiring($('#f_display_driver').value, b); thumb(); };
+  const fillDrv = (k, bus, size) => { const d = m.drivers[k];
+    $('#f_display_driver').value = k;
+    $('#f_display_bus').innerHTML = d.bus.map(b => `<option value="${b}">${b === 'fb' ? 'Framebuffer' : b.toUpperCase()}</option>`).join('');
+    if (bus && d.bus.includes(bus)) $('#f_display_bus').value = bus;
+    $('#f_display_size').innerHTML = d.sizes.map(([w, h]) => `<option value="${w}x${h}">${dispSizeLabel(d, w, h)}</option>`).join('');
+    if (size && d.sizes.some(([w, h]) => `${w}x${h}` === size)) $('#f_display_size').value = size; };
+  const thumb = () => { const [w, h] = $('#f_display_size').value.split('x').map(Number), d = m.drivers[$('#f_display_driver').value];
+    const p = m.profiles.find(x => x.id === $('#f_display_profile').value);
+    $('#dpHwNote').textContent = (p ? dispInch(p.inch) + ' · ' : '') + d.title + ' · ' + dispSizeLabel(d, w, h) + ' – Beispielbild';
+    dispThumb($('#dpHwPrev'), { ...S.cfg.display, driver: $('#f_display_driver').value, width: w, height: h, _scene: 'demo_rx' }, dispScale(d, w)); };
+  $('#f_display_profile').onchange = () => { const p = m.profiles.find(x => x.id === $('#f_display_profile').value); if (!p) return;
+    const s = p.set; fillDrv(s.driver, s.bus, `${s.width}x${s.height}`);
+    Object.entries(s).forEach(([k, v]) => { if (!['driver', 'bus', 'width', 'height'].includes(k)) setVal(k, v); });
+    if (!('h_offset' in s)) { setVal('h_offset', 0); setVal('v_offset', 0); }
+    vis(); };
+  $('#f_display_driver').onchange = () => { fillDrv($('#f_display_driver').value); $('#f_display_profile').value = ''; vis(); };
+  $('#f_display_size').onchange = () => { $('#f_display_profile').value = ''; thumb(); };
   $('#f_display_bus').onchange = vis; vis();
   $('#dpDetect').onclick = async () => { const r = await api('/api/admin/display/detect', { method: 'POST', body: { i2c_port: Number($('#f_display_i2c_port').value) } });
-    $('#dpDetNote').textContent = r.addresses.length ? 'Gefunden: ' + r.addresses.join(', ') : `Nichts gefunden an /dev/i2c-${r.i2c_port}` + (r.i2c.length ? ` (vorhanden: ${r.i2c.join(', ')})` : ' – I2C eingeschaltet?');
-    if (r.addresses[0]) $('#f_display_i2c_address').value = r.addresses[0]; };
+    $('#dpDetNote').textContent = r.addresses.length ? 'Gefunden: ' + r.addresses.map(a => `${a} (${r.kinds[a]})`).join(', ') : `Nichts gefunden an /dev/i2c-${r.i2c_port}` + (r.i2c.length ? ` (vorhanden: ${r.i2c.join(', ')})` : ' – I2C eingeschaltet?');
+    if (r.addresses[0]) { const a = r.addresses[0].replace('0x', '0x').toUpperCase().replace('0X', '0x'); if (![...$('#f_display_i2c_address').options].some(o => o.value === a)) $('#f_display_i2c_address').add(new Option(a)); $('#f_display_i2c_address').value = a; } };
+  $('#dpFb').onclick = async () => { const r = await api('/api/admin/display/detect', { method: 'POST', body: {} });
+    $('#dpFbNote').textContent = r.fb.length ? 'Gefunden: ' + r.fb.map(f => `${f.device} ${f.name} ${f.width}×${f.height} ${f.bpp} Bit`).join(' · ') : 'Kein Framebuffer gefunden – HDMI/DSI angeschlossen bzw. Overlay aktiv?';
+    const f = r.fb[r.fb.length - 1]; if (f) { $('#f_display_fb_device').value = f.device; const s = `${f.width}x${f.height}`;
+      if (![...$('#f_display_size').options].some(o => o.value === s) && f.width) $('#f_display_size').add(new Option(`${f.width} × ${f.height}`, s)); if (f.width) $('#f_display_size').value = s; thumb(); } };
   $('#dpRestart').onclick = async () => { const r = await api('/api/admin/display/restart', { method: 'POST' }); toast(r.info.state === 'läuft' ? '✅ Display läuft' : '⚠️ ' + (r.info.error || r.info.state)); renderDisplayHw(); };
   $('#saveBtn').onclick = async () => {
     const [w, h] = $('#f_display_size').value.split('x').map(Number);
-    const keys = ['enabled', 'rotate', 'i2c_port', 'i2c_address', 'spi_port', 'spi_device', 'spi_speed_hz', 'gpio_dc', 'gpio_rst', 'gpio_backlight', 'gpio_chip', 'h_offset', 'v_offset', 'bgr', 'invert_lcd'];
-    const v = { driver: $('#f_display_driver').value, bus: $('#f_display_bus').value, width: w, height: h };
+    const keys = ['enabled', 'rotate', 'i2c_port', 'i2c_address', 'backlight_active', 'fb_device', 'spi_port', 'spi_device', 'spi_speed_hz', 'gpio_dc', 'gpio_rst', 'gpio_backlight', 'gpio_chip', 'h_offset', 'v_offset', 'bgr', 'invert_lcd'];
+    const v = { driver: $('#f_display_driver').value, bus: $('#f_display_bus').value, width: w, height: h, profile: $('#f_display_profile').value };
     keys.forEach(k => { const el = $('#f_display_' + k); if (el) v[k] = el.type === 'checkbox' ? el.checked : el.value; });
     try { await api('/api/admin/config', { method: 'POST', body: { display: v } }); Object.assign(S.cfg.display, v); toast('✅ Gespeichert – Display startet neu'); setTimeout(renderDisplayHw, 1200); }
     catch (e) { toast('⚠️ ' + e.message); }
   };
 }
-const STYLE_FIELDS = ['style', 'font', 'layout', 'idle_screen', 'header_text', 'oled_color', 'invert', 'show_clock', 'show_freq', 'show_room', 'show_level', 'show_ip',
+const STYLE_FIELDS = ['style', 'font', 'layout', 'idle_screen', 'header_text', 'oled_color', 'lcd_color', 'invert', 'show_clock', 'show_freq', 'show_room', 'show_level', 'show_ip',
   'contrast', 'dim_after_s', 'dim_contrast', 'off_after_s', 'pixel_shift', 'fps'];
 async function renderDisplayStyle() {
   const m = await dispMeta(), c = S.cfg.display, drv = m.drivers[c.driver] || {};
   const sel = (k, obj) => `<select id="f_display_${k}">${Object.entries(obj).map(([v, l]) => `<option value="${v}" ${v === c[k] ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-  const mono = drv.mode === '1';
+  const mono = drv.mode === '1', chr = dispIsChar(drv), g = chr ? 'hidden' : '';
   $('#adminBody').innerHTML = `<h2 class="section-header">🎨 Display – Stil & Optik</h2>
-    <p class="intro">So sieht das Gerätedisplay aus – Vorschau mit den echten Daten des Gateways, Änderungen sofort sichtbar. Gespeichert wird mit „Speichern“, das Display übernimmt es ohne Neustart.</p>
+    <p class="intro">So sieht das Gerätedisplay aus – Vorschau mit den echten Daten des Gateways, Änderungen sofort sichtbar. Gespeichert wird mit „Speichern“, das Display übernimmt es ohne Neustart.
+      ${chr ? 'Beim Zeichen-LCD gibt es keine Schriften und Farben – es zeigt Rufzeichen, Sprechzeit, Pegelbalken, Frequenz und Uhr in festen Zeilen. Die Modulfarbe wirkt nur auf Vorschau und Live-Ansicht.' : ''}</p>
     <div class="disp-studio">
       <div class="disp-prev"><div class="disp-bezel ${mono ? 'mono' : ''}"><img id="dpPrev" alt="Vorschau"></div>
-        <small>${esc(drv.title || c.driver)} · ${c.width} × ${c.height} · ${mono ? 'einfarbig' : drv.mode === 'L' ? 'Graustufen' : 'Farbe'}</small>
-        <div class="seg" id="dpScene"><button data-s="live" class="active">Live</button><button data-s="idle">Ruhe</button></div></div>
+        <small>${esc(drv.title || c.driver)} · ${esc(dispSizeLabel(drv, c.width, c.height))} · ${chr ? 'Zeichen-LCD' : mono ? 'einfarbig' : drv.mode === 'L' ? 'Graustufen' : 'Farbe'}</small>
+        <div class="seg" id="dpScene"><button data-s="live" class="active">Live</button><button data-s="idle">Ruhe</button><button data-s="demo_rx">Beispiel Funk</button><button data-s="demo_tx">Beispiel FRN</button></div></div>
       <div class="form">
-        <div class="field wide"><label>Farbstil</label><div class="style-grid" id="dpStyles">${Object.entries(m.styles).map(([k, l]) => `<button type="button" data-v="${k}" class="sty ${k === c.style ? 'active' : ''}" style="--sw:var(--sty-${k})"><i class="sw sw-${k}"></i>${esc(l)}</button>`).join('')}</div></div>
-        <div class="field"><label for="f_display_font">Schrift</label>${sel('font', m.fonts)}</div>
-        <div class="field"><label for="f_display_layout">Aufteilung</label>${sel('layout', m.layouts)}</div>
-        <div class="field"><label for="f_display_idle_screen">In Ruhe zeigen</label>${sel('idle_screen', m.idle)}</div>
-        ${fieldHtml('display', F('header_text', 'Kopfzeile'), c.header_text)}
+        <div class="field wide" ${g}><label>Farbstil</label><div class="style-grid" id="dpStyles">${Object.entries(m.styles).map(([k, l]) => `<button type="button" data-v="${k}" class="sty ${k === c.style ? 'active' : ''}" style="--sw:var(--sty-${k})"><i class="sw sw-${k}"></i>${esc(l)}</button>`).join('')}</div></div>
+        <div class="field" ${chr ? '' : 'hidden'}><label for="f_display_lcd_color">Farbe des LCD-Moduls</label>${sel('lcd_color', m.lcd_colors)}</div>
+        <div class="field" ${g}><label for="f_display_font">Schrift</label>${sel('font', m.fonts)}</div>
+        <div class="field" ${g}><label for="f_display_layout">Aufteilung</label>${sel('layout', m.layouts)}</div>
+        <div class="field" ${g}><label for="f_display_idle_screen">In Ruhe zeigen</label>${sel('idle_screen', m.idle)}</div>
+        ${fieldHtml('display', F('header_text', chr ? 'Titel (4-zeilige LCDs)' : 'Kopfzeile'), c.header_text)}
         <div class="field" ${mono ? '' : 'hidden'}><label for="f_display_oled_color">OLED-Farbe (nur für die Vorschau)</label>${sel('oled_color', { weiss: 'Weiß', blau: 'Blau', gelbblau: 'Gelb/Blau (zweifarbig)', gelb: 'Gelb', gruen: 'Grün' })}</div>
-        ${fieldHtml('display', F('invert', 'Invertiert (hell auf dunkel tauschen)', 'bool'), c.invert)}
+        <div ${g}>${fieldHtml('display', F('invert', 'Invertiert (hell auf dunkel tauschen)', 'bool'), c.invert)}</div>
         ${fieldHtml('display', F('show_clock', 'Uhrzeit', 'bool'), c.show_clock)}
         ${fieldHtml('display', F('show_freq', 'Frequenz / Kanal', 'bool'), c.show_freq)}
         ${fieldHtml('display', F('show_room', 'FRN-Raum', 'bool'), c.show_room)}
         ${fieldHtml('display', F('show_level', 'Pegel', 'bool'), c.show_level)}
-        ${fieldHtml('display', F('show_ip', 'IP-Adresse', 'bool'), c.show_ip)}
-        <div class="field"><label for="f_display_contrast">Helligkeit / Kontrast <b id="dpCv">${c.contrast}</b></label><input type="range" id="f_display_contrast" min="1" max="255" value="${c.contrast}"></div>
-        ${fieldHtml('display', F('dim_after_s', 'Abdunkeln nach … s Ruhe (0 = nie)', 'number'), c.dim_after_s)}
-        ${fieldHtml('display', F('dim_contrast', 'Helligkeit abgedunkelt', 'number'), c.dim_contrast)}
+        <div ${g}>${fieldHtml('display', F('show_ip', 'IP-Adresse', 'bool'), c.show_ip)}</div>
+        <div class="field" ${g}><label for="f_display_contrast">Helligkeit / Kontrast <b id="dpCv">${c.contrast}</b></label><input type="range" id="f_display_contrast" min="1" max="255" value="${c.contrast}"></div>
+        ${fieldHtml('display', F('dim_after_s', chr ? 'Hintergrundlicht aus nach … s Ruhe (0 = nie)' : 'Abdunkeln nach … s Ruhe (0 = nie)', 'number'), c.dim_after_s)}
+        <div ${g}>${fieldHtml('display', F('dim_contrast', 'Helligkeit abgedunkelt', 'number'), c.dim_contrast)}</div>
         ${fieldHtml('display', F('off_after_s', 'Ausschalten nach … s Ruhe (0 = nie)', 'number', { help: 'Schont OLEDs vor dem Einbrennen' }), c.off_after_s)}
-        ${fieldHtml('display', F('pixel_shift', 'Pixelversatz jede Minute (gegen Einbrennen)', 'bool'), c.pixel_shift)}
-        ${fieldHtml('display', F('fps', 'Bilder je Sekunde beim Sprechen', 'number'), c.fps)}
+        <div ${g}>${fieldHtml('display', F('pixel_shift', 'Pixelversatz jede Minute (gegen Einbrennen)', 'bool'), c.pixel_shift)}</div>
+        ${fieldHtml('display', F('fps', chr ? 'Aktualisierungen je Sekunde (Zeichen-LCD höchstens 4)' : 'Bilder je Sekunde beim Sprechen', 'number'), c.fps)}
       </div></div>
     <div class="form-actions"><button class="btn" id="saveBtn">💾 Speichern</button></div>`;
   const read = () => { const v = {}; STYLE_FIELDS.forEach(k => { const el = $('#f_display_' + k); if (el) v[k] = el.type === 'checkbox' ? el.checked : el.type === 'range' || el.type === 'number' ? Number(el.value) : el.value; });
     v.style = $('#dpStyles .active')?.dataset.v || c.style; return v; };
   let scene = 'live';
   const draw = async () => { clearTimeout(DISP.t);
-    const opt = { ...read(), ...(scene === 'idle' ? { _scene: 'idle' } : {}) };
-    try { const r = await fetch('/api/admin/display/preview', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-N8': '1' }, body: JSON.stringify({ options: opt, scale: c.width <= 128 ? 3 : c.width <= 240 ? 2 : 1 }) });
-      if (r.ok) { const u = URL.createObjectURL(await r.blob()); const img = $('#dpPrev'); if (img) { const old = img.src; img.src = u; if (old.startsWith('blob:')) URL.revokeObjectURL(old); } } } catch { /* egal */ }
+    const opt = { ...read(), ...(scene !== 'live' ? { _scene: scene } : {}) };
+    await dispThumb($('#dpPrev'), opt, chr ? 2 : c.width <= 128 ? 3 : c.width <= 240 ? 2 : 1);
     if ($('#dpPrev')) DISP.t = setTimeout(draw, 1500); };
-  $('#adminBody').addEventListener('input', () => { $('#dpCv').textContent = $('#f_display_contrast').value; draw(); });
+  $('#adminBody').addEventListener('input', () => { if ($('#dpCv')) $('#dpCv').textContent = $('#f_display_contrast').value; draw(); });
   $('#adminBody').addEventListener('change', draw);
   $$('#dpStyles .sty').forEach(b => b.onclick = () => { $$('#dpStyles .sty').forEach(x => x.classList.toggle('active', x === b)); draw(); });
   $$('#dpScene button').forEach(b => b.onclick = () => { $$('#dpScene button').forEach(x => x.classList.toggle('active', x === b)); scene = b.dataset.s; draw(); });
   $('#saveBtn').onclick = async () => { const v = read(); try { await api('/api/admin/config', { method: 'POST', body: { display: v } }); Object.assign(S.cfg.display, v); toast('✅ Stil gespeichert'); } catch (e) { toast('⚠️ ' + e.message); } };
   draw();
+}
+// 🖼️ Beispiele & Größen: jede Vorlage mit dem eingestellten Stil, von 0,91″ bis 10,1″ – ein Klick übernimmt sie
+async function renderDisplayGallery() {
+  const m = await dispMeta(), c = S.cfg.display;
+  const scenes = [['demo_rx', '📻 Funk → FRN'], ['demo_tx', '🌐 FRN → Funk'], ['demo_idle', '💤 Ruhe']];
+  $('#adminBody').innerHTML = `<h2 class="section-header">🖼️ Display – Beispiele & Größen</h2>
+    <p class="intro">So sieht N8 Gateway auf jedem unterstützten Display aus – mit deinem Farbstil „${esc(m.styles[c.style] || c.style)}“ und Beispieldaten.
+      Jedes Bild zeigt den echten Bildinhalt in der Auflösung des Displays (kleine Displays vergrößert). „Übernehmen“ setzt die Vorlage unter 🔌 Hardware; die Pins bleiben, wie sie sind.</p>
+    <div class="seg" id="dgScene">${scenes.map(([k, l]) => `<button data-s="${k}" class="${k === DISP.gscene ? 'active' : ''}">${l}</button>`).join('')}</div>
+    ${Object.entries(m.profile_groups).map(([g, gl]) => `<h3 class="disp-gal-h">${esc(gl)}</h3><div class="disp-gal">${m.profiles.filter(p => p.group === g).map(p => {
+      const d = m.drivers[p.set.driver], cur = p.set.driver === c.driver && p.set.width === c.width && p.set.height === c.height;
+      return `<figure class="disp-card ${cur ? 'cur' : ''} ${p.inch >= 3.5 && !dispIsChar(d) || p.set.width >= 40 && dispIsChar(d) ? 'big' : ''}"><div class="disp-card-img"><img data-p="${p.id}" alt="${esc(p.title)}" class="${p.set.width > 400 ? 'smooth' : ''}"></div>
+        <figcaption><span class="inch">${dispInch(p.inch)}</span><b>${esc(p.title)}</b><small>${esc(dispSizeLabel(d, p.set.width, p.set.height))} · ${p.set.bus === 'fb' ? 'Framebuffer' : p.set.bus.toUpperCase()}</small>
+        ${cur ? '<span class="badge ok">eingestellt</span>' : `<button class="btn secondary sm" data-use="${p.id}">Übernehmen</button>`}</figcaption></figure>`; }).join('')}</div>`).join('')}`;
+  const load = () => $$('.disp-card img').forEach(img => { const p = m.profiles.find(x => x.id === img.dataset.p), d = m.drivers[p.set.driver];
+    dispThumb(img, { ...c, ...p.set, _scene: DISP.gscene }, dispScale(d, p.set.width)); });
+  $$('#dgScene button').forEach(b => b.onclick = () => { DISP.gscene = b.dataset.s; $$('#dgScene button').forEach(x => x.classList.toggle('active', x === b)); load(); });
+  $$('[data-use]').forEach(b => b.onclick = async () => { const p = m.profiles.find(x => x.id === b.dataset.use);
+    const v = { h_offset: 0, v_offset: 0, bgr: false, invert_lcd: false, ...p.set, profile: p.id };
+    try { await api('/api/admin/config', { method: 'POST', body: { display: v } }); Object.assign(S.cfg.display, v); toast(`✅ Vorlage „${p.title}“ übernommen – Pins unter 🔌 Hardware prüfen`); renderDisplayGallery(); }
+    catch (e) { toast('⚠️ ' + e.message); } });
+  load();
 }
 // Abbild des Gerätedisplays in der Live-Ansicht
 function refreshDispMirror() {

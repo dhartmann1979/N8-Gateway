@@ -48,7 +48,7 @@ Platine wählen, WLAN und Passwort eintragen, Image bauen, Karte schreiben – f
 | ⚖️ **Impressum & Datenschutz** | `/impressum` und `/datenschutz`, in jeder Fußzeile verlinkt; im Adminpanel unter 🎨 Darstellung pflegbar (Vorlage oder eigener Text), Hinweisbalken solange nicht bestätigt – [Anleitung](docs/IMPRESSUM-DATENSCHUTZ.md) |
 | 🎙️ **VOX** | Für Funkgeräte ohne Squelch-Leitung – **Standard: aus** |
 | 💡 **Status-LEDs** | Bis zu 8 LEDs an freien GPIO-Pins: Betrieb, TX, RX, FRN, **RS232-Interface**, **CM108**, GPIO, SA818, Fehler, Antenne – Funktion, Pin und Logik frei wählbar, dieselben LEDs in der Live-Ansicht |
-| 🖥️ **Display** | **I2C-OLED** (SSD1306, SH1106, SH1107, SSD1309, SSD1327) und **SPI-Displays** (SSD1322, SSD1331, SSD1351, ST7735, ST7789, ILI9341, ILI9486/9488) von 96×16 bis 480×320 – eigene Kategorie **„Display → Stil & Optik“** mit Live-Vorschau: Farbstile, Schriften, Aufteilungen, Ruhebild, Abdunkeln, Pixelversatz gegen Einbrennen |
+| 🖥️ **Display** | **0,91″ bis 10,1″**: **I2C-Zeichen-LCD** 16×2/20×4 (HD44780 + PCF8574), **I2C-/SPI-OLED** (SSD1306, SH1106, SH1107, SSD1309, SSD1327, SSD1322, SSD1331, SSD1351 …), **SPI-TFT** (ST7735, ST7789, ILI9341, ILI9486/9488) und **große Displays über HDMI, DSI oder SPI-Kerneltreiber** (Framebuffer bis 1920×1080) – 34 fertige Vorlagen, eigene Kategorie **„Display“** mit Hardware, **Stil & Optik** (Live-Vorschau) und **Beispiele & Größen**. [Mehr …](docs/DISPLAY.md) |
 | 🧭 **Einrichtung im Browser** | Der Shell-Installer bringt nur das Nötigste auf die Platine (Netzwerk, UART/I2C/SPI, Dienst). Danach führt ein **Assistent im Webinterface** durch Funkmodul, Band, Kanal, Anschluss und FRN-Zugang |
 | 🔀 **Routing** | FRN → Funk und Funk → FRN einzeln schaltbar, Sperrzeit gegen Echo, Sende-Höchstdauer, Quittungston, Kennung in CW |
 | 🔊 **Audio im Browser** | Soundkarte wählen (CM108, Orange-Pi-Codec, Raspberry Pi), **Mischpult der Karte Regler für Regler** mit Empfehlung je Kartenart und Warnungen (Mithör-Schleife!), **Pegel live** mit Spitze, **Einpegeln** mit Vorschlag, Aufnahme-Test im Browser, Testton mit/ohne PTT, VOX – gespeichert und beim Start gesetzt |
@@ -122,6 +122,7 @@ Die vollständige Pinbelegung jeder Platine steht im Webinterface unter **📻 F
 |---|---|
 | 💾 [Fertiges Image (N8 Gateway Image-Builder)](docs/IMAGE.md) | App für Windows, macOS, Linux: Image bauen, SD-Karte schreiben, erster Start |
 | 📘 [Anleitung in 9 Sprachen](docs/anleitung/README.md) | Schritt für Schritt mit Bildern |
+| 🖥️ [Displays 0,91″–10,1″](docs/DISPLAY.md) | Zeichen-LCD, OLED, TFT, HDMI/DSI: Anschluss, Vorlagen, alle Beispielbilder |
 | 📗 [Handbuch](docs/HANDBUCH.md) | alle Einstellungen: SA818, Funkgerät & Interface, 🔊 Audio (Soundkarte, Mischpult, Pegel), VOX, Display, Routing, Klang & AGC, FRN |
 | 🧰 [Installation & Update](docs/INSTALLATION.md) | DietPi, Platinen, Schnittstellen, Installer-Optionen |
 | 🛠️ [Betrieb](docs/BETRIEB.md) | Watchdogs, Keep-Alive, Abstürze, Updates, sudo & Berechtigungen |

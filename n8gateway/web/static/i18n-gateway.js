@@ -708,3 +708,25 @@ N8Kit.i18n.add({ base: 'de', en: {
  "🎙️ Aufnahme-Lautstärke": "🎙️ Capture volume", "🔈 Wiedergabe-Lautstärke": "🔈 Playback volume",
  "🎛️ Spektrum vom Funkgerät": "🎛️ Spectrum from radio", "🔌 Ein- und Ausstecken wird von selbst erkannt": "🔌 Plugging and unplugging is detected automatically"
 } });
+/* ---- N8 Gateway 0.9.0: 🖥️ Display – Zeichen-LCD, Vorlagen 0,91″–10,1″, Beispiele & Größen ---- */
+N8Kit.i18n.add({ base: 'de', en: {
+ "🖼️ Beispiele & Größen": "🖼️ Examples & sizes", "Display – Beispiele & Größen": "Display – examples & sizes",
+ "Vorlage (Modell)": "Template (model)", "– eigene Einstellung –": "– custom setting –", "Größe (Zeichen × Zeilen)": "Size (characters × lines)",
+ "Größe (Pixel)": "Size (pixels)", "Anschluss": "Connection", "Framebuffer": "Framebuffer", "🔎 Erkennen": "🔎 Detect", "🔎 Suchen": "🔎 Search",
+ "Hintergrundlicht am Adapter": "Backlight on the adapter", "normal (P3 = an)": "normal (P3 = on)", "umgekehrt (P3 = aus)": "inverted (P3 = off)",
+ "Farbe des LCD-Moduls": "Colour of the LCD module", "Titel (4-zeilige LCDs)": "Title (4-line LCDs)", "Übernehmen": "Apply", "eingestellt": "selected",
+ "Beispiel Funk": "Example radio", "Beispiel FRN": "Example FRN", "Live": "Live", "Ruhe": "Idle", "📻 Funk → FRN": "📻 Radio → FRN", "🌐 FRN → Funk": "🌐 FRN → radio", "💤 Ruhe": "💤 Idle",
+ "🔤 Zeichen-LCD (I2C, 2 oder 4 Zeilen)": "🔤 Character LCD (I2C, 2 or 4 lines)", "⚫ OLED (I2C/SPI)": "⚫ OLED (I2C/SPI)", "🟦 TFT-LCD (SPI)": "🟦 TFT LCD (SPI)",
+ "🖥️ Große Displays (Framebuffer: SPI-Kerneltreiber, HDMI, DSI)": "🖥️ Large displays (framebuffer: SPI kernel driver, HDMI, DSI)",
+ "Farben invertieren (IPS-Panels / ST7789 ohne IPS)": "Invert colours (IPS panels / ST7789 without IPS)",
+ "Hintergrundlicht aus nach … s Ruhe (0 = nie)": "Backlight off after … s idle (0 = never)",
+ "Die N8schicht (Nachtblau/Cyan)": "Die N8schicht (night blue/cyan)", "Blau mit weißer Schrift": "Blue with white text", "Gelbgrün mit dunkler Schrift": "Yellow-green with dark text",
+ "Schwarz mit weißer Schrift (negativ)": "Black with white text (negative)", "Bernstein mit dunkler Schrift": "Amber with dark text", "Rot mit schwarzer Schrift": "Red with black text"
+} });
+N8Kit.i18n.add({ base: 'en',
+ es: {"🖼️ Examples & sizes": "🖼️ Ejemplos y tamaños", "Display – examples & sizes": "Pantalla – ejemplos y tamaños", "Template (model)": "Plantilla (modelo)", "Apply": "Aplicar", "Character LCD (I2C, 2 or 4 lines)": "LCD de caracteres (I2C, 2 o 4 líneas)"},
+ fr: {"🖼️ Examples & sizes": "🖼️ Exemples et tailles", "Display – examples & sizes": "Écran – exemples et tailles", "Template (model)": "Modèle", "Apply": "Appliquer"},
+ hu: {"🖼️ Examples & sizes": "🖼️ Példák és méretek", "Display – examples & sizes": "Kijelző – példák és méretek", "Template (model)": "Sablon (modell)", "Apply": "Alkalmaz"},
+ it: {"🖼️ Examples & sizes": "🖼️ Esempi e dimensioni", "Display – examples & sizes": "Display – esempi e dimensioni", "Template (model)": "Modello", "Apply": "Applica"},
+ nl: {"🖼️ Examples & sizes": "🖼️ Voorbeelden en formaten", "Display – examples & sizes": "Display – voorbeelden en formaten", "Template (model)": "Sjabloon (model)", "Apply": "Toepassen"},
+ sv: {"🖼️ Examples & sizes": "🖼️ Exempel och storlekar", "Display – examples & sizes": "Display – exempel och storlekar", "Template (model)": "Mall (modell)", "Apply": "Använd"} });

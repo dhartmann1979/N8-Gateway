@@ -6,6 +6,8 @@
  *   N8G_DEMO_SETUP=1 N8G_DEMO_ANT=1 python3 tests/demo_server.py &   → frisch installiert (Assistent, Warntafel)
  *   node tests/screenshots.js setup
  *   node tests/screenshots.js audio                      → nur die 🔊 Audio-Seite (Mischpult, Pegel, Einpegeln)
+ *   node tests/screenshots.js display                    → nur die 🖥️ Display-Seiten (Hardware, Stil, Beispiele, Zeichen-LCD)
+ *   (Beispielbilder aller Display-Vorlagen: python3 tools/display_examples.py)
  *
  * Braucht Playwright (Node) mit Chromium. Bilder landen in docs/screenshots/.
  */
@@ -74,6 +76,29 @@ async function shot(ctx, file, url, png) {   // Display-Vorschau direkt als Bild
     const m = await page.$('.snd-meters'); if (m) { await m.evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 300)); await sleep(300); } if (m) await m.screenshot({ path: path.join(OUT, 'admin-audio-pegel.png') });
     await b.close(); return;
   }
+  if (MODE === 'display') {
+    await login(page);
+    await page.click('button[data-tab=admin]'); await sleep(1200);
+    await admin(page, 'disp-hw', 'admin-display-hardware.png');
+    await admin(page, 'disp-style', 'admin-display-stil.png');
+    await page.evaluate(s => { S.adminSec = s; loadAdmin(); }, 'disp-gallery'); await sleep(8000);
+    await page.screenshot({ path: path.join(OUT, 'admin-display-beispiele.png'), fullPage: true });
+    await page.screenshot({ path: path.join(OUT, 'admin-display-beispiele-oben.png') });
+    await page.evaluate(s => { S.adminSec = s; loadAdmin(); }, 'disp-hw'); await sleep(1500);
+    await page.selectOption('#f_display_profile', 'lcd1602'); await sleep(2500);
+    const form = await page.$('.disp-studio'); if (form) await form.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(OUT, 'admin-display-zeichen-lcd.png') });
+    for (const [f, o] of [['display-lcd1602.png', { driver: 'hd44780', width: 16, height: 2, _scene: 'demo_rx' }],
+                          ['display-lcd2004.png', { driver: 'hd44780', width: 20, height: 4, _scene: 'demo_idle0' }],
+                          ['display-lcd1602-blau.png', { driver: 'hd44780', width: 16, height: 2, lcd_color: 'blau', _scene: 'demo_idle0' }],
+                          ['display-lcd2004-gruen.png', { driver: 'hd44780', width: 20, height: 4, lcd_color: 'gruen', _scene: 'demo_tx' }],
+                          ['display-hdmi-1280x800.png', { driver: 'fbdev', width: 1280, height: 800, _scene: 'demo_rx' }],
+                          ['display-ili9486-480x320.png', { driver: 'ili9486', width: 480, height: 320, _scene: 'demo_tx' }]]) {
+      const r = await ctx.request.post(BASE + '/api/admin/display/preview', { headers: { 'X-N8': '1' }, data: { options: o, scale: o.width > 400 ? 1 : 2 } });
+      require('fs').writeFileSync(path.join(OUT, f), await r.body());
+    }
+    await b.close(); return;
+  }
   if (MODE === 'setup') {
     await login(page);
     await page.click('button[data-tab=live]'); await sleep(800);
@@ -108,7 +133,7 @@ async function shot(ctx, file, url, png) {   // Display-Vorschau direkt als Bild
   await page.click('button[data-tab=admin]'); await sleep(1200);
   for (const [s, f] of [['general', 'admin-allgemein'], ['routes', 'admin-betriebsart'], ['frn', 'admin-frn'], ['radio', 'admin-funkgeraet'],
                         ['sa818', 'admin-sa818'], ['sound', 'admin-audio'], ['vox', 'admin-vox'], ['leds', 'admin-status-leds'], ['audio', 'admin-klang'], ['disp-hw', 'admin-display-hardware'],
-                        ['disp-style', 'admin-display-stil'], ['users', 'admin-benutzer'], ['ports', 'admin-ports'], ['domains', 'admin-domains'],
+                        ['disp-style', 'admin-display-stil'], ['disp-gallery', 'admin-display-beispiele'], ['users', 'admin-benutzer'], ['ports', 'admin-ports'], ['domains', 'admin-domains'],
                         ['sys-dbcrypt', 'admin-dbcrypt'], ['sys-update', 'admin-update'], ['sys-perms', 'admin-berechtigungen'], ['sys-services', 'admin-dienste'],
                         ['sys-keepalive', 'admin-keepalive'], ['sys-crashes', 'admin-abstuerze'], ['backup', 'admin-backup']]) {
     await admin(page, s, f + '.png');

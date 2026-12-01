@@ -14,7 +14,10 @@ n8gateway/
   radio/audio_io.py ALSA-Soundkarte (Aufnahme/Wiedergabe 8 kHz), Vorführmodus
   leds.py           Status-LEDs: Zustand je Funktion (TX, RX, FRN, RS232, CM108, GPIO, SA818, Fehler …), GPIO-Ausgänge, 10 Hz
   display/render.py Bild für das Gerätedisplay (Pillow): Stile, Schriften, Aufteilungen, Treiber und Größen
-  display/service.py Display-Dienst: luma.oled/luma.lcd über I2C/SPI, Abdunkeln, Pixelversatz, Vorschau
+  display/profiles.py Display-Vorlagen 0,91″–10,1″
+  display/charlcd.py Zeichen-LCD HD44780 über I2C-Adapter PCF8574 (Text, Vorschau, Treiber)
+  display/fbdev.py  große Displays über den Framebuffer (HDMI, DSI, SPI mit Kerneltreiber)
+  display/service.py Display-Dienst: luma.oled/luma.lcd über I2C/SPI, Zeichen-LCD, Framebuffer, Abdunkeln, Vorschau
   audio/            AGC, Limiter, Filter, Spektrum
   n8_dbcrypt.py     N8 DB-Crypt (SQLCipher), gleich in allen N8-Systemen
   db.py             SQLite: Einstellungen, Benutzer, Sitzungen, Last Heard, Ereignisse
@@ -105,7 +108,22 @@ Unterschied = ein Kanal). Hotplug: `RadioPort._watch_cards()` liest alle 2 s `/p
 
 Jedes Bild wird mit Pillow in der Größe und Farbtiefe des Displays gerechnet (`1` einfarbig, `L` Graustufen, `RGB`) und über
 luma.oled/luma.lcd ausgegeben. Beim Sprechen bis zu 8 Bilder/s, in Ruhe 1 Bild/s; unverändert wird nichts übertragen.
-Auf Platinen ohne RPi.GPIO steuert ein kleiner Ersatz (`GpioShim`) DC, RST und Hintergrundlicht über das GPIO-Zeichengerät.
+Auf Platinen ohne RPi.GPIO steuert ein kleiner Ersatz (`GpioShim`) DC, RST und Hintergrundlicht über das GPIO-Zeichengerät
+(ohne Hintergrundlicht-Pin wird das Schalten übersprungen).
+
+| Datei | Aufgabe |
+|---|---|
+| `display/render.py` | Treiberliste `DRIVERS` (Bus, Farbtiefe, Größen; `mode="char"` = Zeichen-LCD), Stile, Aufteilungen: `_tiny` (≤ 40 px hoch), `_main`, `_large` (ab 480×320 bzw. hochkant ab 300×400: Sprecherkarte, Pegel + Verlauf, „Zuletzt gehört“), `demo_state()` für Beispielbilder |
+| `display/profiles.py` | Vorlagen 0,91″–10,1″ (`PROFILES`, `GROUPS`, `find()`): Treiber, Bus, Größe, Versatz, BGR |
+| `display/charlcd.py` | Zeichen-LCD: `compose()` (Zeilen aus dem Zustand), `preview()` (Bild des Moduls, 5×8-Punktmatrix), `CharLcd` (HD44780 4-Bit über PCF8574 direkt per `/dev/i2c-N`, nur geänderte Zeichen, CGRAM: Pegelbalken 0–5, ↑, ↓) |
+| `display/hd44780_font.py` | Zeichen-ROM A00 (0x20–0xFF) für die Vorschau, Umlaut-Abbildung |
+| `display/fbdev.py` | Framebuffer `/dev/fbN`: Größe/Farbtiefe/Zeilenlänge aus `/sys/class/graphics`, RGB565/BGR/BGRA, Drehen, Helligkeit über `/sys/class/backlight`, `blank` |
+| `display/service.py` | `open_device()` (Zeichen-LCD, Framebuffer oder luma), ILI9486 quer = hochkant + 90°, Versatz für ST7789, Schleife, Abdunkeln, Pixelversatz |
+| `tools/display_examples.py` | Beispielbilder aller Vorlagen nach `docs/screenshots/display/` und die Übersichtstafel |
+
+Vorschau-Endpunkt `POST /api/admin/display/preview` nimmt alle Schlüssel aus `display` plus `_scene`: `idle` (Live-Daten
+in Ruhe) oder `demo_rx` / `demo_tx` / `demo_idle0` / `demo_idle` (Beispieldaten). `POST /api/admin/display/detect` sucht
+OLED- (0x3C/0x3D) und PCF8574-Adressen (0x20–0x27, 0x38–0x3F) und listet die Framebuffer.
 
 ## Live-Anzeige: Pegel und Audio-Spektrum
 

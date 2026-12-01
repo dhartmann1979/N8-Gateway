@@ -55,15 +55,16 @@ def test_setup_wizard_saves(monkeypatch):
 def test_display_renders_every_size(driver):
     c, gw = make_client()
     login(c)
+    char = render.DRIVERS[driver]["mode"] == "char"               # Zeichen-LCD: Bild des Moduls statt Pixelgröße (test_display.py)
     for w, h in render.DRIVERS[driver]["sizes"]:
         for layout in render.LAYOUTS:
             opt = {"driver": driver, "width": w, "height": h, "layout": layout, "style": "n8nacht"}
             r = c.post("/api/admin/display/preview", json={"options": opt, "scale": 1})
             assert r.status_code == 200, (driver, w, h, layout, r.text)
             img = Image.open(io.BytesIO(r.content))
-            assert img.size == (w, h), (driver, img.size)
+            assert char or img.size == (w, h), (driver, img.size)
         r = c.post("/api/admin/display/preview", json={"options": {"driver": driver, "width": w, "height": h, "_scene": "idle"}, "scale": 2})
-        assert Image.open(io.BytesIO(r.content)).size == (2 * w, 2 * h)
+        assert r.status_code == 200 and (char or Image.open(io.BytesIO(r.content)).size == (2 * w, 2 * h))
 
 
 def test_display_styles_and_public_image():

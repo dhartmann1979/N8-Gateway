@@ -69,9 +69,12 @@ Unter **⚙️ Admin → 📻 SA818** ist **Lizenzfrei** voreingestellt: Kanalli
 
 <p align="center"><img src="../../screenshots/admin-display-stil.png" alt="Display einrichten" width="90%"></p>
 
-Unter **🖥️ Display → Hardware** Treiber (z. B. SSD1306, SH1107, ST7789, ILI9341), Bus und Größe wählen. Unter **🎨 Stil & Optik** Farben, Schrift und Aufteilung – die Vorschau zeigt das Bild sofort.
+Unter **🖥️ Display → 🔌 Hardware** oben die **Vorlage (Modell)** wählen – von 0,91″ bis 10,1″: Zeichen-LCD 16×2 oder 20×4 mit I2C-Adapter, OLED (SSD1306, SH1106 …), TFT (ST7735, ST7789, ILI9341, ILI9486 …) oder ein großes HDMI-/DSI-Display. Treiber, Anschluss und Größe stehen dann richtig, links erscheinen ein Beispielbild und der Anschlussplan. *Display verwenden* an, **💾 Speichern**. Unter **🎨 Stil & Optik** Farben, Schrift und Aufteilung – die Vorschau zeigt das Bild sofort. Unter **🖼️ Beispiele & Größen** siehst du alle Displays nebeneinander.
 
-<p align="center"><img src="../../screenshots/display-ssd1306-128x64.png" width="30%"> <img src="../../screenshots/display-st7789-240x240.png" width="30%"></p>
+<p align="center"><img src="../../screenshots/display-lcd1602.png" width="30%"> <img src="../../screenshots/display-ssd1306-128x64.png" width="22%"> <img src="../../screenshots/display-st7789-240x240.png" width="22%"></p>
+<p align="center"><img src="../../screenshots/display-hdmi-1280x800.png" width="60%"></p>
+
+> ⚠️ Zeichen-LCD mit I2C-Adapter: VCC an 5 V, aber SDA/SCL nur mit Pegelwandler oder ohne die Pull-ups des Adapters an die 3,3-V-GPIOs. Alles dazu: [Displays von 0,91″ bis 10,1″](../../DISPLAY.md).
 
 ## 7. Live-Ansicht
 

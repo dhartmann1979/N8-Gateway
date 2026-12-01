@@ -113,7 +113,6 @@ DEFAULTS: dict = {
         "firmware": "",              # zuletzt gelesene Firmware (Anzeige)
         "antenna_ack": False,        # Warnhinweis „nie ohne Antenne senden“ bestätigt
     },
-    # Gerätedisplay (display/): I2C-OLED oder SPI-LCD
     # Status-LEDs an GPIO (n8gateway/leds.py): bis zu 8 LEDs, Funktion, Leitung und Logik frei wählbar
     "leds": {
         "enabled": False, "gpio_chip": "auto", "error_after_s": 30,
@@ -126,16 +125,20 @@ DEFAULTS: dict = {
         "led7_func": "cm108", "led7_line": -1, "led7_invert": False, "led7_name": "",
         "led8_func": "antenna", "led8_line": -1, "led8_invert": False, "led8_name": "",
     },
+    # Gerätedisplay (display/): I2C-Zeichen-LCD, I2C-/SPI-OLED, SPI-TFT oder Framebuffer (HDMI/DSI) – 0,91″ bis 10,1″
     "display": {
         "enabled": False,
+        "profile": "oled096",        # Vorlage aus display/profiles.py (nur Anzeige/Vorauswahl)
         "driver": "ssd1306", "bus": "i2c", "width": 128, "height": 64, "rotate": 0,
         "i2c_port": 1, "i2c_address": "0x3C",
+        "fb_device": "/dev/fb0",     # große Displays: Framebuffer (HDMI/DSI/SPI mit Kerneltreiber)
         "spi_port": 0, "spi_device": 0, "spi_speed_hz": 8000000, "gpio_chip": "auto",
         "gpio_dc": 24, "gpio_rst": 25, "gpio_backlight": -1, "backlight_active": "high",
         "h_offset": 0, "v_offset": 0, "bgr": False, "invert_lcd": False,
         # 🎨 Stil & Optik
         "style": "n8nacht", "font": "rajdhani", "layout": "standard", "idle_screen": "status",
         "header_text": "N8 GATEWAY", "oled_color": "weiss", "invert": False,
+        "lcd_color": "n8",           # Zeichen-LCD: Farbe des Moduls (nur Vorschau/Live-Ansicht)
         "show_clock": True, "show_freq": True, "show_room": True, "show_level": True, "show_ip": False,
         "contrast": 200, "dim_after_s": 120, "dim_contrast": 20, "off_after_s": 0, "pixel_shift": True, "fps": 8,
     },

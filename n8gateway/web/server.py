@@ -429,8 +429,9 @@ def create_app(bridge) -> FastAPI:  # noqa: ANN001, C901
         bridge.router.reload_audio()
         bridge.router.notify()
         if "display" in data:          # Display-Stil wirkt sofort, Hardware nach Neustart des Displays
-            hw = {"enabled", "driver", "bus", "width", "height", "i2c_port", "i2c_address", "spi_port", "spi_device", "spi_hz",
-                  "gpio_dc", "gpio_rst", "gpio_bl", "gpio_chip", "rotate"}
+            hw = {"enabled", "driver", "bus", "width", "height", "i2c_port", "i2c_address", "spi_port", "spi_device", "spi_speed_hz",
+                  "gpio_dc", "gpio_rst", "gpio_backlight", "backlight_active", "gpio_chip", "rotate", "fb_device", "h_offset",
+                  "v_offset", "bgr", "invert_lcd"}
             old = dict(bridge.cfg.get("display", {}))
             bridge.cfg["display"] = new["display"]
             if any(old.get(k) != new["display"].get(k) for k in hw):

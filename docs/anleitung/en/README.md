@@ -67,7 +67,9 @@ Under **⚙️ Admin → 📻 SA818**, **licence-free** is the default: channel 
 
 <p align="center"><img src="../../screenshots/admin-display-stil.png" alt="Set up the display" width="90%"></p>
 
-Under **🖥️ Display → Hardware** pick the driver (e.g. SSD1306, SH1107, ST7789, ILI9341), bus and size. Under **🎨 Style & look** choose colours, font and layout – the preview updates instantly.
+Under **🖥️ Display → 🔌 Hardware** pick a **template (model)** – from 0.91″ to 10.1″: 16×2 or 20×4 character LCD with I2C adapter, OLED (SSD1306, SH1106 …), TFT (ST7735, ST7789, ILI9341, ILI9486 …) or a large HDMI/DSI display. Driver, connection and size are set for you; an example image and the wiring appear on the left. Under **🎨 Style & look** choose colours, font and layout – the preview updates instantly. **🖼️ Examples & sizes** shows every display side by side.
+
+> ⚠️ Character LCD with I2C adapter: VCC to 5 V, but connect SDA/SCL to the 3.3 V GPIOs only through a level shifter or with the adapter's pull-ups removed. Details (German): [DISPLAY.md](../../DISPLAY.md).
 
 <p align="center"><img src="../../screenshots/display-ssd1306-128x64.png" width="30%"> <img src="../../screenshots/display-st7789-240x240.png" width="30%"></p>
 

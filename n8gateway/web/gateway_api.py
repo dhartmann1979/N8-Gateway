@@ -15,7 +15,8 @@ from fastapi.responses import Response
 
 from .. import n8_dbcrypt
 from ..db import DB_NAME, DBCRYPT_APP, DEFAULTS
-from ..display import render
+from ..display import charlcd, profiles, render
+from ..display.fbdev import list_fbs
 from ..display.service import detect_i2c
 from ..radio import audio_io, control, sa818
 
@@ -41,7 +42,9 @@ def display_meta() -> dict:
     return {"drivers": {k: {"title": v["title"], "bus": list(v["bus"]), "mode": v["mode"], "sizes": [list(s) for s in v["sizes"]]}
                         for k, v in render.DRIVERS.items()},
             "styles": {k: v.get("title", k) for k, v in render.STYLES.items()}, "fonts": render.FONT_TITLES,
-            "layouts": render.LAYOUTS, "idle": render.IDLE, "mono_colors": list(render.MONO_COLORS)}
+            "layouts": render.LAYOUTS, "idle": render.IDLE, "mono_colors": list(render.MONO_COLORS),
+            "profiles": profiles.PROFILES, "profile_groups": profiles.GROUPS,
+            "lcd_colors": {k: v[0] for k, v in charlcd.COLORS.items()}}
 
 
 def register(app: FastAPI, gw, require_admin, require_human) -> None:  # noqa: ANN001, C901
@@ -181,7 +184,7 @@ def register(app: FastAPI, gw, require_admin, require_human) -> None:  # noqa: A
     # ------------------------------------------------------------ 🖥️ Display
     @app.get("/api/admin/display")
     async def display_get(_: str = Depends(require_admin)) -> dict:
-        return {**display_meta(), "info": gw.display.info()}
+        return {**display_meta(), "info": gw.display.info(), "profile": profiles.find(gw.cfg["display"])}
 
     @app.post("/api/admin/display/preview")
     async def display_preview(data: dict = Body(...), _: str = Depends(require_admin)) -> Response:
@@ -204,7 +207,9 @@ def register(app: FastAPI, gw, require_admin, require_human) -> None:  # noqa: A
         found = await asyncio.to_thread(detect_i2c, port)
         spi = sorted(p.name for p in Path("/dev").glob("spidev*"))
         i2c = sorted(p.name for p in Path("/dev").glob("i2c-*"))
-        return {"ok": bool(found), "i2c_port": port, "addresses": found, "spi": spi, "i2c": i2c}
+        kinds = {a: "OLED" if a in ("0x3c", "0x3d") else "Zeichen-LCD (PCF8574)" for a in found}
+        return {"ok": bool(found), "i2c_port": port, "addresses": found, "kinds": kinds, "spi": spi, "i2c": i2c,
+                "fb": await asyncio.to_thread(list_fbs)}
 
     @app.post("/api/admin/display/restart")
     async def display_restart(user: str = Depends(require_admin)) -> dict:

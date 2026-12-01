@@ -12,6 +12,7 @@ Aufbau (je nach Größe mehr oder weniger davon):
 """
 from __future__ import annotations
 
+import math
 import os
 import time
 from functools import lru_cache
@@ -47,21 +48,34 @@ IDLE = {"status": "Status (Frequenz, Raum, zuletzt gehört)", "uhr": "Uhr", "log
 MONO_COLORS = {"weiss": ("#000000", "#ffffff"), "blau": ("#000814", "#59c7ff"), "gelbblau": ("#000814", "#59c7ff"),
                "gelb": ("#0a0800", "#ffd60a"), "gruen": ("#000a00", "#45ff7a")}
 
-# Treiber: Größe, Farbe, Bus – für die Auswahl im Adminbereich und die Vorschau
+# Treiber: Größe, Farbe, Bus – für die Auswahl im Adminbereich und die Vorschau.
+# mode: "1" einfarbig, "L" Graustufen, "RGB" farbig, "char" Zeichen-LCD (Größe = Zeichen × Zeilen)
 DRIVERS: dict[str, dict] = {
-    "ssd1306": {"title": "SSD1306 OLED (0,96″/0,91″)", "bus": ("i2c", "spi"), "mode": "1", "sizes": [(128, 64), (128, 32), (96, 16), (64, 48)]},
-    "sh1106": {"title": "SH1106 OLED (1,3″)", "bus": ("i2c", "spi"), "mode": "1", "sizes": [(128, 64)]},
-    "ssd1309": {"title": "SSD1309 OLED (2,42″)", "bus": ("i2c", "spi"), "mode": "1", "sizes": [(128, 64)]},
-    "sh1107": {"title": "SH1107 OLED (1,5″ hochkant)", "bus": ("i2c", "spi"), "mode": "1", "sizes": [(128, 128), (64, 128)]},
+    "hd44780": {"title": "HD44780 Zeichen-LCD mit I2C-Adapter PCF8574 (16×2, 20×4 …)", "bus": ("i2c",), "mode": "char",
+                "sizes": [(16, 2), (20, 4), (20, 2), (16, 4), (8, 2), (16, 1), (40, 2)]},
+    "ssd1306": {"title": "SSD1306 OLED (0,49″–0,96″)", "bus": ("i2c", "spi"), "mode": "1", "sizes": [(128, 64), (128, 32), (96, 16), (64, 48), (64, 32)]},
+    "sh1106": {"title": "SH1106 OLED (1,3″)", "bus": ("i2c", "spi"), "mode": "1", "sizes": [(128, 64), (128, 32), (128, 128)]},
+    "ssd1305": {"title": "SSD1305 OLED (2,23″)", "bus": ("i2c", "spi"), "mode": "1", "sizes": [(128, 32), (128, 64)]},
+    "ssd1309": {"title": "SSD1309 OLED (1,54″/2,42″)", "bus": ("i2c", "spi"), "mode": "1", "sizes": [(128, 64)]},
+    "ch1115": {"title": "CH1115 OLED (0,5″/1,3″)", "bus": ("i2c", "spi"), "mode": "1", "sizes": [(128, 64)]},
+    "sh1107": {"title": "SH1107 OLED (1,5″ hochkant)", "bus": ("i2c", "spi"), "mode": "1", "sizes": [(128, 128), (64, 128), (80, 128)]},
     "ssd1327": {"title": "SSD1327 OLED Graustufen (1,5″)", "bus": ("i2c", "spi"), "mode": "L", "sizes": [(128, 128)]},
-    "ssd1322": {"title": "SSD1322 OLED Graustufen (3,12″)", "bus": ("spi",), "mode": "L", "sizes": [(256, 64)]},
+    "ssd1325": {"title": "SSD1325 OLED Graustufen (2,7″)", "bus": ("spi",), "mode": "L", "sizes": [(128, 64)]},
+    "ssd1322": {"title": "SSD1322 OLED Graustufen (2,8″/3,12″)", "bus": ("spi",), "mode": "L", "sizes": [(256, 64), (256, 48), (256, 32), (128, 64)]},
+    "ssd1362": {"title": "SSD1362 OLED Graustufen (3,12″)", "bus": ("spi",), "mode": "L", "sizes": [(256, 64)]},
     "ssd1331": {"title": "SSD1331 OLED Farbe (0,95″)", "bus": ("spi",), "mode": "RGB", "sizes": [(96, 64)]},
-    "ssd1351": {"title": "SSD1351 OLED Farbe (1,5″)", "bus": ("spi",), "mode": "RGB", "sizes": [(128, 128), (128, 96)]},
+    "ssd1351": {"title": "SSD1351 OLED Farbe (1,27″/1,5″)", "bus": ("spi",), "mode": "RGB", "sizes": [(128, 128), (128, 96), (96, 96)]},
+    "pcd8544": {"title": "PCD8544 LCD (Nokia 5110, 1,6″)", "bus": ("spi",), "mode": "1", "sizes": [(84, 48)]},
+    "st7567": {"title": "ST7567 LCD einfarbig (1,7″–2,2″)", "bus": ("spi",), "mode": "1", "sizes": [(128, 64)]},
+    "uc1701x": {"title": "UC1701X LCD einfarbig (1,8″–2,4″)", "bus": ("spi",), "mode": "1", "sizes": [(128, 64)]},
     "st7735": {"title": "ST7735 TFT (0,96″–1,8″)", "bus": ("spi",), "mode": "RGB", "sizes": [(160, 128), (160, 80), (128, 128)]},
-    "st7789": {"title": "ST7789 TFT (1,3″–2,0″)", "bus": ("spi",), "mode": "RGB", "sizes": [(240, 240), (320, 240), (240, 135), (280, 240)]},
-    "ili9341": {"title": "ILI9341 TFT (2,4″–2,8″)", "bus": ("spi",), "mode": "RGB", "sizes": [(320, 240)]},
+    "st7789": {"title": "ST7789 TFT (1,14″–2,0″)", "bus": ("spi",), "mode": "RGB",
+               "sizes": [(240, 240), (320, 240), (240, 135), (280, 240), (320, 170)]},
+    "ili9341": {"title": "ILI9341 TFT (2,2″–3,2″)", "bus": ("spi",), "mode": "RGB", "sizes": [(320, 240)]},
     "ili9486": {"title": "ILI9486 TFT (3,5″)", "bus": ("spi",), "mode": "RGB", "sizes": [(480, 320)]},
     "ili9488": {"title": "ILI9488 TFT (3,5″)", "bus": ("spi",), "mode": "RGB", "sizes": [(480, 320)]},
+    "fbdev": {"title": "Framebuffer /dev/fb – HDMI, DSI, SPI mit Kerneltreiber (2,8″–10,1″)", "bus": ("fb",), "mode": "RGB",
+              "sizes": [(320, 240), (480, 320), (640, 480), (800, 480), (1024, 600), (1280, 720), (1280, 800), (1920, 1080)]},
 }
 
 
@@ -227,6 +241,8 @@ def render(st: dict, opt: dict, size: tuple[int, int], mode: str = "RGB") -> Ima
         return _finish(img, mode, o)
     if h <= 40:
         _tiny(c, shift)
+    elif (w >= 400 and h >= 220) or (w >= 300 and h >= 400):
+        _large(c, shift)
     else:
         _main(c, shift)
     return _finish(img, mode, o)
@@ -338,6 +354,129 @@ def _main(c: Ctx, shift: int) -> None:
             c.d.text((w - pad, fy + foot_h / 2), time.strftime("%H:%M:%S" if big else "%H:%M"), font=ff, fill=c.col("dim"), anchor="rm")
 
 
+
+def _large(c: Ctx, shift: int) -> None:  # noqa: C901
+    """Große Displays ab 480×320 (3,5″ bis 10,1″): Kopfzeile, Sprecherkarte, Pegel mit Verlauf und „Zuletzt gehört“."""
+    st, w, h, o = c.st, c.w, c.h, c.o
+    portrait = h > w
+    u = min(w, h) / 100                                    # Grundeinheit: 1 % der kürzeren Seite
+    pad = int(max(6, u * 3)) + (shift % 2)
+    hh = int(max(28, min(90, h * (0.08 if portrait else 0.11))))
+    # Kopfzeile: N8-Kachel · Titel · Uhr · RX/TX/NET
+    c.d.rectangle([0, 0, w, hh], fill=c.col("panel"))
+    c.d.line([0, hh, w, hh], fill=c.col("accent"), width=max(1, int(u * 0.4)))
+    lh = hh - 2 * int(hh * 0.18)
+    y0 = (hh - lh) // 2
+    pf = font(c.f, int(lh * 0.8), True)
+    pill = int(c.d.textlength("N8", font=pf)) + int(lh * 0.5)
+    c.d.rounded_rectangle([pad, y0, pad + pill, y0 + lh], radius=max(2, lh // 4), fill=c.col("accent"))
+    c.d.text((pad + pill / 2, y0 + lh / 2), "N8", font=pf, fill=c.col("bg"), anchor="mm")
+    led_h = int(lh * 0.62)
+    lw = _leds_width(c, led_h)
+    _leds(c, w - pad - lw, (hh - led_h) // 2, led_h)
+    clock_w = 0
+    if o.get("show_clock", True):
+        cf = font("jetbrains", int(lh * 0.62), True)
+        ct = time.strftime("%H:%M:%S")
+        clock_w = int(c.d.textlength(ct, font=cf)) + pad * 2
+        c.d.text((w - pad - lw - pad * 2, hh / 2), ct, font=cf, fill=c.col("fg"), anchor="rm")
+    title = o.get("header_text") or "N8 GATEWAY"
+    title = title[3:] if title.upper().startswith("N8 ") else title
+    tx0 = pad * 2 + pill
+    tmax = w - tx0 - lw - clock_w - pad * 3
+    tf = fit(c.d, title, c.f, tmax, int(lh * 0.8))
+    c.d.text((tx0, hh / 2), ellipsize(c.d, title, tf, tmax), font=tf, fill=c.col("fg"), anchor="lm")
+    # Fußzeile: Frequenz · Raum · RSSI · IP
+    fh = int(max(18, min(56, h * 0.07)))
+    fy = h - fh
+    c.d.rectangle([0, fy, w, h], fill=c.col("panel"))
+    c.d.line([0, fy, w, fy], fill=c.col("line"))
+    parts = []
+    if o.get("show_freq", True) and st.get("freq"):
+        parts.append(st["freq"])
+    if o.get("show_room", True) and st.get("room"):
+        parts.append(st["room"])
+    if st.get("rssi_txt"):
+        parts.append(st["rssi_txt"])
+    ff = font(c.f, int(fh * 0.62), False)
+    c.d.text((pad, fy + fh / 2), ellipsize(c.d, "  ·  ".join(parts), ff, w * 0.7), font=ff, fill=c.col("dim"), anchor="lm")
+    if o.get("show_ip") and st.get("ip"):
+        c.d.text((w - pad, fy + fh / 2), st["ip"], font=font("jetbrains", int(fh * 0.55), False), fill=c.col("dim"), anchor="rm")
+    # Spalten
+    top, bottom = hh + pad, fy - pad
+    lh_list = list(st.get("lh") or [])
+    if portrait:
+        main = (pad, top, w - pad, top + int((bottom - top) * 0.62))
+        side = (pad, main[3] + pad, w - pad, bottom)
+    else:
+        sw = int(w * 0.34)
+        main = (pad, top, w - sw - pad * 2, bottom)
+        side = (w - sw - pad, top, w - pad, bottom)
+    # Sprecherkarte
+    t, tx = st.get("talker"), st.get("tx")
+    if t:
+        colk = "rx" if t.get("dir") == "rx" else "tx"
+        kicker = "FUNK  »  FRN" if t.get("dir") == "rx" else "FRN  »  FUNK"
+        name, sub, tt = t.get("call") or "?", t.get("name") or "", _talk_time(t.get("since"))
+    elif tx:
+        colk, kicker, name, sub, tt = "tx", "SENDET", st.get("tx_name") or "TX", "", ""
+    else:
+        colk, kicker = "accent", ("QRV · BEREIT" if st.get("net") else "OFFLINE")
+        name, sub, tt = st.get("callsign") or "N8 GATEWAY", "", ""
+        if st.get("last"):
+            sub = f"zuletzt gehört: {st['last']} · vor {_ago(st.get('last_ts'))}"
+    x0, y0_, x1, y1 = main
+    rad = int(max(4, u * 2.5))
+    c.d.rounded_rectangle([x0, y0_, x1, y1], radius=rad, fill=c.col("panel"), outline=c.col(colk), width=max(2, int(u * 0.6)))
+    ip = int(max(8, u * 3.5))
+    cw = x1 - x0 - 2 * ip
+    ch = y1 - y0_ - 2 * ip
+    lvl_on = o.get("show_level", True)
+    lvl_h = int(ch * (0.30 if o.get("layout") == "pegel" else 0.20)) if lvl_on else 0
+    kf = font(c.f, int(max(10, ch * 0.09)), True)
+    yy = y0_ + ip
+    c.d.text((x0 + ip, yy), kicker, font=kf, fill=c.col(colk), anchor="lt")
+    if tt:
+        c.d.text((x1 - ip, yy), tt, font=font("jetbrains", int(max(10, ch * 0.09)), True), fill=c.col("fg"), anchor="rt")
+    yy += int(kf.size * 1.25)
+    name_h = int((ch - lvl_h - kf.size * 1.25) * (0.55 if sub else 0.75))
+    if o.get("layout") == "gross":
+        name_h = int((ch - lvl_h - kf.size * 1.25) * 0.8)
+    nf = fit(c.d, name, c.f, cw, name_h, min_size=10)
+    c.d.text((x0 + ip, yy), ellipsize(c.d, name, nf, cw), font=nf, fill=c.col("fg"), anchor="lt")
+    yy += c.d.textbbox((0, 0), "Ag", font=nf)[3] + int(u)
+    if sub:
+        sf = font(c.f, int(max(9, min(ch * 0.10, (y1 - ip - lvl_h - yy) * 0.8))), False)
+        c.d.text((x0 + ip, yy), ellipsize(c.d, sub, sf, cw), font=sf, fill=c.col("dim"), anchor="lt")
+    if lvl_on:
+        ly = y1 - ip - lvl_h
+        bh = max(6, int(lvl_h * 0.42))
+        _level(c, x0 + ip, ly + lvl_h - bh, cw, bh)
+        if lvl_h - bh - int(u) > 8:
+            _wave(c, x0 + ip, ly, cw, lvl_h - bh - int(u * 1.5))
+    # Zuletzt gehört
+    x0, y0_, x1, y1 = side
+    c.d.rounded_rectangle([x0, y0_, x1, y1], radius=rad, fill=c.col("panel"), outline=c.col("line"), width=1)
+    hf = font(c.f, int(max(10, min(w, h) * 0.045)), True)
+    c.d.text((x0 + ip, y0_ + ip), "ZULETZT GEHÖRT", font=hf, fill=c.col("accent"), anchor="lt")
+    ry = y0_ + ip + int(hf.size * 1.5)
+    row_h = int(max(14, hf.size * 1.55))
+    rf, af = font(c.f, int(row_h * 0.62), True), font(c.f, int(row_h * 0.5), False)
+    n_rows = max(0, (y1 - ip - ry) // row_h)
+    if not lh_list:
+        c.d.text((x0 + ip, ry), "noch niemand", font=af, fill=c.col("dim"), anchor="lt")
+    for i, e in enumerate(lh_list[:n_rows]):
+        yc = ry + i * row_h + row_h / 2
+        dot = int(row_h * 0.18)
+        c.d.ellipse([x0 + ip, yc - dot, x0 + ip + 2 * dot, yc + dot], fill=c.col("rx" if e.get("dir") == "rx" else "tx"))
+        ago = _ago(e.get("ts"))
+        aw = int(c.d.textlength(ago, font=af))
+        c.d.text((x1 - ip, yc), ago, font=af, fill=c.col("dim"), anchor="rm")
+        c.d.text((x0 + ip + 3 * dot, yc), ellipsize(c.d, e.get("call") or "?", rf, x1 - x0 - 2 * ip - 3 * dot - aw - 6),
+                 font=rf, fill=c.col("fg"), anchor="lm")
+        if i < n_rows - 1 and i < len(lh_list) - 1:
+            c.d.line([x0 + ip, ry + (i + 1) * row_h, x1 - ip, ry + (i + 1) * row_h], fill=c.col("line"))
+
 def _clock_screen(c: Ctx, shift: int) -> None:
     w, h = c.w, c.h
     txt = time.strftime("%H:%M")
@@ -361,11 +500,44 @@ def _logo_screen(c: Ctx, shift: int) -> None:
     c.d.text((w / 2, y0 + s + (h - y0 - s) / 2), "GATEWAY", font=tf, fill=c.col("fg"), anchor="mm")
 
 
+def demo_state(scene: str = "rx") -> dict:
+    """Beispielzustand für Beispielbilder und die Galerie – ohne echte Daten, ohne IP-Adresse aus dem Netz."""
+    now = time.time()
+    lh = [{"call": c, "dir": d, "ts": now - a} for c, d, a in
+          (("DL1ABC", "rx", 40), ("DO7XYZ", "tx", 260), ("DB0NHM", "tx", 900), ("DK2QRS", "rx", 2400),
+           ("DH8LMN", "tx", 5200), ("DF3UVW", "rx", 9000), ("DG4KLM", "tx", 15000))]
+    st = {"rx": False, "tx": False, "net": True, "talker": None, "level": -90.0, "peak": -90.0,
+          "history": [-60 + 50 * abs(math.sin(i / 7)) * (0.6 + 0.4 * ((i * 37) % 11) / 10) for i in range(480)],
+          "freq": "PMR K1 · 446.00625 MHz", "room": "Raum Deutschland", "callsign": "DB0N8G", "ip": "192.168.1.50",
+          "rssi_txt": "RSSI 112", "last": "DL1ABC", "last_ts": now - 40, "idle_s": 5, "tx_name": "", "lh": lh}
+    if scene == "rx":
+        st.update(rx=True, level=-14.0, peak=-8.0,
+                  talker={"call": "DL1ABC", "name": "Max · Nürnberg", "dir": "rx", "since": now - 83})
+    elif scene == "tx":
+        st.update(tx=True, level=-18.0, peak=-10.0, tx_name="DO7XYZ",
+                  talker={"call": "DO7XYZ", "name": "Erika · Berlin", "dir": "tx", "since": now - 21})
+    else:
+        st.update(history=[], idle_s=600.0 if scene == "idle" else 5)
+    return st
+
+
+def char_lines(st: dict, opt: dict) -> list[str]:
+    from . import charlcd
+    return charlcd.compose(st, opt, int(opt.get("width", 16)), int(opt.get("height", 2)))
+
+
 def preview_png(st: dict, opt: dict, scale: int = 1) -> bytes:
     """PNG für die Vorschau im Browser – einfarbige OLEDs in der Leuchtfarbe des gewählten Panels."""
     import io
     drv = DRIVERS.get(opt.get("driver", "ssd1306"), DRIVERS["ssd1306"])
     w, h = int(opt.get("width", 128)), int(opt.get("height", 64))
+    if drv["mode"] == "char":
+        from . import charlcd
+        img = charlcd.preview(char_lines(st, opt), w, h, opt.get("lcd_color", "n8"), max(1, scale),
+                              backlight=not st.get("off") and not st.get("dim"))
+        buf = io.BytesIO()
+        img.save(buf, "PNG", optimize=True)
+        return buf.getvalue()
     rot = int(opt.get("rotate", 0)) % 4
     if rot in (1, 3):
         w, h = h, w

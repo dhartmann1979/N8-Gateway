@@ -2,6 +2,92 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [0.9.0] – 2026-12-01
+
+### 🖥️ Displays von 0,91″ bis 10,1″ – I2C-Zeichen-LCD 16×2/20×4, mehr OLED/TFT, HDMI/DSI/SPI-Framebuffer, Vorlagen und Beispielbilder
+
+![Alle Displays](docs/screenshots/display-uebersicht.png)
+
+Die Kategorie **⚙️ Admin → 🖥️ Display** kann jetzt (fast) alles, was man an ein Gateway hängen möchte – vom kleinen
+2-Zeilen-Textdisplay bis zum 10,1″-HDMI-Monitor. Alles im N8schicht-Design, alles im Webinterface eingestellt, mit
+Beispielbild für jede Größe. Neue Anleitung: **[Displays von 0,91″ bis 10,1″](docs/DISPLAY.md)**.
+
+**🔤 Neu: Zeichen-LCD mit I2C-Adapter (HD44780 + PCF8574, „1602“/„2004“)**
+- 8×2, **16×2**, 20×2, 16×4, **20×4**, 40×2 und 16×1 Zeichen. Eigener Treiber ohne Zusatzpaket: 4-Bit-Betrieb direkt über
+  `/dev/i2c-N`, es werden **nur die geänderten Zeichen** übertragen (schont den I2C-Bus), höchstens 4 Aktualisierungen/s.
+- Inhalt in festen Zeilen: in Ruhe **Rufzeichen · QRV** und abwechselnd **Frequenz + Uhr** bzw. **FRN-Raum / zuletzt
+  gehört**; beim Durchgang **↓ (Funk → FRN) oder ↑ (FRN → Funk) mit Rufzeichen und Sprechzeit** und ein **Pegelbalken**
+  aus eigenen Zeichen (5 Stufen je Zeichen). 4-zeilig zusätzlich Titel mit R/T/N-Anzeige und Name · Ort.
+- Umlaute und ° aus dem Zeichen-ROM, Frequenz wird für schmale Displays sinnvoll gekürzt („PMR K1 · 446.00625 MHz“ →
+  „K1 446.00625“ → „446.00625“).
+- Hintergrundlicht über den Adapter, normale oder umgekehrte Logik; *Hintergrundlicht aus nach … s Ruhe*.
+- **🔎 Suchen** findet jetzt auch PCF8574-/PCF8574A-Adressen (0x20–0x27, 0x38–0x3F) und sagt, ob OLED oder Zeichen-LCD.
+- Vorschau, Live-Ansicht und Beispielbilder zeigen ein **naturgetreues Bild des Moduls** (5×8-Punktmatrix mit
+  unbeleuchteten Punkten) in der gewählten **Modulfarbe**: N8schicht (Nachtblau/Cyan), Blau, Gelbgrün, Schwarz,
+  Bernstein, Rot.
+- Der Anschlussplan auf der Hardware-Seite warnt vor dem **5-V-Pegel** der Adapter-Pull-ups an den 3,3-V-GPIOs.
+
+| 16×2 | 20×4 |
+|---|---|
+| ![LCD 16×2](docs/screenshots/display-lcd1602.png) | ![LCD 20×4](docs/screenshots/display-lcd2004-gruen.png) |
+
+**🖥️ Neu: große Displays über den Framebuffer – HDMI, DSI und SPI mit Kerneltreiber**
+- Treiber **Framebuffer `/dev/fbN`**: 5″/7″/10,1″-HDMI-Displays, das offizielle 7″-Raspberry-Pi-Display (DSI) und
+  SPI-Panels, die der Kernel selbst kennt (z. B. 4″ ST7796 über `mipi-dbi-spi`/fbtft). 320×240 bis 1920×1080.
+- 16 Bit (RGB565), 24 und 32 Bit, Zeilenlänge aus `/sys/class/graphics`, Drehen 90/180/270° in N8 Gateway,
+  Helligkeit über `/sys/class/backlight`, Ausschalten über `blank`.
+- **🔎 Erkennen** listet alle Framebuffer mit Name, Auflösung und Farbtiefe und übernimmt den passenden.
+- Installer: Dienstbenutzer zusätzlich in der Gruppe **`video`**.
+
+**📐 Neu: große Aufteilung ab 480×320**
+- Kopfzeile mit N8-Kachel, Uhr und RX/TX/NET, eine **große Sprecherkarte** (Richtung, Rufzeichen, Name · Ort, Sprechzeit,
+  Pegel und Verlauf) und daneben – hochkant darunter – **„Zuletzt gehört“** mit den letzten Rufzeichen, Richtung und
+  Zeit. Fußzeile mit Kanal/Frequenz, Raum, RSSI und (wenn gewünscht) IP-Adresse. Alle Farbstile und Aufteilungen.
+
+![HDMI 1280×800](docs/screenshots/display-hdmi-1280x800.png)
+
+**⚫🟦 Mehr OLED- und TFT-Treiber**
+- Neu: **SSD1305**, **CH1115**, **SSD1325**, **SSD1362** (OLED), **PCD8544** (Nokia 5110), **ST7567**, **UC1701X**
+  (einfarbige Grafik-LCDs). Weitere Größen: SSD1306 64×32, SH1106 128×32/128×128, SH1107 80×128, SSD1322 256×48/256×32/
+  128×64, SSD1351 96×96, ST7789 **320×170** (1,9″).
+- **ST7789 mit Versatz** (luma kann das selbst nicht): 1,14″ 240×135, 1,69″ 280×240 und 1,9″ 320×170 sitzen jetzt richtig.
+- **ILI9486 quer (480×320)** funktioniert: luma kann das Panel nur hochkant – N8 Gateway öffnet es hochkant und dreht um 90°.
+- *Farben invertieren* schaltet beim ST7789 die Invertierung jetzt aus (luma schaltet sie immer ein) – für Panels ohne IPS.
+
+**🧩 Neu: Vorlagen (Modell) – 34 Displays von 0,91″ bis 10,1″**
+- Oben auf **🔌 Hardware**: eine Auswahl nach Gruppen (Zeichen-LCD · OLED · TFT · Große Displays). Eine Vorlage setzt
+  Treiber, Anschluss, Größe, Versatz, BGR und Invertierung – Pins und Stil bleiben.
+- Links daneben ein **Beispielbild** des gewählten Displays und der **Anschlussplan** passend zur Displayart.
+
+**🖼️ Neu: Seite „Beispiele & Größen“**
+- Alle Vorlagen mit dem eingestellten Farbstil und Beispieldaten, umschaltbar **Funk → FRN · FRN → Funk · Ruhe**;
+  **Übernehmen** setzt die Vorlage mit einem Klick.
+- **🎨 Stil & Optik**: Vorschau zusätzlich mit *Beispiel Funk* / *Beispiel FRN*; beim Zeichen-LCD nur die Einstellungen,
+  die dort Sinn ergeben (Modulfarbe statt Farbstil/Schrift).
+
+![Beispiele & Größen](docs/screenshots/admin-display-beispiele-oben.png)
+
+**🐞 Behoben**
+- SPI-TFTs **ohne Hintergrundlicht-Leitung** (Standard −1) brachen beim Start mit „int() argument … NoneType“ ab.
+- Änderungen an *SPI-Takt*, *Hintergrundlicht-Leitung*, *Versatz*, *BGR* und *Invertieren* starteten das Display nicht
+  neu (falsche Schlüsselnamen) – jetzt wirken sie sofort.
+
+**📚 Doku**
+- Neue Anleitung [docs/DISPLAY.md](docs/DISPLAY.md): Anschlusspläne (Zeichen-LCD, OLED, TFT, HDMI/DSI), Pegelwandler,
+  Framebuffer-Overlays, **alle 34 Vorlagen mit Beispielbild** (Funk → FRN und Ruhe), Fehlersuche.
+- Beispielbilder: `python3 tools/display_examples.py` (Bilder unter `docs/screenshots/display/`, Übersichtstafel),
+  Screenshots der Display-Seiten: `node tests/screenshots.js display`.
+- Handbuch, Anleitung (DE/EN), Technik und README ergänzt.
+
+**🧪 Tests**
+- `tests/test_display.py` (84 Tests): jede Vorlage rendert in jeder Szene, große Aufteilung in allen Stilen/Größen,
+  Zeichen-LCD-Zeilen passen immer, Treiber gegen einen nachgebauten I2C-Bus (Startfolge, nur geänderte Zeichen,
+  Hintergrundlicht), Framebuffer 16/32 Bit mit Zeilenlänge und Drehung, jede luma-Vorlage öffnet mit der richtigen Größe,
+  ST7789-Versatz, API und Neustart bei Hardware-Änderungen.
+
+*Nicht an echter Hardware geprüft: die Zeichen-LCD-Ansteuerung folgt dem HD44780-Datenblatt, Versatzwerte der TFT-Vorlagen
+stammen aus Datenblättern und gängigen Beispielen. Rückmeldungen mit Modellbezeichnung gern als Issue.*
+
 ## [0.8.0] – 2026-12-01
 
 ### 🔍 Audio: automatische Erkennung, Aufnahme-Kanal, Schnellregler und Live-Spektrum – sauber auspegeln

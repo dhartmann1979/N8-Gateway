@@ -9,7 +9,7 @@ Links steht das **Baum-Menü** wie in allen N8-Systemen:
 | Gruppe | Seiten |
 |---|---|
 | 📡 **Betrieb** | 🏠 Allgemein · 🧭 Einrichtung · 🔀 Betriebsart & Routing · 🌐 FRN · 📻 Funkgerät & Interface · 📡 SA818 Funkmodul · 🔊 Audio · 🎙️ VOX & Kennung · 💡 Status-LEDs · 🎚️ Klang & AGC |
-| 🖥️ **Display** | 🔌 Hardware · 🎨 Stil & Optik |
+| 🖥️ **Display** | 🔌 Hardware · 🎨 Stil & Optik · 🖼️ Beispiele & Größen |
 | 👥 **Benutzer & Zugang** | Benutzer · Sitzungen · Protokoll |
 | 🎨 **Darstellung** | Aussehen (N8 Theme) |
 | 🌐 **Netz, Ports & Domains** | 🔌 Ports · 🔒 Domains & HTTPS |
@@ -199,8 +199,9 @@ Konsole bleibt auf UART2 (Pin 32/33). Jede GPIO-Bank ist ein eigener `gpiochip`,
 PC9 = 2 × 32 + 9 = 73. Die Tabelle im Webinterface rechnet das für jeden Pin aus. Pins von UART, I2C und SPI nicht für
 PTT/Squelch verwenden.
 
-**Display:** I2C an Pin 3 (SDA) und 5 (SCL), 3,3 V an Pin 1, GND an Pin 6. SPI an Pin 19 (MOSI), 23 (SCLK), 24 (CE0)
-plus DC und RST an freie GPIOs (Standard 24/25 = Raspberry Pi Pin 18/22).
+**Display:** I2C an Pin 3 (SDA) und 5 (SCL), 3,3 V an Pin 1, GND an Pin 6 (Zeichen-LCD mit I2C-Adapter: VCC an **5 V**,
+Pin 2/4 – Pegel beachten, siehe [DISPLAY.md](DISPLAY.md#zeichen-lcd-162--204-an-i2c)). SPI an Pin 19 (MOSI), 23 (SCLK),
+24 (CE0) plus DC und RST an freie GPIOs (Standard 24/25 = Raspberry Pi Pin 18/22). HDMI/DSI: einfach anstecken.
 
 ### 📌 Belegung übernehmen
 
@@ -358,22 +359,33 @@ tatsächlich benutzt werden):
 
 ![Display Hardware](screenshots/admin-display-hardware.png)
 
+Von **0,91″ bis 10,1″**: Zeichen-LCD (16×2, 20×4) und OLED an I2C, OLED und TFT an SPI, große Displays über HDMI, DSI oder
+einen SPI-Kerneltreiber (Framebuffer). Am einfachsten oben eine **Vorlage (Modell)** wählen – Treiber, Anschluss, Größe
+und Versatz werden passend gesetzt, links erscheinen ein **Beispielbild** und der **Anschlussplan**. Alles Weitere –
+Anschlusspläne, Pegelwandler beim Zeichen-LCD, Framebuffer-Overlays, alle Vorlagen mit Beispielbildern – steht in
+**[📗 Displays von 0,91″ bis 10,1″](DISPLAY.md)**.
+
 | Treiber | Typ | Bus | Größen |
 |---|---|---|---|
-| SSD1306 | OLED 0,96″/0,91″ einfarbig | I2C, SPI | 128×64, 128×32, 96×16, 64×48 |
-| SH1106 | OLED 1,3″ | I2C, SPI | 128×64 |
-| SSD1309 | OLED 2,42″ | I2C, SPI | 128×64 |
-| SH1107 | OLED 1,5″ hochkant | I2C, SPI | 128×128, 64×128 |
-| SSD1327 | OLED Graustufen 1,5″ | I2C, SPI | 128×128 |
-| SSD1322 | OLED Graustufen 3,12″ | SPI | 256×64 |
-| SSD1331 / SSD1351 | OLED Farbe | SPI | 96×64 / 128×128, 128×96 |
+| HD44780 + PCF8574 | Zeichen-LCD („1602“, „2004“) | I2C | 8×2, 16×2, 20×2, 16×4, 20×4, 40×2, 16×1 Zeichen |
+| SSD1306 | OLED 0,49″–0,96″ einfarbig | I2C, SPI | 128×64, 128×32, 96×16, 64×48, 64×32 |
+| SH1106 · SSD1305 · SSD1309 · CH1115 | OLED 1,3″–2,42″ | I2C, SPI | 128×64, 128×32, 128×128 |
+| SH1107 | OLED 1,5″ hochkant | I2C, SPI | 128×128, 64×128, 80×128 |
+| SSD1327 · SSD1325 · SSD1322 · SSD1362 | OLED Graustufen 1,5″–3,12″ | I2C/SPI | 128×128, 128×64, 256×64, 256×48, 256×32 |
+| SSD1331 / SSD1351 | OLED Farbe 0,95″–1,5″ | SPI | 96×64 / 128×128, 128×96, 96×96 |
+| PCD8544 · ST7567 · UC1701X | Grafik-LCD einfarbig (Nokia 5110 …) | SPI | 84×48, 128×64 |
 | ST7735 | TFT 0,96″–1,8″ | SPI | 160×128, 160×80, 128×128 |
-| ST7789 | TFT 1,3″–2,0″ | SPI | 240×240, 320×240, 240×135, 280×240 |
-| ILI9341 · ILI9486 · ILI9488 | TFT 2,4″–3,5″ | SPI | 320×240 · 480×320 |
+| ST7789 | TFT 1,14″–2,0″ (mit Versatz) | SPI | 240×240, 320×240, 240×135, 280×240, 320×170 |
+| ILI9341 · ILI9486 · ILI9488 | TFT 2,2″–3,5″ | SPI | 320×240 · 480×320 |
+| Framebuffer `/dev/fbN` | HDMI, DSI, SPI mit Kerneltreiber (ST7796 …) | – | 320×240 bis 1920×1080 (5″, 7″, 10,1″ …) |
 
-I2C: Bus (Raspberry Pi 1, Orange Pi Zero 0, Zero 3 3), Adresse (meist 0x3C, **🔎 Suchen** scannt den Bus).
-SPI: Port/Gerät (CE), Takt, DC-, RST- und Hintergrundlicht-Leitung, Versatz, BGR, LCD invertieren, Drehen 0/90/180/270°.
+I2C: Bus (Raspberry Pi 1, Orange Pi Zero 0, Zero 3 3), Adresse (OLED meist 0x3C, Zeichen-LCD 0x27/0x3F –
+**🔎 Suchen** scannt den Bus und sagt, was gefunden wurde). Zeichen-LCD: *Hintergrundlicht am Adapter* normal/umgekehrt.
+SPI: Port/Gerät (CE), Takt, DC-, RST- und Hintergrundlicht-Leitung, Versatz, BGR, Farben invertieren, Drehen 0/90/180/270°.
+Framebuffer: Gerät (`/dev/fb0` HDMI/DSI, `/dev/fb1` SPI-Panel, **🔎 Erkennen** listet alle mit Auflösung).
 **🔄 Display neu starten** übernimmt Hardware-Änderungen ohne Neustart des Gateways.
+
+![Zeichen-LCD einrichten](screenshots/admin-display-zeichen-lcd.png)
 
 ### 🎨 Stil & Optik
 
@@ -394,12 +406,24 @@ Eigene Kategorie mit **Live-Vorschau** (echte Daten des Gateways, Umschalter *Li
 | Pixelversatz jede Minute | gegen Einbrennen |
 | Bilder je Sekunde beim Sprechen | Standard 8 |
 
+Ab 480×320 schaltet die Anzeige auf die **große Aufteilung** (Sprecherkarte, Pegel mit Verlauf, „Zuletzt gehört“).
+Beim **Zeichen-LCD** gibt es statt Farbstil und Schrift die **Farbe des Moduls** (nur Vorschau/Live-Ansicht);
+*Abdunkeln* schaltet dort das Hintergrundlicht aus. Die Vorschau hat zusätzlich *Beispiel Funk* und *Beispiel FRN*.
+
 | | | |
 |---|---|---|
-| ![SSD1306 128×64](screenshots/display-ssd1306-128x64.png) | ![SH1107 128×128](screenshots/display-sh1107-128x128.png) | ![ST7789 240×240](screenshots/display-st7789-240x240.png) |
-| SSD1306 128×64 | SH1107 128×128 (gelb) | ST7789 240×240 |
-| ![ILI9341 320×240](screenshots/display-ili9341-320x240.png) | ![ST7735 160×80](screenshots/display-st7735-160x80.png) | ![SSD1306 128×32](screenshots/display-ssd1306-128x32.png) |
-| ILI9341 320×240 „Pegel“ | ST7735 160×80 „Groß“ | SSD1306 128×32 |
+| ![LCD 16×2](screenshots/display-lcd1602.png) | ![LCD 20×4](screenshots/display-lcd2004-gruen.png) | ![SSD1306 128×64](screenshots/display-ssd1306-128x64.png) |
+| Zeichen-LCD 16×2 | Zeichen-LCD 20×4 (gelbgrün) | SSD1306 128×64 |
+| ![ST7789 240×240](screenshots/display-st7789-240x240.png) | ![ILI9486 480×320](screenshots/display-ili9486-480x320.png) | ![HDMI 1280×800](screenshots/display-hdmi-1280x800.png) |
+| ST7789 240×240 | 3,5″ 480×320 | 10,1″ HDMI 1280×800 |
+
+### 🖼️ Beispiele & Größen
+
+![Beispiele & Größen](screenshots/admin-display-beispiele-oben.png)
+
+Alle Vorlagen von 0,91″ bis 10,1″ mit dem eingestellten Farbstil und Beispieldaten, umschaltbar *Funk → FRN*,
+*FRN → Funk*, *Ruhe*. **Übernehmen** setzt die Vorlage (Pins bleiben). Übersicht als Bild:
+[display-uebersicht.png](screenshots/display-uebersicht.png).
 
 In der Live-Ansicht spiegelt die Karte **Display** das Gerätedisplay (`/api/display.png`, ohne IP-Adresse für nicht
 angemeldete Besucher).
