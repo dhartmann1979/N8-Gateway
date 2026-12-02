@@ -448,7 +448,10 @@ def test_ws_sound_streams_vu():
         radio = gw.router.ports["radio"]
         t = np.arange(8000) / 8000
         radio.audio.feed((np.sin(2 * np.pi * 700 * t) * 9000).astype("<i2").tobytes())
-        with c.websocket_connect("/ws/sound") as ws:
+        with pytest.raises(WebSocketDisconnect):                              # fremde Seite (Origin passt nicht): nichts
+            with c.websocket_connect("/ws/sound", headers={"origin": "http://boese.example"}) as ws:
+                ws.receive_json()
+        with c.websocket_connect("/ws/sound", headers={"origin": "http://testserver"}) as ws:
             msgs = [ws.receive_json() for _ in range(8)]
         assert all(m["t"] == "vu" and {"i", "ip", "l", "r", "o", "frn", "tx"} <= set(m) for m in msgs)
         assert len(msgs[0]["spec"]) == 64 and "rx_mute" in msgs[0] and "spec" not in msgs[1] and "spec" in msgs[3]

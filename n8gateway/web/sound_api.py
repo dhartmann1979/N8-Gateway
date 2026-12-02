@@ -124,7 +124,7 @@ def analyse(levels: list[float], peaks: list[float], target: float, gate: float 
             "target": target, "delta_db": delta, "verdict": verdict}
 
 
-def register(app: FastAPI, gw, require_admin) -> None:  # noqa: ANN001, C901
+def register(app: FastAPI, gw, require_admin, same_origin=None) -> None:  # noqa: ANN001, C901
     db = gw.db
 
     def rc() -> dict:
@@ -314,7 +314,7 @@ def register(app: FastAPI, gw, require_admin) -> None:  # noqa: ANN001, C901
     async def sound_ws(sock: WebSocket) -> None:
         """🎚️ Mischpult: VU-Meter flüssig – 25× je Sekunde Pegel (RMS und Spitze) für Ein- und Ausgang, links/rechts und
         nach den digitalen Reglern; jedes dritte Mal dazu Spektrum, Squelch/PTT und Hotplug. Nur für Angemeldete."""
-        if not db.session_user(sock.cookies.get("n8g_session")):
+        if not db.session_user(sock.cookies.get("n8g_session")) or (same_origin is not None and not same_origin(sock)):   # nur die eigene Seite
             await sock.close(code=4401)
             return
         await sock.accept()

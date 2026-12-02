@@ -31,7 +31,7 @@ Die Seite **⚙️ Admin → 📡 Betrieb → 🔊 Audio** sieht jetzt aus wie e
 - Derselbe Regler bleibt in allen Zügen gleich: Zieht man im Hauptpult, wandert der Fader in den Kanalzügen mit.
 
 **📈 VU-Meter flüssig**
-- Neue Verbindung **`/ws/sound`** (nur angemeldet): 25 Pegel je Sekunde für Ein- und Ausgang (RMS und Spitze), L/R sowie
+- Neue Verbindung **`/ws/sound`** (nur angemeldet und nur von der eigenen Seite): 25 Pegel je Sekunde für Ein- und Ausgang (RMS und Spitze), L/R sowie
   die Werte nach den digitalen Reglern. Bei jedem dritten Wert kommen Spektrum, SQL/PTT, Kanal, Stumm-Zustand und Hotplug
   dazu.
 - Der Browser zeichnet die Meter mit jeder Bildschirmaktualisierung: schnell hoch, 24 dB/s zurück, Spitze hält 1,5 s.

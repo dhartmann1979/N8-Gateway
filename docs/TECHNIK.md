@@ -108,7 +108,7 @@ Unterschied = ein Kanal). Hotplug: `RadioPort._watch_cards()` liest alle 2 s `/p
 REC = ALSA *capture switch*, MUTE = *playback switch* aus (Hardware) bzw. `radio.rx_mute` / `radio.tx_mute` (digital: in
 `RadioPort._on_frame` bzw. `tx_audio` wird der Rahmen durch Stille ersetzt, Squelch/PTT bleiben). Den REC-Knopf des
 Eingangs liefert `mixer.capture_switch()` (Codec: Mic1, CM108: Mic) als `capture_switch` im Mischpult-JSON.
-VU-Meter: `WebSocket /ws/sound` (Sitzungs-Cookie, sonst Code 4401) hängt einen Abgriff an `RadioPort.taps`, sammelt je
+VU-Meter: `WebSocket /ws/sound` (Sitzungs-Cookie und gleicher Origin wie `/ws/audio`, sonst Code 4401) hängt einen Abgriff an `RadioPort.taps`, sammelt je
 40 ms das Maximum von RMS, Spitze, L und R und schickt `{"t":"vu", i, ip, l, r, o, frn, tx, run}`; jedes dritte Mal dazu
 `spec`, `hz`, `cos`, `ptt`, `clips`, `channel`, `cards_rev`, `rx_mute`, `tx_mute`. Der Browser glättet mit
 `requestAnimationFrame` (Anstieg sofort, Abfall 24 dB/s, Spitze 1,5 s) und zeichnet die Segmente in `<canvas>`; ohne
