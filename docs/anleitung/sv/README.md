@@ -101,6 +101,8 @@ Under **📻 Radio & gränssnitt** ställer **📌 Använd stiftbeläggning** in
 
 Under **🔊 Ljud** väljer du ljudkortet (🍊 Orange Pi-kodek eller 🎧 CM108) och trycker på **⭐ Rekommenderad inställning** – de viktiga reglagen ställs in och medhörningen stängs av. Låt sedan någon prata på frekvensen och tryck på **🎯 Mät 6 s**: gatewayen föreslår rätt inspelningsnivå, **✔ Använd** ställer in den. **⏺ Spela in 5 s och lyssna** spelar upp ljudet från radion i webbläsaren, **🔈 Testton utan PTT** kontrollerar utgången. Allt sparas och ställs in igen vid start. Står det fortfarande ”default” föreslår sidan rätt kort; in- och urkoppling känns av automatiskt. **🔍 Känn av kanal** tar reda på om radion sitter på vänster eller höger kanal. **Spektrumet** visar vid nivåinställningen om CTCSS (under 300 Hz) kommer igenom och var rösten ligger.
 
+Sidan är ett **mixerbord**: dra i fadrarna, **REC** under *Från radion* ska lysa rött (kortet spelar in), **MUTE** (gult) tystar en väg och **VU-mätarna** visar in- och utgång live.
+
 <p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
 
 ---

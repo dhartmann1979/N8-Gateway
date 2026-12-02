@@ -101,6 +101,8 @@ In **📻 Radio e interfaccia**, **📌 Applica piedinatura** imposta i pin: Ora
 
 In **🔊 Audio** scegli la scheda audio (🍊 codec dell’Orange Pi o 🎧 CM108) e premi **⭐ Impostazione consigliata**: i controlli principali sono a posto e l’ascolto di ritorno è spento. Poi fai parlare qualcuno sulla frequenza e premi **🎯 Misura 6 s**: il gateway propone il livello di registrazione giusto, **✔ Applica** lo imposta. **⏺ Registra 5 s e ascolta** riproduce l’audio della radio nel browser, **🔈 Tono di prova senza PTT** controlla l’uscita. Tutto viene salvato e riapplicato all’avvio. Se c’è ancora “default”, la pagina propone la scheda giusta; inserimento e rimozione vengono riconosciuti da soli. **🔍 Riconosci canale** scopre se la radio è sul canale sinistro o destro. Lo **spettro** mostra durante la taratura se passa il CTCSS (sotto 300 Hz) e dove si trova la voce.
 
+La pagina è un **mixer**: muovi i fader, **REC** sotto *Dalla radio* deve accendersi in rosso (la scheda registra), **MUTE** (giallo) silenzia un percorso e i **VU-meter** mostrano ingresso e uscita in tempo reale.
+
 <p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
 
 ---

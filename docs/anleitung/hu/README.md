@@ -101,6 +101,8 @@ A **📻 Rádió és interfész** alatt a **📌 Lábkiosztás átvétele** beá
 
 A **🔊 Hang** oldalon válaszd ki a hangkártyát (🍊 Orange Pi kodek vagy 🎧 CM108), és nyomd meg a **⭐ Ajánlott beállítás** gombot – a fontos szabályzók beállnak, a visszahallgatás kikapcsol. Ezután beszéljen valaki a frekvencián, és nyomd meg a **🎯 6 s mérés** gombot: az átjáró javasolja a megfelelő felvételi szintet, a **✔ Átvétel** beállítja. A **⏺ 5 s felvétel és meghallgatás** lejátssza a rádió hangját a böngészőben, a **🔈 Teszthang PTT nélkül** a kimenetet ellenőrzi. Minden elmentődik, és induláskor újra beáll. Ha még „default” áll ott, az oldal javasolja a megfelelő kártyát; a be- és kihúzást az átjáró magától észleli. A **🔍 Csatorna felismerése** kideríti, hogy a rádió a bal vagy a jobb csatornán van. A **spektrum** szintbeállításkor mutatja, átjön-e a CTCSS (300 Hz alatt), és hol van a beszéd.
 
+Az oldal egy **keverőpult**: húzd a fadereket, a *Rádióból* alatti **REC** pirosan világítson (a kártya felvesz), a **MUTE** (sárga) elnémít egy utat, a **VU-mérők** élőben mutatják a be- és kimenetet.
+
 <p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
 
 ---

@@ -373,3 +373,95 @@ def test_hotplug_event_and_reopen():
         audio_io.proc_cards = orig
     assert any("eingesteckt: USB Audio Device" in e for e in events) and p.cards_rev == 1
     assert opened and any("wieder geöffnet" in e for e in events)
+
+
+# ---------------------------------------------------------------- 🎚️ Mischpult (Kanalzüge, REC/MUTE, VU-Meter über /ws/sound)
+def test_capture_switch_is_rec_button():
+    mixer.sim_reset()
+    codec = mixer.SimMixer("Codec").controls()
+    assert mixer.capture_switch(codec, "h3codec")["id"] == "Mic1,0"          # Codec: ADC Gain hat keinen Schalter, REC = Mic1
+    cm = mixer.SimMixer("Device").controls()
+    assert mixer.capture_switch(cm, "cm108")["id"] == "Mic,0"
+    assert mixer.capture_switch([{"id": "X,0", "name": "X", "cvol": {"pct": 1}, "cswitch": True}], "other")["id"] == "X,0"
+    assert mixer.capture_switch([{"id": "Y,0", "name": "Y", "pvol": {"pct": 1}}], "other") is None
+    c, _ = make()
+    login(c)
+    assert c.get("/api/admin/sound/mixer", params={"card": "Codec"}).json()["capture_switch"] == "Mic1,0"
+
+
+def test_mute_keys_and_quiet_save():
+    c, gw = make()
+    login(c)
+    seen = []
+    orig = gw.router.event
+    gw.router.event = lambda lvl, txt, *a, **k: (seen.append(txt), orig(lvl, txt, *a, **k))
+    r = c.post("/api/admin/sound", json={"rx_mute": True, "tx_gain_db": -4.5, "quiet": True}).json()
+    assert r["ok"] and gw.cfg["radio"]["rx_mute"] is True and gw.cfg["radio"]["tx_gain_db"] == -4.5 and not seen
+    assert gw.db.load_config()["radio"]["rx_mute"] is True
+    c.post("/api/admin/sound", json={"tx_mute": "ja"})
+    assert gw.cfg["radio"]["tx_mute"] is True and any("Audio-Einstellungen" in t for t in seen)
+    d = c.get("/api/admin/sound").json()["config"]
+    assert d["rx_mute"] is True and d["tx_mute"] is True
+
+
+def test_port_mute_silences_audio_only():
+    """Stumm: Squelch und PTT laufen weiter, nach FRN bzw. zur Karte geht Stille."""
+    from n8gateway.audio.dsp import SpectrumMeter
+    sent, written = [], []
+
+    class Router:
+        def rx_audio(self, port, frame):
+            sent.append(frame)
+
+    class Audio:
+        ch_lv = (-20.0, -20.0)
+
+        def write(self, b):
+            written.append(b)
+    p = RadioPort.__new__(RadioPort)
+    p.section = {"rx_gain_db": 6.0, "rx_mute": True, "tx_mute": True, "tx_gain_db": 0}
+    p.router, p.audio, p.spec, p.taps = Router(), Audio(), SpectrumMeter(), []
+    p.level = p.level_hold = p.peak = -90.0
+    p.peak_at, p.clips, p.rx_active, p.cos, p.tx_state, p.muted = 0.0, 0, True, True, "tx", False
+    loud = (np.sin(np.arange(160) / 3) * 9000).astype("<i2").tobytes()
+    p._on_frame(loud)
+    assert sent and sent[-1] == b"\0" * len(loud) and p.level > -30           # Pegel wird weiter gemessen
+    p.section["rx_mute"] = False
+    p._on_frame(loud)
+    assert sent[-1] != b"\0" * len(loud)
+    p.tx_audio(loud)
+    assert written[-1] == b"\0" * len(loud) and p.tx_level < -80
+    p.section["tx_mute"] = False
+    p.tx_audio(loud)
+    assert written[-1] == loud
+
+
+def test_ws_sound_streams_vu():
+    from starlette.websockets import WebSocketDisconnect
+    c, gw = make()
+    with c:
+        c.portal.call(gw.start)
+        with pytest.raises(WebSocketDisconnect):                              # ohne Anmeldung: nichts
+            with c.websocket_connect("/ws/sound") as ws:
+                ws.receive_json()
+        login(c)
+        radio = gw.router.ports["radio"]
+        t = np.arange(8000) / 8000
+        radio.audio.feed((np.sin(2 * np.pi * 700 * t) * 9000).astype("<i2").tobytes())
+        with c.websocket_connect("/ws/sound") as ws:
+            msgs = [ws.receive_json() for _ in range(8)]
+        assert all(m["t"] == "vu" and {"i", "ip", "l", "r", "o", "frn", "tx"} <= set(m) for m in msgs)
+        assert len(msgs[0]["spec"]) == 64 and "rx_mute" in msgs[0] and "spec" not in msgs[1] and "spec" in msgs[3]
+        assert max(m["i"] for m in msgs) > -40 and max(m["l"] for m in msgs) > max(m["r"] for m in msgs)   # Funk hängt links
+        assert not radio.taps                                                  # Abgriff nach dem Schließen wieder weg
+        c.portal.call(gw.stop)
+
+
+def test_desk_frontend():
+    js = (ROOT / "n8gateway/web/static/gateway-sound.js").read_text()
+    css = (ROOT / "n8gateway/web/static/gateway.css").read_text()
+    for needle in ("/ws/sound", "requestAnimationFrame(vuFrame)", "data-hw=\"cswitch\"", "data-dmute", "class=\"fd-in\"", "capture_switch", "id=\"desk\""):
+        assert needle in js, needle
+    assert js.count('id="sndHz"') == 0 and 'id="sndToneHz"' in js and 'id="sndPkHz"' in js   # früher doppelte ID
+    for needle in (".strip {", ".fd-in::-webkit-slider-thumb", ".st-b.rec.on", ".st-b.mute.on", ".desk-bridge", ".clip-led.on"):
+        assert needle in css, needle

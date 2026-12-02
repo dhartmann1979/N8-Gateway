@@ -101,6 +101,8 @@ Onder **📻 Radio & interface** zet **📌 Pinindeling overnemen** de juiste pi
 
 Kies onder **🔊 Audio** de geluidskaart (🍊 Orange Pi-codec of 🎧 CM108) en druk op **⭐ Aanbevolen instelling** – de belangrijkste regelaars staan goed en meeluisteren staat uit. Laat dan iemand op de frequentie praten en druk op **🎯 6 s meten**: de gateway stelt het juiste opnameniveau voor, **✔ Overnemen** stelt het in. **⏺ 5 s opnemen & beluisteren** speelt het geluid van de radio af in de browser, **🔈 Testtoon zonder PTT** controleert de uitgang. Alles wordt opgeslagen en bij het starten opnieuw ingesteld. Staat er nog “default”, dan stelt de pagina de juiste kaart voor; in- en uitpluggen wordt vanzelf herkend. **🔍 Kanaal herkennen** zoekt uit of de radio op het linker- of rechterkanaal zit. Het **spectrum** laat bij het inregelen zien of CTCSS (onder 300 Hz) doorkomt en waar de spraak zit.
 
+De pagina is een **mengpaneel**: schuif de faders, **REC** onder *Van de radio* moet rood branden (de kaart neemt op), **MUTE** (geel) zet een weg stil en de **VU-meters** tonen in- en uitgang live.
+
 <p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
 
 ---

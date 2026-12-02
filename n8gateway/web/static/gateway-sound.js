@@ -1,11 +1,11 @@
 /* 🔊 N8 Gateway – Audio-Einstellungen im Webinterface (Admin → Betrieb → 🔊 Audio)
  *
- * Soundkarte wählen, Mischpult der Karte (ALSA) Regler für Regler, Pegel live mit Spitze und Übersteuerung, Einpegeln
+ * Soundkarte wählen, Mischpult mit Kanalzügen (Fader, REC, MUTE, VU-Meter flüssig über /ws/sound), Spektrum, Einpegeln
  * mit Vorschlag, Aufnahme-Test (anhören im Browser), Testton mit/ohne PTT, digitale Pegel und VOX.
  * Braucht gateway.js (api, $, esc, toast, S, ensureAntenna, antennaPanel). Backend: n8gateway/web/sound_api.py
  */
 'use strict';
-const SND = { data: null, mixer: {}, card: null, timer: null, busy: false, peakHold: -90, peakAt: 0 };
+const SND = { data: null, mixer: {}, mx: {}, card: null, timer: null, ws: null, raf: null, busy: false, peakHold: -90, peakAt: 0 };
 
 const dbPct = (v, lo = -60, hi = 0) => Math.max(0, Math.min(100, ((v ?? -90) - lo) / (hi - lo) * 100));
 const fmtDb = v => (v == null || v <= -89.5) ? '–' : `${v > 0 ? '+' : ''}${Number(v).toFixed(1).replace('.', ',')} dB`;
@@ -55,23 +55,29 @@ async function renderSound() {
     </div>
     <div class="form-actions"><button class="btn secondary" id="sndRescan">🔄 Geräte neu suchen</button><button class="btn secondary" id="sndAuto">🔍 Automatisch wählen</button><button class="btn" id="sndSaveCard">💾 Soundkarte übernehmen</button></div>
 
-    <h2 class="section-header">📊 Pegel live</h2>
-    <div class="snd-meters card">
-      <div class="snd-meter"><span class="snd-ml">🎙️ Vom Funkgerät</span><span class="snd-bar" id="sndInBar"><i></i><s></s><em id="sndVoxMark" ${d.uses_vox ? '' : 'hidden'}></em></span><b id="sndInV">–</b></div>
-      <div class="snd-meter"><span class="snd-ml">🔈 Zum Funkgerät</span><span class="snd-bar" id="sndOutBar"><i></i></span><b id="sndOutV">–</b></div>
-      <div class="snd-scale"><span>−60</span><span>−48</span><span>−36</span><span>−24</span><span>−18</span><span>−12</span><span>−6</span><span>0 dBFS</span></div>
-      <div class="snd-lr"><span>Kanal <b id="sndChLbl"></b></span><span class="snd-lrbar" id="sndL"><i></i><small>L</small></span><span class="snd-lrbar" id="sndR"><i></i><small>R</small></span></div>
-      <div class="led-row" id="sndLeds"></div>
-      <div class="snd-quick" id="sndQuick"></div>
+    <h2 class="section-header">🎚️ Mischpult <span class="grow"></span><span class="dim" style="text-transform:none;letter-spacing:0">Fader ziehen · REC und MUTE unter dem Regler · VU-Meter live</span></h2>
+    <div class="desk" id="desk">
+      <div class="desk-row" id="deskMain"><div class="empty">lade …</div></div>
+      <div class="desk-bridge" id="deskBridge">
+        <div class="br-h">MASTER</div>
+        <div class="br-meters">
+          <div class="br-m"><i class="clip-led" data-clip="in"></i><canvas class="vu big" data-vu="l" data-vox="1"></canvas><small>L</small></div>
+          <div class="br-m"><i class="clip-led" data-clip="in"></i><canvas class="vu big" data-vu="r" data-vox="1"></canvas><small>R</small></div>
+          <div class="br-scale">${VU_TICKS.map(v => `<span style="top:${vuY(v) * 100}%">${v > 0 ? '+' + v : v}</span>`).join('')}</div>
+          <div class="br-m"><i class="clip-led" data-clip="out"></i><canvas class="vu big" data-vu="out"></canvas><small>OUT</small></div>
+        </div>
+        <div class="br-read"><span>🎙️ IN</span><b id="sndInV">–</b><span>🔈 OUT</span><b id="sndOutV">–</b></div>
+        <div class="led-row br-leds" id="sndLeds"></div>
+      </div>
     </div>
     <div class="snd-spec card">
-      <div class="snd-spec-h"><b>🎛️ Spektrum vom Funkgerät</b><span class="dim">0 – 4 kHz · 64 Bänder · Spitzen halten 1 s</span><span class="grow"></span><span id="sndHz" class="snd-hz">–</span></div>
+      <div class="snd-spec-h"><b>🎛️ Spektrum vom Funkgerät</b><span class="dim">0 – 4 kHz · 64 Bänder · Spitzen halten 1 s</span><span class="grow"></span><span id="sndPkHz" class="snd-hz">–</span></div>
       <canvas id="sndSpec" width="1100" height="200"></canvas>
       <canvas id="sndFall" width="1100" height="90"></canvas>
       <div class="snd-spec-k"><span><i class="k-ctcss"></i>CTCSS/Brummen &lt; 300 Hz – sollte nach dem Filter leise sein</span><span><i class="k-voice"></i>Sprache 300 – 3000 Hz</span><span>Testton → Spitzenfrequenz oben rechts</span></div>
     </div>
 
-    <h2 class="section-header">🎚️ Mischpult <span class="grow"></span><span id="sndMixTitle" class="dim" style="text-transform:none;letter-spacing:0"></span></h2>
+    <h2 class="section-header">🎛️ Kanalzüge der Karte <span class="grow"></span><span id="sndMixTitle" class="dim" style="text-transform:none;letter-spacing:0"></span></h2>
     <div id="sndMixer"><div class="empty">lade …</div></div>
 
     <h2 class="section-header">🎯 Einpegeln</h2>
@@ -93,32 +99,31 @@ async function renderSound() {
       <div class="card snd-box"><b>🔊 Testton zum Funkgerät</b>
         <p class="dim">Ohne PTT nur zur Kontrolle des Ausgangs (Kopfhörer/Oszilloskop am Ausgang). <b>Mit PTT</b> sendet das Funkgerät – nie ohne Antenne!</p>
         <div class="snd-tone">
-          <label>Ton <input type="number" id="sndHz" min="100" max="3400" step="50" value="1000"> Hz</label>
+          <label>Ton <input type="number" id="sndToneHz" min="100" max="3400" step="50" value="1000"> Hz</label>
           <label>Pegel <input type="number" id="sndLv" min="-40" max="-3" step="1" value="-14"> dBFS</label>
           <label>Dauer <input type="number" id="sndSec" min="0.5" max="10" step="0.5" value="3"> s</label></div>
         ${antennaPanel()}
         <div class="form-actions" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn secondary" id="sndTone">🔈 Testton ohne PTT</button><button class="btn danger" id="sndTonePtt">📡 Testton mit PTT</button></div></div>
     </div>
 
-    <h2 class="section-header">🎚️ Digitale Pegel &amp; 🎙️ VOX</h2>
+    <h2 class="section-header">🎙️ VOX</h2>
     ${d.cos_mode !== 'none' ? `<div class="banner">ℹ️ <span class="grow">Squelch kommt über <b>${esc(d.cos_mode)}</b> – VOX ist damit wirkungslos. Für VOX unter 📻 Funkgerät &amp; Interface „Squelch: keine“ wählen.</span></div>` : ''}
     <div class="form">
-      ${range('snd_rxg', 'Pegel Funk → FRN', c.rx_gain_db, -20, 20, 0.5, 'dB', 'Digital, nach dem Mischpult. Erst die Karte einpegeln, dann hier fein nachstellen.')}
-      ${range('snd_txg', 'Pegel FRN → Funk', c.tx_gain_db, -20, 20, 0.5, 'dB', 'Digital, vor der Soundkarte. Zu viel übersteuert den Modulator des Funkgeräts.')}
       <div class="field">${sw('snd_vox', c.vox, 'VOX einschalten (Standard: aus)')}<small>Öffnet nach FRN, sobald der Ton vom Funkgerät lauter als die Schwelle ist – nur ohne Squelch-Leitung.</small></div>
-      ${range('snd_voxdb', 'VOX-Schwelle', c.vox_db, -60, -10, 1, 'dBFS', 'Die weiße Marke in „Vom Funkgerät“ zeigt die Schwelle.')}
+      ${range('snd_voxdb', 'VOX-Schwelle', c.vox_db, -60, -10, 1, 'dBFS', 'Die pinke Linie in den VU-Metern L/R zeigt die Schwelle.')}
       <div class="field"><label for="snd_voxa">VOX-Ansprechzeit (ms)</label><input type="number" id="snd_voxa" min="0" max="2000" value="${esc(c.vox_attack_ms)}"></div>
       <div class="field"><label for="snd_voxh">VOX-Haltezeit (ms)</label><input type="number" id="snd_voxh" min="0" max="10000" value="${esc(c.vox_hang_ms)}"></div>
     </div>
-    <div class="form-actions"><button class="btn" id="sndSaveLv">💾 Pegel &amp; VOX speichern</button></div>
+    <div class="form-actions"><button class="btn" id="sndSaveLv">💾 VOX speichern</button></div>
     <p class="intro">AGC, Limiter und Klangfilter: <a href="#" id="sndToAgc">🎚️ Klang &amp; AGC</a>.</p>`;
 
   // Soundkarte
   $$('.snd-card').forEach(b => b.onclick = () => { SND.card = b.dataset.card; $$('.snd-card').forEach(x => x.classList.toggle('active', x === b)); loadMixer(); });
+  $('#adminBody').onclick = deskClick;
   $('#sndRescan').onclick = () => renderSound();
   $('#sndAuto').onclick = () => autoDetect(true);
   if ($('#sndDetApply')) $('#sndDetApply').onclick = () => autoDetect(true);
-  $('#snd_ch').onchange = () => saveSound({ capture_channel: $('#snd_ch').value });
+  $('#snd_ch').onchange = () => setChannel($('#snd_ch').value);
   $('#sndChDet').onclick = channelDetect;
   $('#sndSaveCard').onclick = () => saveSound({ audio_in: $('#snd_in').value, audio_out: $('#snd_out').value, audio_buffer_ms: $('#snd_buf').value, set_mixer: $('#snd_setmix').checked });
   ['#snd_in', '#snd_out'].forEach(q => $(q).addEventListener('change', e => { const k = cardOf(e.target.value); if (k && cards.some(x => x.card === k)) { SND.card = k;
@@ -126,7 +131,7 @@ async function renderSound() {
   // Pegel & VOX
   $$('#adminBody input[type=range]').forEach(r => r.addEventListener('input', () => { $('#' + r.id + 'V').textContent = `${r.value} ${r.dataset.unit}`; if (r.id === 'snd_voxdb') voxMark(); }));
   $('#snd_vox').onchange = voxMark;
-  $('#sndSaveLv').onclick = () => saveSound({ rx_gain_db: $('#snd_rxg').value, tx_gain_db: $('#snd_txg').value, vox: $('#snd_vox').checked, vox_db: $('#snd_voxdb').value,
+  $('#sndSaveLv').onclick = () => saveSound({ vox: $('#snd_vox').checked, vox_db: $('#snd_voxdb').value,
     vox_attack_ms: $('#snd_voxa').value, vox_hang_ms: $('#snd_voxh').value });
   $('#sndToAgc').onclick = (e) => { e.preventDefault(); S.adminSec = 'audio'; loadAdmin(); };
   // Einpegeln, Tests
@@ -134,8 +139,8 @@ async function renderSound() {
   $('#sndRec').onclick = recordTest; $('#sndPlay').onclick = () => playRec();
   $('#sndTone').onclick = () => testTone(false); $('#sndTonePtt').onclick = () => testTone(true);
   voxMark();
+  SND.mx = {};
   loadMixer();
-  loadQuick();
   SND.spec = null; SND.specPk = null;
   startLevel();
 }
@@ -155,36 +160,9 @@ async function channelDetect() {
   try {
     const r = await api('/api/admin/sound/channel-detect', { method: 'POST', body: { seconds: 3, apply: true } });
     note.innerHTML = r.ok ? `${esc(r.message)} <b>L ${fmtDb(r.left).replace(' dB', '')} · R ${fmtDb(r.right).replace(' dB', '')} dBFS</b>${r.applied ? ' – übernommen ✔' : ''}` : '⚠️ ' + esc(r.message);
-    if (r.ok) { $('#snd_ch').value = r.channel; S.cfg.radio.capture_channel = r.channel; }
+    if (r.ok) { $('#snd_ch').value = r.channel; S.cfg.radio.capture_channel = r.channel; SND.data.config.capture_channel = r.channel;
+      $$('#adminBody [data-ch]').forEach(x => x.classList.toggle('on', x.dataset.ch === r.channel)); toast('🔍 ' + r.message); }
   } catch (e) { note.textContent = '⚠️ ' + e.message; } finally { b.disabled = false; b.textContent = old; }
-}
-
-/* ---------- Schnellregler: Aufnahme- und Wiedergabe-Lautstärke der Karte in Betrieb ---------- */
-async function loadQuick() {
-  const el = $('#sndQuick'); if (!el) return;
-  const c = S.cfg.radio, card = id => (String(id || '').match(/CARD=([^,]+)/) || [])[1] || '';
-  const rows = [];
-  for (const [dir, dev] of [['cap', c.audio_in], ['pb', c.audio_out]]) {
-    const k = card(dev); if (!k) continue;
-    let m; try { m = await api('/api/admin/sound/mixer?card=' + encodeURIComponent(k)); } catch { continue; }
-    const id = dir === 'cap' ? m.capture_main : m.playback_main, ctl = (m.controls || []).find(x => x.id === id); if (!ctl) continue;
-    const key = dir === 'cap' ? (ctl.cvol ? 'cvol' : 'pvol') : 'pvol', v = ctl[key];
-    rows.push(`<div class="snd-q"><span>${dir === 'cap' ? '🎙️ Aufnahme-Lautstärke' : '🔈 Wiedergabe-Lautstärke'} <small class="dim">${esc(k)} · ${esc(ctl.name)}</small></span>
-      <input type="range" min="0" max="100" step="${Math.max(1, Math.round(100 / Math.max(1, v.max - v.min)))}" value="${v.pct}" data-card="${esc(k)}" data-id="${esc(ctl.id)}" data-key="${key}">
-      <output>${v.pct} %</output><small class="dim" data-db>${v.db != null ? fmtDb(v.db) : ''}</small></div>`);
-  }
-  if ($('#sndQuick') !== el) return;
-  el.innerHTML = rows.join('') || '<small class="dim">Schnellregler erscheinen, sobald eine Soundkarte (nicht „default“) gewählt ist.</small>';
-  el.querySelectorAll('input[type=range]').forEach(r => {
-    r.oninput = () => { r.nextElementSibling.textContent = r.value + ' %'; clearTimeout(r._t); r._t = setTimeout(() => quickSet(r), 120); };
-    r.onchange = () => quickSet(r);
-  });
-}
-async function quickSet(r) {
-  try { const x = await api('/api/admin/sound/mixer', { method: 'POST', body: { card: r.dataset.card, id: r.dataset.id, [r.dataset.key]: Number(r.value) } });
-    const v = x.control?.[r.dataset.key]; const db = r.parentElement.querySelector('[data-db]'); if (v && db) db.textContent = v.db != null ? fmtDb(v.db) : '';
-    if (r.dataset.card === SND.card && !r._reload) { r._reload = setTimeout(() => { r._reload = null; loadMixer(); }, 900); }
-  } catch (e) { toast('⚠️ ' + e.message); }
 }
 
 /* ---------- 🎛️ Spektrum und Wasserfall ---------- */
@@ -214,7 +192,7 @@ function drawSpec(bands, hz) {
     const py = h * (1 - SND.specPk[i] / 63); g.fillStyle = '#fff'; g.fillRect(i * bw + 1, py - 1, bw - 2, 2);
   }
   if (hz) { const x = xOf(hz); g.strokeStyle = '#ff2dd1'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); g.setLineDash([]); }
-  $('#sndHz').innerHTML = hz ? `Spitze bei <b>${Math.round(hz).toLocaleString('de-DE')} Hz</b>` : '–';
+  $('#sndPkHz').innerHTML = hz ? `Spitze bei <b>${Math.round(hz).toLocaleString('de-DE')} Hz</b>` : '–';
   // Wasserfall: eine Zeile je Abfrage, ältere wandern nach unten
   if (wf) { const w = wf.getContext('2d'); w.drawImage(wf, 0, 0, wf.width, wf.height - 2, 0, 2, wf.width, wf.height - 2);
     for (let i = 0; i < n; i++) { const v = bands[i] / 63; w.fillStyle = `hsl(${220 - v * 220}, 95%, ${8 + v * 52}%)`; w.fillRect(i * wf.width / n, 0, wf.width / n + 1, 2); } }
@@ -230,22 +208,104 @@ async function saveSound(vals) {
 }
 
 function voxMark() {
-  const m = $('#sndVoxMark'); if (!m) return;
   const on = $('#snd_vox')?.checked && SND.data?.cos_mode === 'none';
-  m.hidden = !on; m.style.left = dbPct(Number($('#snd_voxdb')?.value || -38)) + '%';
+  SND.voxDb = on ? Number($('#snd_voxdb')?.value || -38) : null;      // pinke Linie in den VU-Metern L/R
 }
 
-/* ---------- Mischpult ---------- */
+/* ---------- 🎚️ Mischpult: Kanalzüge mit Fader, REC, MUTE und VU-Meter ----------
+ * Oben die vier Wege des Gateways (Karte → digital → FRN, FRN → digital → Karte) und MASTER mit großen VU-Metern,
+ * darunter alle Regler der gewählten Karte als Kanalzüge. REC = Aufnahmeschalter der Karte (ALSA „capture switch“),
+ * MUTE = Wiedergabeschalter aus bzw. digital stumm. Die VU-Meter laufen über /ws/sound (25 Werte je Sekunde) und werden
+ * mit requestAnimationFrame flüssig gezeichnet: schnell hoch, 24 dB/s runter, Spitze hält 1,5 s.
+ */
+const VU_LO = -60, VU_HI = 3, VU_TICKS = [3, 0, -6, -12, -18, -24, -36, -48, -60];
+const vuY = db => (VU_HI - Math.max(VU_LO, Math.min(VU_HI, db))) / (VU_HI - VU_LO);     // 0 oben … 1 unten
+const SVU = { tgt: {}, pkIn: {}, cur: {}, pk: {}, pkT: {}, clipT: {} };
+const cardOfDev = id => (String(id || '').match(/CARD=([^,]+)/) || [])[1] || '';
+const hwRead = v => v ? (v.db != null ? fmtDb(v.db) : `${v.pct} %`) : '–';
+
+async function mixerOf(card, fresh) {
+  if (!card) return null;
+  if (!fresh && SND.mx[card]) return SND.mx[card];
+  try { SND.mx[card] = await api('/api/admin/sound/mixer?card=' + encodeURIComponent(card)); } catch (e) { SND.mx[card] = { card, error: e.message, controls: [] }; }
+  return SND.mx[card];
+}
+
+// Ein Fader: Skala links, senkrechter Regler, Wert darunter
+function fader({ cls = '', val, min = 0, max = 100, step = 1, ticks, read, data = '', dis = false, label = '' }) {
+  return `<div class="fd ${cls}"><span class="fd-l">${label}</span><div class="fd-body">
+      <div class="fd-scale">${ticks.map(([v, l]) => `<span style="top:${(1 - (v - min) / (max - min)) * 100}%">${l}</span>`).join('')}</div>
+      <div class="fd-slot"></div>
+      <input type="range" class="fd-in" min="${min}" max="${max}" step="${step}" value="${esc(val)}" ${data} ${dis ? 'disabled' : ''} aria-label="${esc(label || 'Fader')}"></div>
+    <output class="fd-out">${read}</output></div>`;
+}
+const PCT_TICKS = [[100, '100'], [75, '75'], [50, '50'], [25, '25'], [0, '0']];
+const DB_TICKS = [[20, '+20'], [10, '+10'], [6, '+6'], [0, '0'], [-6, '−6'], [-10, '−10'], [-20, '−20']];
+const btn = (kind, on, data, title, txt) => `<button type="button" class="st-b ${kind} ${on ? 'on' : ''}" ${data} title="${esc(title)}">${txt || kind.toUpperCase()}</button>`;
+const meter = (k, vox) => `<div class="st-vu"><i class="clip-led" data-clip="${k === 'l' || k === 'r' ? 'in' : k}"></i><canvas class="vu" data-vu="${k}" ${vox ? 'data-vox="1"' : ''}></canvas></div>`;
+
+// Kanalzug eines Hardware-Reglers (ALSA). opt: {title, sub, meters, main}
+function hwStrip(card, c, opt = {}) {
+  if (!c) return `<div class="strip off"><div class="st-top"></div><div class="st-mid"><div class="empty">${esc(opt.empty || 'keine Karte')}</div></div>
+    <div class="st-name"><b>${opt.title || ''}</b><small>${esc(opt.sub || '')}</small></div></div>`;
+  const d = `data-card="${esc(card)}" data-id="${esc(c.id)}"`, faders = [];
+  const pt = v => v && v.max - v.min > 0 ? Math.max(1, Math.round(100 / (v.max - v.min))) : 1;
+  const only = opt.key ? [opt.key] : ['cvol', 'pvol'];
+  for (const key of only) { const v = c[key]; if (!v) continue;
+    const two = !opt.key && c.cvol && c.pvol, mon = key === 'pvol' && !c.cvol && c.cswitch != null;   // Wiedergabe eines Eingangs = Mithören
+    faders.push(fader({ val: v.pct, step: pt(v), ticks: PCT_TICKS, read: hwRead(v), data: `${d} data-hw="${key}"`, label: two ? (key === 'cvol' ? 'REC' : 'MON') : mon ? 'MON' : '' })); }
+  const btns = [];
+  if (opt.rec !== undefined) {               // Eingang: REC = Aufnahme-Schalter der Karte (kann ein anderer Regler sein, z. B. Codec „Mic1“)
+    const r = opt.rec;
+    btns.push(r ? btn('rec', r.cswitch, `data-card="${esc(card)}" data-id="${esc(r.id)}" data-hw="cswitch"`, `Aufnahme an/aus – ${r.name} (ALSA capture switch)`)
+      : '<span class="st-nof">kein REC-Schalter</span>');
+  } else if (c.cswitch != null) btns.push(btn('rec', c.cswitch, `${d} data-hw="cswitch"`, 'Aufnahme an/aus (ALSA capture switch)'));
+  if (opt.rec === undefined && c.pswitch != null) btns.push(c.pvol || c.cvol ? btn('mute', !c.pswitch, `${d} data-hw="pswitch" data-inv="1"`, 'Stumm (Wiedergabeschalter aus)')
+    : btn('onoff', c.pswitch, `${d} data-hw="pswitch"`, 'Schalter an/aus', c.pswitch ? 'AN' : 'AUS'));
+  const top = c.enum ? `<select class="st-sel" ${d} data-hw="enum" title="${esc(c.name)}">${c.enum.items.map(i => `<option ${i === c.enum.value ? 'selected' : ''}>${esc(i)}</option>`).join('')}</select>` : (opt.top || '');
+  return `<div class="strip ${opt.cls || ''} ${c.main ? 'main' : ''}" data-strip="${esc(c.id)}">
+    <div class="st-top">${top}</div>
+    <div class="st-mid">${(opt.meters || []).map(k => meter(k, opt.vox)).join('')}${faders.join('') || `<div class="st-nof">${c.enum ? 'Auswahl ↑' : 'Schalter'}</div>`}</div>
+    <div class="st-btns">${btns.join('')}</div>
+    <div class="st-name"><b>${opt.title || esc(c.name)}${c.saved ? ' <span title="wird beim Start gesetzt">💾</span>' : ''}</b><small>${esc(opt.sub || (c.index ? '#' + c.index : ' '))}</small></div></div>`;
+}
+
+// Digitaler Kanalzug (Pegel im Gateway): rx_gain_db / tx_gain_db mit Stumm
+function digStrip(key, muteKey, title, sub, vu) {
+  const c = SND.data.config, v = Number(c[key] || 0);
+  return `<div class="strip dig">
+    <div class="st-top"><span class="st-tag">DIGITAL</span></div>
+    <div class="st-mid">${meter(vu)}${fader({ val: v, min: -20, max: 20, step: 0.5, ticks: DB_TICKS, read: fmtDb(v).replace('–', '0,0 dB'), data: `data-dig="${key}"` })}</div>
+    <div class="st-btns">${btn('mute', c[muteKey], `data-dmute="${muteKey}"`, 'Stumm – Squelch und PTT laufen weiter, nur der Ton ist still')}<button type="button" class="st-b zero" data-zero="${key}" title="auf 0 dB">0 dB</button></div>
+    <div class="st-name"><b>${title}</b><small>${sub}</small></div></div>`;
+}
+
 async function loadMixer() {
   const el = $('#sndMixer'); if (!el) return;
-  if (!SND.card) { el.innerHTML = '<div class="empty">Keine Soundkarte gewählt.</div>'; return; }
-  let m;
-  try { m = await api('/api/admin/sound/mixer?card=' + encodeURIComponent(SND.card)); } catch (e) { el.innerHTML = `<div class="empty">⚠️ ${esc(e.message)}</div>`; return; }
+  const c = SND.data.config, inCard = cardOfDev(c.audio_in), outCard = cardOfDev(c.audio_out);
+  const [mi, mo, m] = [await mixerOf(inCard, true), await mixerOf(outCard, outCard !== inCard), SND.card ? await mixerOf(SND.card, SND.card !== inCard && SND.card !== outCard) : null];
   if ($('#sndMixer') !== el) return;
-  SND.mixer = m;
+  SND.mixer = m || {};
+  // Hauptpult: Eingang · Funk → FRN · FRN → Funk · Ausgang
+  const ci = mi && !mi.error ? mi.controls.find(x => x.id === mi.capture_main) : null, co = mo && !mo.error ? mo.controls.find(x => x.id === mo.playback_main) : null;
+  const ch = c.capture_channel || 'mix';
+  const chSel = `<div class="st-ch">${[['left', 'L'], ['mix', 'MIX'], ['right', 'R']].map(([v, l]) => `<button type="button" class="${ch === v ? 'on' : ''}" data-ch="${v}" title="Aufnahme-Kanal ${l}">${l}</button>`).join('')}
+    <button type="button" data-chdet="1" title="Kanal erkennen (3 s zuhören)">🔍</button></div>`;
+  $('#deskMain').innerHTML = [
+    hwStrip(inCard, ci, { title: '🎙️ Vom Funkgerät', sub: ci ? `${inCard} · ${ci.name}` : '', meters: ['l', 'r'], vox: true, top: chSel, cls: 'in', key: ci?.cvol ? 'cvol' : 'pvol',
+      rec: mi && !mi.error ? mi.controls.find(x => x.id === mi.capture_switch) || null : null,
+      empty: inCard ? 'kein Aufnahme-Regler' : 'Aufnahme-Karte wählen' }),
+    digStrip('rx_gain_db', 'rx_mute', '📡 Funk → FRN', 'nach der Karte', 'frn'),
+    digStrip('tx_gain_db', 'tx_mute', '📻 FRN → Funk', 'vor der Karte', 'tx'),
+    hwStrip(outCard, co, { title: '🔈 Zum Funkgerät', sub: co ? `${outCard} · ${co.name}` : '', meters: ['out'], cls: 'out', key: 'pvol',
+      empty: outCard ? 'kein Wiedergabe-Regler' : 'Wiedergabe-Karte wählen' }),
+  ].join('');
+  // Kanalzüge der gewählten Karte
+  if (!m) { el.innerHTML = '<div class="empty">Keine Soundkarte gewählt.</div>'; return; }
   $('#sndMixTitle').textContent = `${m.icon || ''} ${m.card} · ${m.title || ''}`;
   if (m.error) { el.innerHTML = `<div class="banner warn">⚠️ <span class="grow">${esc(m.error)}</span></div>`; return; }
-  const main = m.controls.filter(c => c.main), rest = m.controls.filter(c => !c.main);
+  const main = m.controls.filter(x => x.main), rest = m.controls.filter(x => !x.main), mk = x => hwStrip(m.card, x, {
+    meters: x.id === m.capture_main && m.card === inCard ? ['l', 'r'] : x.id === m.playback_main && m.card === outCard ? ['out'] : [] });
   el.innerHTML = `${m.hint ? `<p class="intro">${esc(m.hint)}</p>` : ''}
     ${(m.warnings || []).map(w => `<div class="banner warn">⚠️ <span class="grow">${esc(w)}</span></div>`).join('')}
     <div class="form-actions" style="justify-content:flex-start;flex-wrap:wrap">
@@ -253,50 +313,50 @@ async function loadMixer() {
       <button class="btn secondary" id="mxSave" title="Alle Regler so speichern, wie sie gerade stehen – auch was am Gerät mit alsamixer gestellt wurde">💾 Alle Regler speichern</button>
       ${m.saved ? `<button class="btn secondary" id="mxForget">↺ Gespeichertes verwerfen (${m.saved})</button>` : ''}
       <button class="btn secondary" id="mxReload">🔄 Neu lesen</button></div>
-    <div class="mx-grid">${(main.length ? main : rest).map(mxCtl).join('')}</div>
-    ${main.length && rest.length ? `<details class="mx-more"><summary>Alle Regler der Karte (${rest.length} weitere)</summary><div class="mx-grid">${rest.map(mxCtl).join('')}</div></details>` : ''}`;
+    <div class="desk desk-card"><div class="desk-row">${(main.length ? main : rest).map(mk).join('')}</div></div>
+    ${main.length && rest.length ? `<details class="mx-more"><summary>Alle Kanalzüge der Karte (${rest.length} weitere)</summary><div class="desk desk-card"><div class="desk-row">${rest.map(mk).join('')}</div></div></details>` : ''}`;
   if ($('#mxRec')) $('#mxRec').onclick = async () => {
     try { const r = await api('/api/admin/sound/mixer/recommended', { method: 'POST', body: { card: SND.card } });
-      toast('⭐ ' + (r.done.length ? r.done.slice(0, 4).join(' · ') + (r.done.length > 4 ? ' …' : '') : 'Nichts zu tun')); loadMixer(); } catch (e) { toast('⚠️ ' + e.message); }
+      toast('⭐ ' + (r.done.length ? r.done.slice(0, 4).join(' · ') + (r.done.length > 4 ? ' …' : '') : 'Nichts zu tun')); SND.mx = {}; loadMixer(); } catch (e) { toast('⚠️ ' + e.message); }
   };
-  $('#mxSave').onclick = async () => { try { const r = await api('/api/admin/sound/mixer/save', { method: 'POST', body: { card: SND.card } }); toast(`💾 ${r.saved} Regler gespeichert`); loadMixer(); } catch (e) { toast('⚠️ ' + e.message); } };
+  $('#mxSave').onclick = async () => { try { const r = await api('/api/admin/sound/mixer/save', { method: 'POST', body: { card: SND.card } }); toast(`💾 ${r.saved} Regler gespeichert`); SND.mx = {}; loadMixer(); } catch (e) { toast('⚠️ ' + e.message); } };
   if ($('#mxForget')) $('#mxForget').onclick = async () => {
     if (!confirm('Gespeicherte Regler dieser Karte verwerfen? Beim Start werden dann nur noch die einfachen Pegel (Aufnahme/Wiedergabe in %) gesetzt.')) return;
-    try { await api('/api/admin/sound/mixer/forget', { method: 'POST', body: { card: SND.card } }); toast('↺ Verworfen'); loadMixer(); } catch (e) { toast('⚠️ ' + e.message); }
+    try { await api('/api/admin/sound/mixer/forget', { method: 'POST', body: { card: SND.card } }); toast('↺ Verworfen'); SND.mx = {}; loadMixer(); } catch (e) { toast('⚠️ ' + e.message); }
   };
-  $('#mxReload').onclick = loadMixer;
-  $$('#sndMixer [data-mx]').forEach(inp => {
-    inp.dataset.bound = 1;
-    if (inp.type === 'range') inp.addEventListener('input', () => { const o = inp.parentElement.querySelector('output'); if (o) o.textContent = inp.value + ' %'; });
-    inp.addEventListener('change', () => mxSet(inp));
+  $('#mxReload').onclick = () => { SND.mx = {}; loadMixer(); };
+  bindFaders();
+}
+
+function bindFaders() {
+  $$('#adminBody .fd-in').forEach(r => {
+    if (r.dataset.bound) return; r.dataset.bound = 1;
+    const out = r.closest('.fd').querySelector('.fd-out');
+    r.addEventListener('input', () => {
+      if (r.dataset.dig) { out.textContent = fmtDb(Number(r.value)).replace('–', '0,0 dB'); clearTimeout(r._t); r._t = setTimeout(() => liveSet({ [r.dataset.dig]: Number(r.value) }), 90); return; }
+      out.textContent = r.value + ' %'; sameHw(r, x => { if (x !== r) x.value = r.value; });
+      clearTimeout(r._t); r._t = setTimeout(() => hwSet(r.dataset.card, r.dataset.id, { [r.dataset.hw]: Number(r.value) }), 90);
+    });
+    r.addEventListener('dblclick', () => { if (r.dataset.dig) { r.value = 0; r.dispatchEvent(new Event('input')); } });   // Doppelklick: 0 dB
   });
+  $$('#adminBody .st-sel').forEach(sel => { if (sel.dataset.bound) return; sel.dataset.bound = 1; sel.onchange = () => hwSet(sel.dataset.card, sel.dataset.id, { enum: sel.value }); });
 }
+const sameHw = (el, fn) => $$(`#adminBody [data-card="${CSS.escape(el.dataset.card)}"][data-id="${CSS.escape(el.dataset.id)}"][data-hw="${el.dataset.hw}"]`).forEach(fn);
 
-function mxCtl(c) {
-  const id = esc(c.id), vol = (key, label) => { const v = c[key]; if (!v) return '';
-    return `<div class="mx-vol"><span>${label}</span><input type="range" min="0" max="100" step="${Math.max(1, Math.round(100 / Math.max(1, v.max - v.min)))}" value="${v.pct}" data-mx="${key}" data-id="${id}">
-      <output>${v.pct} %</output><small>${v.db != null ? fmtDb(v.db) : `${v.value}/${v.max}`}</small></div>`; };
-  const swi = (key, label) => c[key] == null ? '' : `<label class="switch mx-sw"><input type="checkbox" data-mx="${key}" data-id="${id}" ${c[key] ? 'checked' : ''}><span></span>${label}</label>`;
-  const en = c.enum ? `<div class="mx-vol"><span>Auswahl</span><select data-mx="enum" data-id="${id}">${c.enum.items.map(i => `<option ${i === c.enum.value ? 'selected' : ''}>${esc(i)}</option>`).join('')}</select></div>` : '';
-  const pLabel = c.cvol || c.cswitch != null ? '🔈 Mithören / Wiedergabe' : '🔈 Wiedergabe';
-  return `<div class="mx-ctl ${c.main ? 'main' : ''}"><div class="mx-h"><b>${esc(c.name)}</b>${c.index ? ` <span class="dim">#${c.index}</span>` : ''}${c.saved ? ' <span class="badge" title="wird beim Start gesetzt">💾</span>' : ''}</div>
-    ${vol('cvol', '🎙️ Aufnahme')}${vol('pvol', c.pvol?.generic ? '🎚️ Verstärkung' : pLabel)}${en}
-    <div class="mx-sws">${swi('cswitch', '🎙️ nimmt auf')}${swi('pswitch', c.pvol || c.cvol ? '🔈 an' : 'an')}</div></div>`;
-}
-
-async function mxSet(inp) {
-  const key = inp.dataset.mx, val = inp.type === 'checkbox' ? inp.checked : inp.type === 'range' ? Number(inp.value) : inp.value;
+// Hardware-Regler stellen; alle Kanalzüge mit demselben Regler nachziehen
+async function hwSet(card, id, vals) {
   try {
-    const r = await api('/api/admin/sound/mixer', { method: 'POST', body: { card: SND.card, id: inp.dataset.id, [key]: val } });
-    const box = inp.closest('.mx-ctl'), c = r.control;
-    if (box && c) { const fresh = document.createElement('div'); fresh.innerHTML = mxCtl({ ...c, main: box.classList.contains('main'), saved: true });
-      box.replaceWith(fresh.firstElementChild); $$('#sndMixer [data-mx]').forEach(i => { if (!i.dataset.bound) { i.dataset.bound = 1;
-        if (i.type === 'range') i.addEventListener('input', () => { const o = i.parentElement.querySelector('output'); if (o) o.textContent = i.value + ' %'; });
-        i.addEventListener('change', () => mxSet(i)); } }); }
-    clearTimeout(SND.warnT); SND.warnT = setTimeout(refreshWarnings, 400);
-  } catch (e) { toast('⚠️ ' + e.message); loadMixer(); }
+    const r = await api('/api/admin/sound/mixer', { method: 'POST', body: { card, id, ...vals } }), c = r.control;
+    const m = SND.mx[card]; if (m) { const i = m.controls.findIndex(x => x.id === id); if (i >= 0) m.controls[i] = { ...m.controls[i], ...c, saved: true }; }
+    $$(`#adminBody [data-card="${CSS.escape(card)}"][data-id="${CSS.escape(id)}"]`).forEach(e => {
+      const k = e.dataset.hw;
+      if (e.classList.contains('fd-in') && c[k]) { if (document.activeElement !== e) e.value = c[k].pct; e.closest('.fd').querySelector('.fd-out').textContent = hwRead(c[k]); }
+      else if (e.classList.contains('st-b') && c[k] != null) { const on = e.dataset.inv ? !c[k] : !!c[k]; e.classList.toggle('on', on); if (e.classList.contains('onoff')) e.textContent = on ? 'AN' : 'AUS'; }
+    });
+    clearTimeout(SND.warnT); SND.warnT = setTimeout(refreshWarnings, 500);
+  } catch (e) { toast('⚠️ ' + e.message); SND.mx = {}; loadMixer(); }
 }
-async function refreshWarnings() {   // Warnungen neu, ohne die Regler unter der Maus neu aufzubauen
+async function refreshWarnings() {   // Warnungen neu, ohne die Kanalzüge unter der Maus neu aufzubauen
   try { const m = await api('/api/admin/sound/mixer?card=' + encodeURIComponent(SND.card)); const el = $('#sndMixer'); if (!el) return;
     el.querySelectorAll(':scope > .banner.warn').forEach(b => b.remove());
     const first = el.querySelector('.form-actions');
@@ -304,33 +364,111 @@ async function refreshWarnings() {   // Warnungen neu, ohne die Regler unter der
   } catch { /* egal */ }
 }
 
-/* ---------- Pegel live ---------- */
+// Digitale Werte sofort und leise speichern (ohne Meldung im Ereignisprotokoll bei jedem Fader-Schritt)
+async function liveSet(vals) {
+  try { await api('/api/admin/sound', { method: 'POST', body: { ...vals, quiet: true } }); Object.assign(S.cfg.radio, vals); Object.assign(SND.data.config, vals); }
+  catch (e) { toast('⚠️ ' + e.message); }
+}
+async function setChannel(ch) {
+  await liveSet({ capture_channel: ch });
+  $$('#adminBody [data-ch]').forEach(b => b.classList.toggle('on', b.dataset.ch === ch));
+  if ($('#snd_ch')) $('#snd_ch').value = ch;
+  toast(`🎙️ Aufnahme-Kanal: ${({ mix: 'Mono-Mix', left: 'links', right: 'rechts' })[ch]}`);
+}
+
+function deskClick(e) {
+  const b = e.target.closest('button'); if (!b || !b.closest('.desk')) return;
+  if (b.dataset.hw) { const on = b.classList.contains('on'), want = b.dataset.inv ? on : !on; hwSet(b.dataset.card, b.dataset.id, { [b.dataset.hw]: want }); return; }
+  if (b.dataset.dmute) { const on = !b.classList.contains('on'); b.classList.toggle('on', on); liveSet({ [b.dataset.dmute]: on });
+    toast(on ? `🔇 ${b.dataset.dmute === 'rx_mute' ? 'Funk → FRN' : 'FRN → Funk'} stumm` : '🔊 wieder laut'); return; }
+  if (b.dataset.zero) { const r = $(`#adminBody .fd-in[data-dig="${b.dataset.zero}"]`); if (r) { r.value = 0; r.dispatchEvent(new Event('input')); } return; }
+  if (b.dataset.ch) { setChannel(b.dataset.ch); return; }
+  if (b.dataset.chdet) channelDetect();
+}
+
+/* ---------- VU-Meter: Daten über /ws/sound (Rückfall: Abfrage alle 120 ms), Zeichnen mit requestAnimationFrame ---------- */
 function startLevel() {
-  clearInterval(SND.timer);
+  clearInterval(SND.timer); SND.timer = null;
+  if (SND.ws) { try { SND.ws.onclose = null; SND.ws.close(); } catch { /* */ } SND.ws = null; }
+  let ws;
+  try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/sound'); } catch { pollLevel(); return; }
+  SND.ws = ws;
+  ws.onopen = () => { clearInterval(SND.timer); SND.timer = null; };
+  ws.onmessage = e => { try { onVu(JSON.parse(e.data)); } catch { /* */ } };
+  ws.onclose = () => { if (SND.ws !== ws) return; SND.ws = null; if (!$('#desk')) return; pollLevel(); setTimeout(() => { if ($('#desk') && !SND.ws) startLevel(); }, 5000); };
+  if (!SND.raf) SND.raf = requestAnimationFrame(vuFrame);
+}
+function pollLevel() {
+  if (SND.timer) return;
   SND.timer = setInterval(async () => {
-    if (!$('#sndInBar') || document.hidden) { if (!$('#sndInBar')) clearInterval(SND.timer); return; }
-    if (SND.busy) return; SND.busy = true;
-    try { const l = await api('/api/admin/sound/level'); showLevel(l); drawSpec(l.spec, l.hz);
-      if (l.cards_rev != null && SND.rev != null && l.cards_rev !== SND.rev) { SND.rev = l.cards_rev; toast('🔌 Soundkarte ein- oder ausgesteckt – Liste neu'); renderSound(); }
+    if (!$('#desk')) { clearInterval(SND.timer); SND.timer = null; return; }
+    if (SND.busy || document.hidden) return; SND.busy = true;
+    try { const l = await api('/api/admin/sound/level'), c = SND.data?.config || {};
+      onVu({ t: 'vu', i: l.in, ip: l.peak, l: l.lr?.[0] ?? l.in, r: l.lr?.[1] ?? l.in, o: l.out, run: l.running, frn: c.rx_mute ? -90 : Math.min(0, l.in + Number(c.rx_gain_db || 0)),
+        tx: -90, spec: l.spec, hz: l.hz, cos: l.cos, cos_raw: l.cos_raw, ptt: l.ptt, clips: l.clips, channel: l.channel, cards_rev: l.cards_rev, uses_vox: l.uses_vox, error: l.error });
     } catch { /* nächster Versuch */ } finally { SND.busy = false; }
   }, 120);
+  if (!SND.raf) SND.raf = requestAnimationFrame(vuFrame);
 }
-function showLevel(l) {
-  const ib = $('#sndInBar'), ob = $('#sndOutBar'); if (!ib) return;
+
+function onVu(m) {
+  if (m.t !== 'vu') return;
+  const set = (k, v, pk) => { SVU.tgt[k] = v ?? -90; SVU.pkIn[k] = pk ?? v ?? -90; };
+  const crest = Math.max(0, (m.ip ?? -90) - (m.i ?? -90));             // Spitze über RMS – gilt für L und R gleich
+  set('l', m.l, (m.l ?? -90) + crest); set('r', m.r, (m.r ?? -90) + crest);
+  set('in', m.i, m.ip); set('out', m.o); set('frn', m.frn); set('tx', m.tx);
   const now = performance.now();
-  if ((l.peak ?? -90) >= SND.peakHold || now - SND.peakAt > 1500) { SND.peakHold = l.peak ?? -90; SND.peakAt = now; }
-  ib.querySelector('i').style.clipPath = `inset(0 ${100 - dbPct(l.in)}% 0 0)`;
-  ib.querySelector('s').style.left = dbPct(SND.peakHold) + '%';
-  ib.classList.toggle('clip', SND.peakHold > -0.5);
-  ob.querySelector('i').style.clipPath = `inset(0 ${100 - dbPct(l.out)}% 0 0)`;
-  if (l.lr) { [['#sndL', 0], ['#sndR', 1]].forEach(([q, i]) => { const e = $(q); if (e) { e.querySelector('i').style.width = dbPct(l.lr[i]) + '%';
-      e.classList.toggle('used', l.channel === 'mix' || (l.channel === 'left') === (i === 0)); } });
-    $('#sndChLbl').textContent = ({ mix: 'Mono-Mix', left: 'links', right: 'rechts' })[l.channel] || l.channel; }
-  $('#sndInV').innerHTML = l.running === false ? 'aus' : `${fmtDb(l.in).replace(' dB', '')} <small>Spitze ${fmtDb(SND.peakHold).replace(' dB', '')}</small>`;
-  $('#sndOutV').textContent = l.out > -89 ? fmtDb(l.out).replace(' dB', ' dBFS') : 'Ruhe';
-  $('#sndLeds').innerHTML = `<span class="led ${l.cos ? 'on m' : l.cos_raw ? 'on a' : ''}"><i></i>SQL${l.uses_vox ? ' (VOX)' : ''}</span><span class="led ${l.ptt ? 'on r' : ''}"><i></i>PTT</span>
-    <span class="led ${l.running ? 'on g' : 'on r'}"><i></i>SOUNDKARTE</span><span class="led ${l.clips ? 'on a' : ''}"><i></i>ÜBERSTEUERT ${l.clips || 0}×</span>
-    ${l.error ? `<span class="dim">${esc(l.error)}</span>` : ''}`;
+  if ((m.ip ?? -90) > -0.5) SVU.clipT.in = now;
+  if ((m.o ?? -90) > -1) SVU.clipT.out = now;
+  SND.last = m;
+  if ((m.ip ?? -90) >= SND.peakHold || now - SND.peakAt > 1500) { SND.peakHold = m.ip ?? -90; SND.peakAt = now; }
+  const iv = $('#sndInV'), ov = $('#sndOutV');
+  if (iv) iv.innerHTML = m.run === false ? 'aus' : `${fmtDb(m.i).replace(' dB', '')} <small>Spitze ${fmtDb(SND.peakHold).replace(' dB', '')}</small>`;
+  if (ov) ov.textContent = (m.o ?? -90) > -89 ? fmtDb(m.o).replace(' dB', ' dBFS') : 'Ruhe';
+  if (m.spec) {
+    drawSpec(m.spec, m.hz);
+    const leds = $('#sndLeds');
+    if (leds) leds.innerHTML = `<span class="led ${m.cos ? 'on m' : m.cos_raw ? 'on a' : ''}"><i></i>SQL${m.uses_vox ? ' (VOX)' : ''}</span><span class="led ${m.ptt ? 'on r' : ''}"><i></i>PTT</span>
+      <span class="led ${m.run ? 'on g' : 'on r'}"><i></i>KARTE</span><span class="led ${m.clips ? 'on a' : ''}"><i></i>CLIP ${m.clips || 0}×</span>
+      ${m.error ? `<span class="dim">${esc(m.error)}</span>` : ''}`;
+    if (m.channel) $$('#adminBody [data-ch]').forEach(b => b.classList.toggle('on', b.dataset.ch === m.channel));
+    ['rx_mute', 'tx_mute'].forEach(k => { if (m[k] != null) { const b = $(`#adminBody [data-dmute="${k}"]`); if (b) b.classList.toggle('on', m[k]); } });
+    if (m.cards_rev != null && SND.rev != null && m.cards_rev !== SND.rev) { SND.rev = m.cards_rev; toast('🔌 Soundkarte ein- oder ausgesteckt – Liste neu'); renderSound(); }
+  }
+}
+
+function vuFrame(t) {
+  const cvs = document.querySelectorAll('#adminBody canvas.vu');
+  if (!cvs.length || !$('#desk')) { SND.raf = null; if (SND.ws) { SND.ws.onclose = null; try { SND.ws.close(); } catch { /* */ } SND.ws = null; } clearInterval(SND.timer); SND.timer = null; return; }
+  SND.raf = requestAnimationFrame(vuFrame);
+  const dt = Math.min(0.1, (t - (SND.lastT || t)) / 1000); SND.lastT = t;
+  for (const k of Object.keys(SVU.tgt)) {                                // Ballistik: schnell hoch, 24 dB/s runter, Spitze hält 1,5 s
+    const tgt = Math.max(-90, SVU.tgt[k]); let cur = SVU.cur[k] ?? -90;
+    cur = tgt > cur ? cur + (tgt - cur) * Math.min(1, dt * 40) : Math.max(tgt, cur - 24 * dt);
+    SVU.cur[k] = cur;
+    const p = Math.max(SVU.pkIn[k] ?? tgt, cur); let pk = SVU.pk[k] ?? -90;
+    if (p >= pk) { pk = p; SVU.pkT[k] = t; } else if (t - (SVU.pkT[k] || 0) > 1500) pk = Math.max(cur, pk - 18 * dt);
+    SVU.pk[k] = pk;
+  }
+  cvs.forEach(cv => drawVu(cv, SVU.cur[cv.dataset.vu] ?? -90, SVU.pk[cv.dataset.vu] ?? -90, cv.dataset.vox ? SND.voxDb : null));
+  $$('#adminBody .clip-led').forEach(l => l.classList.toggle('on', t - (SVU.clipT[l.dataset.clip] || -1e9) < 2000));
+}
+
+function drawVu(cv, v, pk, vox) {
+  const dpr = window.devicePixelRatio || 1, W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
+  if (!W || !H) return;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const key = `${v.toFixed(1)}|${pk.toFixed(1)}|${vox}`; if (cv._k === key) return; cv._k = key;
+  const g = cv.getContext('2d'), seg = Math.max(3, Math.round(4 * dpr)), gap = Math.max(1, Math.round(dpr)), n = Math.floor(H / (seg + gap));
+  g.clearRect(0, 0, W, H);
+  const pkSeg = Math.floor((1 - vuY(pk)) * n - 0.001);
+  for (let i = 0; i < n; i++) {
+    const db = VU_LO + (i + 0.5) / n * (VU_HI - VU_LO), y = H - (i + 1) * (seg + gap) + gap;
+    const col = db > -6 ? '255,69,58' : db > -18 ? '255,214,10' : '48,209,88';
+    g.fillStyle = db <= v ? `rgb(${col})` : i === pkSeg && pk > VU_LO ? `rgba(${col},.95)` : `rgba(${col},.11)`;
+    g.fillRect(0, y, W, seg);
+  }
+  if (vox != null) { const y = vuY(vox) * H; g.fillStyle = '#ff2dd1'; g.fillRect(0, y - dpr, W, 2 * dpr); }
 }
 
 /* ---------- Einpegeln ---------- */
@@ -354,8 +492,8 @@ async function calibrate() {
     if (s && $('#calApply')) $('#calApply').onclick = async () => {
       try {
         if (s.id) await api('/api/admin/sound/mixer', { method: 'POST', body: { card: s.card, id: s.id, [s.key]: s.to } });
-        if (s.rx_gain_db != null) { await saveSound({ rx_gain_db: s.rx_gain_db }); const r2 = $('#snd_rxg'); if (r2) { r2.value = s.rx_gain_db; $('#snd_rxgV').textContent = s.rx_gain_db + ' dB'; } }
-        toast('✔ Übernommen – zur Kontrolle nochmal messen'); loadMixer();
+        if (s.rx_gain_db != null) { await saveSound({ rx_gain_db: s.rx_gain_db }); SND.data.config.rx_gain_db = s.rx_gain_db; }
+        toast('✔ Übernommen – zur Kontrolle nochmal messen'); SND.mx = {}; loadMixer();
       } catch (e) { toast('⚠️ ' + e.message); }
     };
   } catch (e) { out.innerHTML = `<div class="banner warn">⚠️ <span class="grow">${esc(e.message)}</span></div>`; } finally { btn.disabled = false; }
@@ -393,6 +531,6 @@ function drawWave(buf) {
 /* ---------- Testton ---------- */
 async function testTone(ptt) {
   if (ptt && !await ensureAntenna()) return;
-  const body = { hz: $('#sndHz').value, db: $('#sndLv').value, seconds: $('#sndSec').value, ptt, antenna: ptt ? true : undefined };
+  const body = { hz: $('#sndToneHz').value, db: $('#sndLv').value, seconds: $('#sndSec').value, ptt, antenna: ptt ? true : undefined };
   try { const r = await api('/api/admin/sound/tone', { method: 'POST', body }); toast(ptt ? `📡 Sendet ${r.seconds} s Testton …` : `🔈 Testton ${r.seconds} s (ohne PTT)`); } catch (e) { toast('⚠️ ' + e.message); }
 }

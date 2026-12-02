@@ -79,6 +79,7 @@ DEFAULTS: dict = {
         "level_target_dbfs": -20.0,  # Einpegeln: Ziel für die Sprache vom Funkgerät (RMS)
         "capture_channel": "mix",    # Aufnahme-Kanal: mix (Mono-Mix) | left | right – am Orange-Pi-Codec hängt das Funkgerät oft nur links
         "rx_gain_db": 0.0, "tx_gain_db": 0.0,
+        "rx_mute": False, "tx_mute": False,   # 🎚️ Mischpult: Stumm Funk → FRN / FRN → Funk (Squelch und PTT laufen weiter, nur der Ton ist still)
         "rx_name": "Funk",           # Name des Durchgangs, wenn eine Station über Funk kommt
         "freq": "446.00625", "modulation": "FM", "tone_type": "ctcss", "tone": "88.5",   # ohne SA818: Angaben zum Funkgerät (FRN-Band)
         "ptt_mode": "cm108",         # cm108 | serial | gpio | none

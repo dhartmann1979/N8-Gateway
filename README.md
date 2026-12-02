@@ -51,7 +51,7 @@ Platine wählen, WLAN und Passwort eintragen, Image bauen, Karte schreiben – f
 | 🖥️ **Display** | **0,91″ bis 10,1″**: **I2C-Zeichen-LCD** 16×2/20×4 (HD44780 + PCF8574), **I2C-/SPI-OLED** (SSD1306, SH1106, SH1107, SSD1309, SSD1327, SSD1322, SSD1331, SSD1351 …), **SPI-TFT** (ST7735, ST7789, ILI9341, ILI9486/9488) und **große Displays über HDMI, DSI oder SPI-Kerneltreiber** (Framebuffer bis 1920×1080) – 34 fertige Vorlagen, eigene Kategorie **„Display“** mit Hardware, **Stil & Optik** (Live-Vorschau) und **Beispiele & Größen**. [Mehr …](docs/DISPLAY.md) |
 | 🧭 **Einrichtung im Browser** | Der Shell-Installer bringt nur das Nötigste auf die Platine (Netzwerk, UART/I2C/SPI, Dienst). Danach führt ein **Assistent im Webinterface** durch Funkmodul, Band, Kanal, Anschluss und FRN-Zugang |
 | 🔀 **Routing** | FRN → Funk und Funk → FRN einzeln schaltbar, Sperrzeit gegen Echo, Sende-Höchstdauer, Quittungston, Kennung in CW |
-| 🔊 **Audio im Browser** | Soundkarte wählen (CM108, Orange-Pi-Codec, Raspberry Pi), **Mischpult der Karte Regler für Regler** mit Empfehlung je Kartenart und Warnungen (Mithör-Schleife!), **Pegel live** mit Spitze, **Einpegeln** mit Vorschlag, Aufnahme-Test im Browser, Testton mit/ohne PTT, VOX – gespeichert und beim Start gesetzt |
+| 🔊 **Audio im Browser** | Soundkarte wählen (CM108, Orange-Pi-Codec, Raspberry Pi), **Mischpult mit Kanalzügen** – Fader, **REC** und **MUTE** unter dem Regler, **flüssige VU-Meter** für Ein- und Ausgang, MASTER – mit Empfehlung je Kartenart und Warnungen (Mithör-Schleife!), **Einpegeln** mit Vorschlag, Aufnahme-Test im Browser, Testton mit/ohne PTT, VOX – gespeichert und beim Start gesetzt |
 | 🎚️ **Klang & AGC** | AGC und Limiter je Richtung, FRN-Ton aufbereitet, CTCSS-Reste vom Funkgerät gefiltert – wirkt sofort |
 | 🔐 **N8 DB-Crypt** | Datenbank mit SQLCipher (AES-256) verschlüsselt – Schlüssel aus einem Salt, das nur du kennst; Assistent im Webinterface oder schon im Installer |
 | 💾 **Backup** | vollständig verschlüsselte Sicherung (Schlüssel: Superadmin-Passwort), Wiederherstellen im Webinterface, per CLI oder im Installer |
@@ -139,7 +139,7 @@ Die vollständige Pinbelegung jeder Platine steht im Webinterface unter **📻 F
 | <img src="docs/screenshots/admin-funkgeraet.png" width="440" alt="Funkgerät & Interface"> | <img src="docs/screenshots/banner-antenne-assistent.png" width="440" alt="Warntafel"> |
 | **📻 Funkgerät & Interface** – PTT, Squelch, Pinbelegung | **⚠️ Warntafel** – nie ohne Antenne senden |
 | <img src="docs/screenshots/admin-audio-mischpult.png" width="440" alt="Audio – Mischpult"> | <img src="docs/screenshots/admin-audio-einpegeln.png" width="440" alt="Audio – Einpegeln"> |
-| **🔊 Audio – Mischpult** der Soundkarte im Browser, mit Empfehlung je Kartenart | **🎯 Einpegeln** mit Vorschlag für den Aufnahme-Regler |
+| **🎚️ Audio – Mischpult** mit Kanalzügen, REC/MUTE und VU-Metern | **🎯 Einpegeln** mit Vorschlag für den Aufnahme-Regler |
 
 ## Lizenz
 

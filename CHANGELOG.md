@@ -2,6 +2,63 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+### 🎚️ Audio-Seite als Mischpult: Kanalzüge mit Fader, REC- und MUTE-Knopf, flüssige VU-Meter
+
+![Mischpult](docs/screenshots/admin-audio-mischpult.png)
+
+Die Seite **⚙️ Admin → 📡 Betrieb → 🔊 Audio** sieht jetzt aus wie ein echtes Mischpult.
+
+**🎚️ Hauptpult – vier Kanalzüge und MASTER**
+- **🎙️ Vom Funkgerät:** Fader für den Aufnahme-Regler der Karte (Codec: ADC Gain, CM108: Mic). Darunter **REC** für den
+  Aufnahme-Schalter der Karte, beim Codec ist das *Mic1*, bei der CM108 *Mic*. Oben die Kanalwahl **L · MIX · R** und
+  🔍 *Kanal erkennen*, daneben VU-Meter für L und R mit der VOX-Schwelle als pinke Linie.
+- **📡 Funk → FRN** und **📻 FRN → Funk** sind digitale Fader von −20 bis +20 dB. Darunter liegen **MUTE** und **0 dB**,
+  ein Doppelklick auf den Fader setzt ebenfalls 0 dB. Jeder Zug hat ein VU-Meter nach bzw. vor dem Regler.
+- **🔈 Zum Funkgerät:** Fader für den Wiedergabe-Regler der Karte (Codec: Line Out, CM108: Speaker). **MUTE** schaltet den
+  Wiedergabe-Schalter der Karte, dazu kommt ein VU-Meter für den Ausgang.
+- **MASTER:** große VU-Meter für IN L, IN R und OUT mit dB-Skala, Zahlenwerten und Spitze, dazu die LEDs SQL, PTT, KARTE
+  und CLIP.
+- **REC** leuchtet rot, **MUTE** gelb, **CLIP** zeigt eine Übersteuerung 2 s lang an. Unten am Zug steht der Name auf
+  einem hellen Streifen wie auf Klebeband.
+
+**🎛️ Kanalzüge der Karte**
+- Alle Regler der gewählten Karte erscheinen als Kanalzüge. Ein Regler mit Aufnahme- und Wiedergabe-Lautstärke bekommt
+  zwei Fader, **REC** und **MON** (Mithören).
+- Aus dem Aufnahme-Schalter wird **REC**, aus dem Wiedergabe-Schalter **MUTE**, reine Schalter werden **AN/AUS**.
+  Auswahlfelder wie *Line Out Source* stehen oben im Zug.
+- Derselbe Regler bleibt in allen Zügen gleich: Zieht man im Hauptpult, wandert der Fader in den Kanalzügen mit.
+
+**📈 VU-Meter flüssig**
+- Neue Verbindung **`/ws/sound`** (nur angemeldet): 25 Pegel je Sekunde für Ein- und Ausgang (RMS und Spitze), L/R sowie
+  die Werte nach den digitalen Reglern. Bei jedem dritten Wert kommen Spektrum, SQL/PTT, Kanal, Stumm-Zustand und Hotplug
+  dazu.
+- Der Browser zeichnet die Meter mit jeder Bildschirmaktualisierung: schnell hoch, 24 dB/s zurück, Spitze hält 1,5 s.
+  Die Segmente sind grün bis −18 dBFS, gelb bis −6, darüber rot.
+- Ohne WebSocket, etwa hinter einem alten Proxy, fragt die Seite wie bisher alle 120 ms ab und versucht es alle 5 s neu.
+
+**🔇 Stumm**
+- Neu: `radio.rx_mute` (Funk → FRN) und `radio.tx_mute` (FRN → Funk) wirken sofort.
+- Squelch, Durchgang und PTT laufen weiter, nur der Ton ist still. So lässt sich ein Weg kurz abhören oder sperren, ohne
+  dass sich am Routing etwas ändert.
+
+**🧩 Technik**
+- `mixer.capture_switch()` findet den REC-Schalter der Karte; `GET /api/admin/sound/mixer` liefert ihn als
+  `capture_switch`.
+- `POST /api/admin/sound` mit `"quiet": true` schreibt beim Ziehen der Fader keine Meldung ins Ereignisprotokoll.
+- Die Pegelbalken und Schnellregler aus 0.8.0 sind im Mischpult aufgegangen. Die digitalen Pegel stehen nicht mehr unter
+  *VOX*, sondern als Fader im Pult.
+- Fehler behoben: Das Eingabefeld für die Testton-Frequenz hatte dieselbe ID wie die Spitzenfrequenz im Spektrum, deshalb
+  ging der Testton immer mit 1000 Hz raus. Jetzt gilt der eingegebene Wert.
+- Tests: `tests/test_sound.py` hat jetzt 30 Prüfungen. Neu sind REC-Schalter, Stumm in beide Richtungen, leises Speichern,
+  `/ws/sound` (Anmeldung, Takt, L/R, Abgriff wird wieder entfernt) und der Aufbau des Pults.
+
+**📖 Doku**
+- Handbuch (🔊 Audio, mit Tabelle der Kanalzüge), Anleitung Schritt 11 in 9 Sprachen, Fehlersuche, Technik und README
+  sind ergänzt.
+- Neue Screenshots: Mischpult, Kanalzug, MASTER und Kanalzüge der Karte.
+
 ## [0.10.1] – 2026-12-02
 
 ### 🛡️ Sicherheits- und Fehlerprüfung · 🔐 Verbindungen zwischen den N8-Systemen durchgehend verschlüsselt

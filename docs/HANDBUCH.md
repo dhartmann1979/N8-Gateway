@@ -257,20 +257,33 @@ Darunter **Aufnahme** und **Wiedergabe** wählen, **Puffer** (80 ms) und **Misch
 **🎚️ Aufnahme-Kanal:** *Mono-Mix* (beide Kanäle gemittelt), *Links* oder *Rechts*. Am Orange-Pi-Codec hängt das
 Funkgerät oft nur an einem Kanal – Mono-Mix kostet dann 6 dB und mischt Rauschen dazu. **🔍 Kanal erkennen** hört 3 s
 zu (bitte sprechen oder Squelch öffnen), vergleicht links und rechts und stellt den Kanal mit dem Ton ein; die Balken
-*L* und *R* unter dem Pegel zeigen beide Seiten live. Wirkt sofort.
+die VU-Meter *L* und *R* zeigen beide Seiten live. Dieselbe Wahl steht als **L · MIX · R** oben im Kanalzug
+*Vom Funkgerät*. Wirkt sofort.
 
 ![Aufnahme-Kanal](screenshots/admin-audio-kanal.png)
 **💾 Soundkarte übernehmen** – ein Wechsel der Karte wirkt nach dem Neustart des Gateways (Hinweisbalken).
 
-**📊 Pegel live** – zwei Balken in dBFS (−60 … 0, grün bis −18, gelb bis −6, rot darüber): *Vom Funkgerät* mit
-Spitzenmarke (hält 1,5 s, rot bei Übersteuerung) und – bei eingeschalteter VOX ohne Squelch-Leitung – der
-**VOX-Schwelle** als magentafarbene Marke; *Zum Funkgerät* zeigt, was gerade ausgegeben wird. Dazu LEDs für SQL, PTT,
-Soundkarte und einen Zähler für Übersteuerungen.
+**🎚️ Mischpult** – die Audio-Seite sieht aus wie ein echtes Mischpult. Jeder Weg ist ein **Kanalzug** mit senkrechtem
+**Fader**, Skala, Wertanzeige (dB, sonst %), **VU-Meter** daneben und den Knöpfen **unter dem Regler**; unten steht der
+Name wie auf einem Klebestreifen. Von links nach rechts:
 
-![Pegel live](screenshots/admin-audio-pegel.png)
+| Kanalzug | Fader | Knöpfe unter dem Regler | VU-Meter |
+|---|---|---|---|
+| 🎙️ **Vom Funkgerät** | Aufnahme-Regler der Karte (Codec: ADC Gain, CM108: Mic) | **REC** = Aufnahme-Schalter der Karte (Codec: Mic1, CM108: Mic), oben **L · MIX · R** und 🔍 Kanal erkennen | L und R, mit VOX-Schwelle |
+| 📡 **Funk → FRN** (digital) | −20 … +20 dB im Gateway | **MUTE** (FRN hört Stille, der Durchgang bleibt) · **0 dB** | nach dem Regler |
+| 📻 **FRN → Funk** (digital) | −20 … +20 dB im Gateway | **MUTE** (PTT bleibt, der Ton ist still) · **0 dB** | vor der Karte |
+| 🔈 **Zum Funkgerät** | Wiedergabe-Regler der Karte (Codec: Line Out, CM108: Speaker) | **MUTE** = Wiedergabe-Schalter der Karte aus | Ausgang |
+| **MASTER** | – | LEDs SQL, PTT, KARTE, CLIP | groß: IN L, IN R, OUT mit Zahlen |
 
-Darunter zwei **Schnellregler** für die Karte in Betrieb: **🎙️ Aufnahme-Lautstärke** (Codec: ADC Gain, CM108: Mic) und
-**🔈 Wiedergabe-Lautstärke** (Codec: Line Out, CM108: Speaker) – wirken beim Ziehen, mit dB-Anzeige, und werden gespeichert.
+**REC** leuchtet rot, wenn die Karte aufnimmt, **MUTE** gelb, wenn der Weg stumm ist. Die **VU-Meter** laufen flüssig:
+das Gateway schickt über eine eigene Verbindung (`/ws/sound`) 25 Pegel je Sekunde, der Browser zeichnet sie mit jeder
+Bildschirmaktualisierung – schnell hoch, 24 dB/s zurück, Spitzenwert hält 1,5 s. Segmente grün bis −18 dBFS, gelb bis
+−6, rot darüber; die **CLIP**-LED über dem Meter leuchtet 2 s nach einer Übersteuerung. Fader wirken schon beim Ziehen
+und werden gespeichert; ein Doppelklick auf einen digitalen Fader stellt 0 dB.
+
+![Mischpult](screenshots/admin-audio-mischpult.png)
+
+![Kanalzug „Vom Funkgerät“](screenshots/admin-audio-kanalzug.png) ![MASTER](screenshots/admin-audio-pegel.png)
 
 **🎛️ Spektrum vom Funkgerät** – 64 Bänder von 0 bis 4 kHz (Mel-Skala, unten feiner), etwa achtmal pro Sekunde, mit
 Spitzenhaltung (1 s) und einem **Wasserfall** darunter, der die letzten Sekunden zeigt. Rot hinterlegt: unter 300 Hz
@@ -279,12 +292,13 @@ auf wenige Hz genau. So sieht man beim Auspegeln sofort, ob CTCSS durchkommt, ob
 
 ![Spektrum](screenshots/admin-audio-spektrum.png)
 
-**🎚️ Mischpult** – das Mischpult der gewählten Karte wie `alsamixer`, nur im Browser: je Regler Aufnahme-Lautstärke,
-Wiedergabe-Lautstärke, Verstärkung, die Schalter *nimmt auf* / *an* und Auswahlfelder (z. B. *Line Out Source*). Die
-für den Funkbetrieb wichtigen Regler stehen oben, alle anderen unter *Alle Regler der Karte*. 💾 an einem Regler heißt:
-wird beim Start gesetzt.
+**🎛️ Kanalzüge der Karte** – darunter alle Regler der gewählten Karte als Kanalzüge, wie `alsamixer`, nur im Browser:
+Regler mit Aufnahme- und Wiedergabe-Lautstärke bekommen zwei Fader (**REC** und **MON** = Mithören), der Aufnahme-Schalter
+wird zum **REC**-Knopf, der Wiedergabe-Schalter zu **MUTE**, reine Schalter zu **AN/AUS**, Auswahlfelder (z. B.
+*Line Out Source*) stehen oben im Zug. Die für den Funkbetrieb wichtigen Züge stehen vorne, alle anderen unter
+*Alle Kanalzüge der Karte*. 💾 im Namen heißt: wird beim Start gesetzt.
 
-![Mischpult](screenshots/admin-audio-mischpult.png)
+![Kanalzüge der Karte](screenshots/admin-audio-kanalzuege.png)
 
 - **⭐ Empfohlene Einstellung** setzt die bewährte Grundeinstellung der Kartenart, z. B. beim Orange-Pi-Codec Line Out
   81 % an, DAC 100 % an, Mic1 nimmt auf, **Mic1 als Wiedergabe aus**, Mic1 Boost niedrig, ADC Gain 57 %; bei der CM108
@@ -310,8 +324,9 @@ nochmal messen.
 Messen mit Kopfhörer oder Oszilloskop – oder **mit PTT** übers Funkgerät (nur mit bestätigter Warntafel: nie ohne
 Antenne!).
 
-**🎚️ Digitale Pegel & 🎙️ VOX** – *Pegel Funk → FRN* und *FRN → Funk* (±20 dB) sowie VOX ein/aus (**Standard: aus**),
-Schwelle, Ansprech- und Haltezeit; wirkt sofort. Dieselben VOX-Werte stehen auch unter 🎙️ VOX & Kennung.
+**🎙️ VOX** – ein/aus (**Standard: aus**), Schwelle, Ansprech- und Haltezeit; wirkt sofort. Die Schwelle steht als pinke
+Linie in den VU-Metern L/R. Dieselben Werte stehen auch unter 🎙️ VOX & Kennung. Die digitalen Pegel *Funk → FRN* und
+*FRN → Funk* sind jetzt Fader im Mischpult.
 
 ## 🎙️ VOX & Kennung
 

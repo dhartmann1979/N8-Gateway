@@ -108,6 +108,8 @@ Unter **📻 Funkgerät & Interface** übernimmt **📌 Belegung übernehmen** d
 
 Unter **🔊 Audio** die Soundkarte antippen (🍊 Orange-Pi-Codec oder 🎧 CM108) und **⭐ Empfohlene Einstellung** drücken – damit stimmen die wichtigsten Regler und der Mithör-Weg ist aus. Dann jemanden auf der Frequenz sprechen lassen und **🎯 6 s messen**: das Gateway schlägt den passenden Aufnahme-Pegel vor, **✔ Übernehmen** stellt ihn. **⏺ 5 s aufnehmen & anhören** spielt den Ton vom Funkgerät im Browser ab, **🔈 Testton ohne PTT** prüft den Ausgang. Alles wird gespeichert und beim Start wieder gesetzt. Steht noch „default“, schlägt die Seite die passende Karte vor (**✔ Diese Karte verwenden**); Ein- und Ausstecken erkennt das Gateway von selbst. **🔍 Kanal erkennen** findet heraus, ob das Funkgerät links oder rechts hängt. Das **Spektrum** zeigt beim Auspegeln, ob CTCSS (unter 300 Hz) durchkommt und wo die Sprache liegt.
 
+Die Seite ist ein **Mischpult**: Fader ziehen, **REC** unter *Vom Funkgerät* muss rot leuchten (Karte nimmt auf), **MUTE** (gelb) schaltet einen Weg stumm, die **VU-Meter** zeigen Ein- und Ausgang live.
+
 <p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
 
 ---

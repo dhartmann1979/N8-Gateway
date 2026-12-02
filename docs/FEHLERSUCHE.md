@@ -42,6 +42,9 @@ Logzeilen; gespeichert in `/tmp/n8gateway-diagnose.txt`, ohne Passwörter.
 | Mischpult: „amixer fehlt“ | Paket `alsa-utils` – System → Berechtigungen → **Korrigieren** oder `sudo apt install alsa-utils` |
 | Mischpult-Regler springen nach dem Neustart zurück | *Mischpult beim Start setzen* aus oder nichts gespeichert – **💾 Alle Regler speichern** |
 | Pegel am Codec 6 dB zu leise, Rauschen | Funkgerät hängt nur an einem Kanal – **🔍 Kanal erkennen** (oder *Aufnahme-Kanal* links/rechts) |
+| Im Mischpult leuchtet **MUTE** gelb, kein Ton | Weg ist stumm geschaltet (Funk → FRN / FRN → Funk digital, *Zum Funkgerät* = Line Out/Speaker der Karte aus) – MUTE antippen |
+| **REC** unter *Vom Funkgerät* aus, VU-Meter L/R bleiben unten | Aufnahme-Schalter der Karte aus (Codec: Mic1, CM108: Mic) – REC antippen oder **⭐ Empfohlene Einstellung** |
+| VU-Meter ruckeln | Die Seite fragt ohne WebSocket nur alle 120 ms ab – Reverse-Proxy muss `/ws/sound` als WebSocket durchreichen (wie `/ws`) |
 | Spektrum zeigt viel unter 300 Hz | CTCSS des Funkgeräts kommt durch – beim SA818 *Hochpass* an, sonst 🎚️ Klang & AGC → *Funk: Tiefen-Filter* |
 | USB-Soundkarte abgezogen und wieder eingesteckt, kein Ton | Das Gateway öffnet die gewählte Karte von selbst neu (Ereignis „🔌 Soundkarte wieder geöffnet“, spätestens nach ~10 s); bekommt sie eine andere Kartennummer, ist das egal – gewählt wird nach Namen (`CARD=Device`) |
 | Orange-Pi-Codec fehlt in der Liste | Codec im System aus: `dietpi-config` → Audio Options → Soundkarte `default` / H3-Codec einschalten, dann neu starten |

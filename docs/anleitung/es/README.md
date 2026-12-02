@@ -101,6 +101,8 @@ En **📻 Radio e interfaz**, **📌 Aplicar asignación de pines** ajusta los p
 
 En **🔊 Audio**, elige la tarjeta de sonido (🍊 códec del Orange Pi o 🎧 CM108) y pulsa **⭐ Ajuste recomendado**: los controles importantes quedan bien y la escucha de retorno se apaga. Luego deja que alguien hable en la frecuencia y pulsa **🎯 Medir 6 s**: el gateway propone el nivel de captura adecuado y **✔ Aplicar** lo ajusta. **⏺ Grabar 5 s y escuchar** reproduce el audio de la radio en el navegador, **🔈 Tono de prueba sin PTT** comprueba la salida. Todo se guarda y se vuelve a aplicar al arrancar. Si aún pone «default», la página propone la tarjeta adecuada; conectar y desconectar se detecta solo. **🔍 Detectar canal** averigua si la radio está en el canal izquierdo o derecho. El **espectro** muestra al ajustar si pasa el CTCSS (por debajo de 300 Hz) y dónde está la voz.
 
+La página es una **mesa de mezclas**: mueve los faders, **REC** bajo *Desde la radio* debe encenderse en rojo (la tarjeta graba), **MUTE** (amarillo) silencia una vía y los **vúmetros** muestran entrada y salida en directo.
+
 <p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
 
 ---

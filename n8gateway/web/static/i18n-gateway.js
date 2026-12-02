@@ -730,3 +730,11 @@ N8Kit.i18n.add({ base: 'en',
  it: {"🖼️ Examples & sizes": "🖼️ Esempi e dimensioni", "Display – examples & sizes": "Display – esempi e dimensioni", "Template (model)": "Modello", "Apply": "Applica"},
  nl: {"🖼️ Examples & sizes": "🖼️ Voorbeelden en formaten", "Display – examples & sizes": "Display – voorbeelden en formaten", "Template (model)": "Sjabloon (model)", "Apply": "Toepassen"},
  sv: {"🖼️ Examples & sizes": "🖼️ Exempel och storlekar", "Display – examples & sizes": "Display – exempel och storlekar", "Template (model)": "Mall (modell)", "Apply": "Använd"} });
+/* ---- N8 Gateway: 🎚️ Audio-Seite als Mischpult (Kanalzüge, REC/MUTE, VU-Meter) ---- */
+N8Kit.i18n.add({ base: 'de', en: {
+ "🎙️ Vom Funkgerät": "🎙️ From radio", "🔈 Zum Funkgerät": "🔈 To radio", "📡 Funk → FRN": "📡 Radio → FRN", "📻 FRN → Funk": "📻 FRN → radio",
+ "nach der Karte": "after the card", "vor der Karte": "before the card", "kein REC-Schalter": "no REC switch", "Auswahl ↑": "Choice ↑", "Schalter": "Switch",
+ "🎛️ Kanalzüge der Karte": "🎛️ Channel strips of the card", "🎙️ VOX": "🎙️ VOX", "💾 VOX speichern": "💾 Save VOX",
+ "Fader ziehen · REC und MUTE unter dem Regler · VU-Meter live": "Drag the faders · REC and MUTE below the fader · live VU meters",
+ "Aufnahme-Karte wählen": "Choose capture card", "Wiedergabe-Karte wählen": "Choose playback card", "kein Aufnahme-Regler": "no capture control", "kein Wiedergabe-Regler": "no playback control"
+} });
