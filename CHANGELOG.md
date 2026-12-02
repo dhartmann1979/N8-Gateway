@@ -2,6 +2,49 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [0.10.1] – 2026-12-02
+
+### 🛡️ Sicherheits- und Fehlerprüfung · 🔐 Verbindungen zwischen den N8-Systemen durchgehend verschlüsselt
+
+Das ganze Gateway wurde durchgesehen: Webinterface, API, Installer, Update, Keep-Alive, Absturz-Wächter und die Verbindungen zu den
+anderen N8-Systemen. Gefundenes ist behoben, dazu zwei neue Testdateien. Nichts einzustellen – einfach aktualisieren.
+
+**🛡️ Root-Helfer fassen den Datenordner nur noch mit den Rechten des Dienstes an**
+- Keep-Alive (läuft jede Minute als root), Absturz-Wächter (`crash-hook`), `update.sh` und `install.sh --fix-perms` schreiben, kürzen,
+  löschen und ändern Rechte in `/opt/n8gateway/data` jetzt nur noch als Dienstbenutzer `n8gateway` (`setpriv`, ohne PAM) und folgen dort
+  keinem Symlink mehr; Eigentümer werden nur noch mit `chown -h` gesetzt. Der Absturz-Wächter öffnet seine Dateien relativ zum Ordner und
+  mit `O_NOFOLLOW`. So kann auch ein übernommener Dienst über den Datenordner keine Systemdatei verändern.
+- Der interne Zustand des Keep-Alive (Zähler, Neustarts) liegt jetzt bei root unter `/var/lib/n8-admin/n8gateway/` statt im Datenordner;
+  der alte Stand wird einmal übernommen.
+- Neue Prüfung `tests/test_admin_symlinks.py` (legt als root einen Testbenutzer an und spielt das mit Links im Datenordner durch).
+
+**👥 Anmeldung & Benutzer**
+- Mit dem **Standard-Login** `n8schicht / n8schicht` lässt sich nur noch das **eigene** Passwort ändern – andere Konten weder ändern noch löschen.
+- Bekommt ein **anderer Benutzer** ein neues Passwort, sind seine bisherigen Anmeldungen sofort beendet (steht im 📜 Protokoll).
+- Live-Verbindung (`/ws`) und Mithören (`/ws/audio`) prüfen den `Origin` des Browsers: angemeldete Daten und Mithören gibt es nur für die
+  eigene Seite, eine fremde Seite bekommt höchstens die öffentliche Sicht.
+
+**✅ Einstellungen werden auch beim normalen Speichern und beim Import geprüft**
+- Web-Adresse nur als IP-Adresse, Ports 1–65535, Update-Quelle nur `besitzer/repository` mit gültigem Branch, Links im Link-Menü nur
+  `http(s)://` (keine `javascript:`-Links), Zahlen ohne `NaN`/`∞` (sonst stürzten Pegel und Filter ab), Listen/Objekte mit richtigem Typ,
+  Texte höchstens 4000 Zeichen. Eine falsche Web-Adresse konnte bisher verhindern, dass der Dienst wieder startet.
+- Zu große Zahlen (z. B. `1e400`) führen nicht mehr zu einem Serverfehler.
+
+**🔐 Verbindungen zwischen den N8-Systemen**
+- **News-Ticker:** das Portal wird nur noch über `https://` gefragt (http nur auf demselben Rechner).
+- **Impressum & Datenschutz** und **Ticker:** Umleitungen von `https://` auf `http://` werden abgelehnt, Zertifikat immer geprüft.
+- **Logos der verbundenen Server:** nur noch über `https://`, kein Rückfall auf `http://`, keine Umleitung auf `http://`.
+- **⚡ Push ans Portal:** ins Internet nur über `https://`; `http://` nur noch zu einem Portal im eigenen LAN (der Inhalt ist dort
+  weiterhin mit dem Sync-Schlüssel verschlüsselt).
+- Übersicht aller Verbindungen und ihres Schutzes neu in [docs/SICHERHEIT.md](docs/SICHERHEIT.md#-verbindungen-zwischen-den-n8-systemen).
+
+**📖 Doku**
+- [SICHERHEIT.md](docs/SICHERHEIT.md): neue Abschnitte Sitzungen & Protokoll, Live-Verbindung nur von der eigenen Seite, geprüfte
+  Einstellungen, Verbindungen zwischen den N8-Systemen, Root-Helfer und Datenordner – mit neuen Screenshots
+  (Benutzer, Sitzungen, Protokoll, Keep-Alive, Berechtigungen).
+- [HANDBUCH.md](docs/HANDBUCH.md): neuer Abschnitt 🛡️ Sicherheit. Anleitung (DE/EN): Hinweis zu Standard-Login und Sitzungen.
+- `node tests/screenshots.js security` erzeugt die Screenshots der Sicherheits-Seiten.
+
 ## [0.10.0] – 2026-12-01
 
 ### 📰 News-Ticker des Portals · ⚖️ Impressum & Datenschutz vom Portal übernehmen · ⚡ Widget im Portal live per Push

@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -34,10 +35,22 @@ STALE = 3600                     # so lange bleibt die letzte Antwort stehen, we
 OFF: Dict[str, Any] = {"enabled": False, "title": "", "portal": "", "items": []}
 
 
+class _NoDowngrade(urllib.request.HTTPRedirectHandler):
+    """Weiterleitungen nur https → https: eine verschlüsselte Abfrage darf nie auf http umgelenkt werden."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001, ANN201
+        if urllib.parse.urlsplit(req.full_url).scheme == "https" and urllib.parse.urlsplit(newurl).scheme != "https":
+            raise urllib.error.HTTPError(newurl, code, "Weiterleitung auf unverschlüsseltes http abgelehnt", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_NoDowngrade, urllib.request.HTTPSHandler(context=ssl.create_default_context()))
+
+
 def _http_fetch(url: str, headers: Dict[str, str]):
     req = urllib.request.Request(url, headers={"User-Agent": "N8-Ticker/" + VERSION, "Accept": "application/json", **headers})
     try:
-        with urllib.request.urlopen(req, timeout=8) as r:          # noqa: S310 – nur http(s), siehe _url()
+        with _OPENER.open(req, timeout=8) as r:          # noqa: S310 – nur http(s), siehe _url()
             return r.status, {k.lower(): v for k, v in r.headers.items()}, r.read(MAX_BYTES + 1)
     except urllib.error.HTTPError as e:
         if e.code == 304:
@@ -49,6 +62,13 @@ def _url(u: Any) -> str:
     u = str(u or "").strip()
     p = urllib.parse.urlparse(u)
     return u if p.scheme in ("http", "https") and p.netloc else ""
+
+
+def _portal_url(u: Any) -> str:
+    """Adresse des Portals: nur https:// (verschlüsselt, Zertifikat geprüft) – http nur für diesen Rechner (Tests)."""
+    u = _url(u)
+    p = urllib.parse.urlparse(u)
+    return u if u and (p.scheme == "https" or p.hostname in ("localhost", "127.0.0.1", "::1")) else ""
 
 
 def _s(v: Any, n: int = 200) -> str:
@@ -90,7 +110,7 @@ class N8Ticker:
         self.error = ""
 
     def source(self) -> str:
-        base = _url(str(self._portal() or DEFAULT_PORTAL).rstrip("/")) or DEFAULT_PORTAL
+        base = _portal_url(str(self._portal() or DEFAULT_PORTAL).rstrip("/")) or DEFAULT_PORTAL
         return base.rstrip("/") + PATH
 
     def get(self, now: Optional[float] = None) -> Dict[str, Any]:

@@ -42,6 +42,8 @@ The installer first checks the **network** (using dietpi-config if needed), enab
 <p align="center"><img src="../../screenshots/anmeldung.png" alt="Log in and set a password" width="60%"></p>
 
 Top right **🔐 Log in** with **n8schicht / n8schicht**. The web interface asks for your own password right away (at least 8 characters).
+Until then nothing else is possible in the admin area – not even other accounts. Add more admins afterwards under
+*👥 Users & access*; *🔑 Sessions* lists every login and ends any of them at once.
 
 ## 3. Confirm the warning sign
 

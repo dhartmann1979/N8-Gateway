@@ -40,6 +40,7 @@ Klartext angezeigt (Feld leer lassen = unverändert).
 - [⚖️ Impressum & Datenschutz](#️-impressum--datenschutz)
 - [🔐 DB-Crypt](#-db-crypt)
 - [🔌 Ports · 🔒 Domains & HTTPS](#-ports)
+- [🛡️ Sicherheit](#️-sicherheit)
 - [Live-Ansicht](#live-ansicht)
 
 ## ⚠️ Warntafel: nie ohne Antenne senden
@@ -686,6 +687,18 @@ Voraussetzungen und Hinweise:
 * Technisch: root-Helfer `/opt/n8gateway/n8g-certs.sh` (`status`, `deps`, `add`, `ports`, `renew`, `remove`) über sudo – er prüft Domain,
   E-Mail und alle Ports selbst, schreibt nur `/etc/nginx/sites-available/n8gateway-<domain>`, prüft mit `nginx -t` und stellt bei Fehlern den alten
   Stand wieder her. Siehe [SICHERHEIT.md](SICHERHEIT.md#reverse-proxy-davor-empfohlen).
+
+## 🛡️ Sicherheit
+
+Anmeldung, Sitzungen, Schutz vor Brute-Force, verschlüsselte Verbindungen zu den anderen N8-Systemen und die abgesicherten Root-Helfer
+sind in [SICHERHEIT.md](SICHERHEIT.md) beschrieben. Kurz:
+
+- Mit dem Standard-Login `n8schicht / n8schicht` geht nur eins: das **eigene** Passwort ändern.
+- Ein neues Passwort für einen anderen Benutzer beendet dessen Anmeldungen sofort (*👥 Benutzer & Zugang → 🔑 Sitzungen*).
+- Portal-Feed, Push, Impressum-Abgleich, News-Ticker und Logos laufen verschlüsselt (Sync-Schlüssel bzw. `https://`).
+- Die Root-Helfer (Keep-Alive, Absturz-Wächter, Update) fassen den Datenordner nur mit den Rechten des Dienstes an.
+
+<img src="screenshots/admin-sitzungen.png" alt="Sitzungen" width="100%">
 
 ## 🎨 Aussehen
 Dieselbe Farbtechnik (**N8 Theme 2**) wie HBlink4-FreeRadioID, adn-frn-server und N8-HotSpot: sieben Farbprofile (N8 Night, Ocean, Aurora, Ember, Violet, Graphite, Daylight), jede Farbe einzeln (Akzent, Akzent 2, Hintergrund, drei Leuchtfarben, Text, Kartentönung), dazu Hintergrundleuchten, Kartenhelligkeit, Rundung und Glasunschärfe. Die ganze Seite zeigt Änderungen sofort; **💾 Aussehen speichern** übernimmt sie (gespeichert in der Datenbank, Abschnitt `general.theme`), **↺ N8-Standard** setzt zurück. Wer in einem anderen N8-Dashboard schon ein Farbschema hat, stellt hier dieselben Werte ein – dann sehen alle Seiten gleich aus.

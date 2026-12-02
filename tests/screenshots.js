@@ -6,6 +6,7 @@
  *   N8G_DEMO_SETUP=1 N8G_DEMO_ANT=1 python3 tests/demo_server.py &   → frisch installiert (Assistent, Warntafel)
  *   node tests/screenshots.js setup
  *   node tests/screenshots.js audio                      → nur die 🔊 Audio-Seite (Mischpult, Pegel, Einpegeln)
+ *   node tests/screenshots.js security                   → nur Benutzer, Sitzungen, Protokoll, Keep-Alive, Berechtigungen (docs/SICHERHEIT.md)
  *   node tests/screenshots.js display                    → nur die 🖥️ Display-Seiten (Hardware, Stil, Beispiele, Zeichen-LCD)
  *   (Beispielbilder aller Display-Vorlagen: python3 tools/display_examples.py)
  *
@@ -74,6 +75,13 @@ async function shot(ctx, file, url, png) {   // Display-Vorschau direkt als Bild
     const kb = await page.$('#snd_ch'); if (kb) { const f = await kb.evaluateHandle(e => e.closest('.form')); await f.asElement().evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 200)); await sleep(300); await f.asElement().screenshot({ path: path.join(OUT, 'admin-audio-kanal.png') }); }
     await waitLive(page, 'Funk');
     const m = await page.$('.snd-meters'); if (m) { await m.evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 300)); await sleep(300); } if (m) await m.screenshot({ path: path.join(OUT, 'admin-audio-pegel.png') });
+    await b.close(); return;
+  }
+  if (MODE === 'security') {
+    await login(page);
+    await page.click('button[data-tab=admin]'); await sleep(1200);
+    for (const [s, f] of [['users', 'admin-benutzer'], ['sessions', 'admin-sitzungen'], ['audit', 'admin-protokoll'],
+                          ['sys-keepalive', 'admin-keepalive'], ['sys-perms', 'admin-berechtigungen']]) await admin(page, s, f + '.png');
     await b.close(); return;
   }
   if (MODE === 'display') {
