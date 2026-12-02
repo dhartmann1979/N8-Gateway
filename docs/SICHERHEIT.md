@@ -65,7 +65,32 @@ Jeder angemeldete Benutzer – **auch der Superadmin** – ändert sein Passwort
   neues Backup machen.
 
 
-Solange der Standard-Login `n8schicht / n8schicht` gilt, sind alle Admin-Änderungen gesperrt – außer dem Ändern des Passworts unter *Admin → Benutzer & Zugang*. Mithören läuft über einen eigenen WebSocket, der nur angemeldete Admins annimmt.
+Solange der Standard-Login `n8schicht / n8schicht` gilt, sind alle Admin-Änderungen gesperrt – außer dem Ändern des **eigenen** Passworts
+(Benutzermenü → 🔑 Passwort ändern). Andere Konten lassen sich mit dem Standard-Login weder ändern noch löschen. Mithören läuft über einen
+eigenen WebSocket, der nur angemeldete Admins annimmt – und nur von der eigenen Seite (siehe unten).
+
+<p align="center"><img src="screenshots/admin-benutzer.png" alt="Benutzer & Zugang" width="80%"></p>
+
+### 👥 Sitzungen und Protokoll
+
+- Setzt ein Admin einem **anderen** Benutzer ein neues Passwort, sind dessen bisherige Anmeldungen sofort ungültig (im 📜 Protokoll:
+  „… – N Anmeldung(en) beendet“). Gesperrte und gelöschte Konten verlieren ihre Anmeldungen ebenfalls sofort.
+- *Benutzer & Zugang → 🔑 Sitzungen* zeigt alle Anmeldungen mit IP, Browser und Ablauf; **Abmelden** beendet eine sofort.
+
+<p align="center"><img src="screenshots/admin-sitzungen.png" alt="Sitzungen" width="80%"></p>
+<p align="center"><img src="screenshots/admin-protokoll.png" alt="Protokoll" width="80%"></p>
+
+### 🔌 Live-Verbindung nur von der eigenen Seite
+
+Die Live-Verbindung (`/ws`) und das Mithören (`/ws/audio`) prüfen den `Origin` des Browsers: er muss zum aufgerufenen Rechnernamen passen
+(Port egal, damit es hinter nginx funktioniert). Eine fremde Webseite bekommt über `/ws` höchstens die öffentliche Sicht ohne IPs und
+Ports, Mithören wird abgelehnt.
+
+### ✅ Einstellungen werden geprüft
+
+Auch beim Speichern über die normalen Einstellungen und beim **Import** einer Konfiguration prüft der Server: Web-Adresse nur als
+IP-Adresse, Ports 1–65535, Update-Quelle nur als `besitzer/repository` und gültiger Branch, Links im Link-Menü nur mit `http(s)://`,
+Zahlen ohne `NaN`/`∞`, lange Texte gekürzt. Ungültige Werte werden verworfen, der alte Wert bleibt.
 
 
 
@@ -93,6 +118,33 @@ Die IP-Adresse kommt immer aus der Verbindung selbst. Den Header `X-Forwarded-Fo
 (`127.0.0.1`, also vom Reverse-Proxy) an – ein Angreifer kann sich damit keine neue Adresse ausdenken, um die Sperren zu umgehen.
 Statische Dateien (`/static/…`) und die Let's-Encrypt-Prüfung zählen nicht mit.
 
+## 🔐 Verbindungen zwischen den N8-Systemen
+
+Alles, was N8 Gateway mit anderen N8-Systemen austauscht, ist verschlüsselt:
+
+| Verbindung | Richtung | Schutz |
+|---|---|---|
+| Portal-Feed (`POST /api/n8/feed`) | Portal → Gateway, nur aus dem LAN | Ende-zu-Ende verschlüsselt mit dem Sync-Schlüssel (N8PF1: scrypt, Schlüsselstrom, HMAC-SHA-256), jede Anfrage nur einmal und höchstens 5 min alt |
+| ⚡ Push ans Portal | Gateway → Portal | wie oben verschlüsselt; ins Internet **nur über `https://`**, `http://` nur zu einem Portal im eigenen LAN |
+| ⚖️ Impressum & Datenschutz vom Portal | Gateway → Portal | nur `https://` mit geprüftem Zertifikat, Umleitungen auf `http://` werden abgelehnt |
+| 📰 News-Ticker | Gateway → Portal | nur `https://` mit geprüftem Zertifikat, keine Umleitung auf `http://` |
+| 🔗 Logos der verbundenen Server | Gateway → FRN-Server | nur `https://` (kein Rückfall mehr auf `http://`) |
+| Updates | Gateway → GitHub | `https://` (git und raw.githubusercontent.com) |
+
+Nicht verschlüsselbar sind das **FRN-Protokoll** selbst (TCP wie bei jedem FRN-Client, vom FRN-Server vorgegeben) und das öffentliche
+FRN-Fehlerprotokoll von freeradionetwork.de (nur `http://` angeboten) – über beide laufen keine Daten anderer N8-Systeme.
+
+## 🛡️ Root-Helfer und Datenordner
+
+Der Dienst läuft als eigener Benutzer `n8gateway` ohne Login-Shell; ihm gehört nur `/opt/n8gateway/data`. Die Helfer, die als root laufen
+(Keep-Alive jede Minute, Absturz-Wächter, `update.sh`, `install.sh --fix-perms`), schreiben, kürzen, löschen und ändern Rechte im
+Datenordner **nur mit den Rechten des Dienstbenutzers** (`setpriv`) und folgen dort **keinem Symlink**; Eigentümer setzen sie nur mit
+`chown -h`. Der interne Zustand des Keep-Alive liegt bei root unter `/var/lib/n8-admin/n8gateway/`. So kann selbst ein übernommener
+Dienst über den Datenordner keine Systemdatei verändern.
+
+<p align="center"><img src="screenshots/admin-keepalive.png" alt="Keep-Alive" width="80%"></p>
+<p align="center"><img src="screenshots/admin-berechtigungen.png" alt="Berechtigungen & sudo" width="80%"></p>
+
 ## Ohne Anmeldung keine IPs und Ports
 
 Die Live-Seite ist öffentlich – Serveradressen, IP-Adressen und Ports aber nicht. Für Besucher ohne Anmeldung entfernt N8 Gateway sie aus
@@ -106,6 +158,40 @@ allem, was die Seite lädt (`/api/state`, `/api/events`, `/api/lastheard`, `/api
 * Auch der Servername im Kopf wird so bereinigt, falls dort eine IP oder ein Port steht.
 
 Angemeldete Admins sehen alles; nach dem An- oder Abmelden baut die Seite die Live-Verbindung neu auf.
+
+## 🔒 Verbindungen zwischen den N8-Systemen (Stand 12/2026)
+
+![Verbindungen zwischen den N8-Systemen](screenshots/n8-verbindungen.png)
+
+Alles, was die N8-Systeme untereinander austauschen, läuft verschlüsselt. Ein Überblick:
+
+| Verbindung | Schutz |
+|---|---|
+| **Portal ↔ HBlink4 / Crosslink / Hotspot / Gateway** (Widgets, Live-Push, Link-Liste) | Ende-zu-Ende verschlüsselt und signiert mit dem Sync-Schlüssel des Widgets (scrypt, HMAC-SHA-256, Schutz gegen Wiederholung, höchstens 5 Minuten alt) – zusätzlich zu HTTPS. Der Schlüssel selbst wird nie übertragen. |
+| **Master ↔ Backup** (Abgleich, Übergabe, Standby) | Ende-zu-Ende verschlüsselt und signiert mit dem gemeinsamen Sync-Schlüssel – zusätzlich zu HTTPS. |
+| **Impressum & Datenschutz vom Portal** (N8 Legal) | über HTTPS mit Zertifikatsprüfung. |
+| **News-Ticker des Portals** (N8 Ticker) | über HTTPS mit Zertifikatsprüfung. |
+| **Master/Backup-Erkennung** (Crosslink, Gateway) | Abfrage beim FRN-Server über HTTPS mit Zertifikatsprüfung. Unverschlüsseltes `http://` nur noch, wenn der Server im Heimnetz oder auf demselben Rechner steht. |
+| **Updates** (N8 Admin-Kit, N8-Client, N8-WalkiTalki) | über HTTPS mit Zertifikatsprüfung von GitHub. |
+
+Bewusst **nicht** verschlüsselt ist nur, was ein fremdes Protokoll vorgibt: das **FRN-Protokoll** selbst (Java-FRN-Server und alle
+FRN-Clients) und das **HomeBrew/MMDVM-Protokoll** der DMR-Repeater und Hotspots. Daran lässt sich auf unserer Seite nichts ändern,
+ohne dass bestehende Geräte nicht mehr verbinden.
+
+## 🧹 Datenbank-Pflege einmal pro Woche (N8 DB-Wartung 1.1)
+
+Jedes N8-System mit SQLite pflegt seine Datenbank **jede Woche automatisch** – in der Nacht von Samstag auf Sonntag um 04:00:
+
+1. **Prüfen** (`PRAGMA quick_check`) – eine beschädigte Datenbank wird nie verkleinert, der Befund steht im Protokoll.
+2. **Verkleinern** – beim ersten Mal ein vollständiges `VACUUM` (nur mit genug freiem Platz) und Umstellung auf `auto_vacuum = INCREMENTAL`,
+   danach gibt `incremental_vacuum` jede Woche den freien Platz zurück.
+3. **Optimieren** – `ANALYZE` und `PRAGMA optimize`.
+4. **Aufräumen** – die `-wal`-Datei wird geleert (`wal_checkpoint(TRUNCATE)`).
+
+War das Gerät zur geplanten Zeit aus, holt es die Pflege nach spätestens 8 Tagen nach. Das Ergebnis (Größe vorher/nachher, Dauer, Fehler)
+steht in `dbmaint.json` im Datenordner und im Dienstprotokoll (`journalctl -u <Dienst> | grep "database maintenance"`).
+
+N8 Gateway: gepflegt wird die Datenbank im Datenordner – auch verschlüsselt mit N8 DB-Crypt, über die bestehende Verbindung.
 
 ## Reverse-Proxy davor (empfohlen)
 

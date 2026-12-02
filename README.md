@@ -51,7 +51,7 @@ Platine wählen, WLAN und Passwort eintragen, Image bauen, Karte schreiben – f
 | 🖥️ **Display** | **0,91″ bis 10,1″**: **I2C-Zeichen-LCD** 16×2/20×4 (HD44780 + PCF8574), **I2C-/SPI-OLED** (SSD1306, SH1106, SH1107, SSD1309, SSD1327, SSD1322, SSD1331, SSD1351 …), **SPI-TFT** (ST7735, ST7789, ILI9341, ILI9486/9488) und **große Displays über HDMI, DSI oder SPI-Kerneltreiber** (Framebuffer bis 1920×1080) – 34 fertige Vorlagen, eigene Kategorie **„Display“** mit Hardware, **Stil & Optik** (Live-Vorschau) und **Beispiele & Größen**. [Mehr …](docs/DISPLAY.md) |
 | 🧭 **Einrichtung im Browser** | Der Shell-Installer bringt nur das Nötigste auf die Platine (Netzwerk, UART/I2C/SPI, Dienst). Danach führt ein **Assistent im Webinterface** durch Funkmodul, Band, Kanal, Anschluss und FRN-Zugang |
 | 🔀 **Routing** | FRN → Funk und Funk → FRN einzeln schaltbar, Sperrzeit gegen Echo, Sende-Höchstdauer, Quittungston, Kennung in CW |
-| 🔊 **Audio im Browser** | Soundkarte wählen (CM108, Orange-Pi-Codec, Raspberry Pi), **Mischpult der Karte Regler für Regler** mit Empfehlung je Kartenart und Warnungen (Mithör-Schleife!), **Pegel live** mit Spitze, **Einpegeln** mit Vorschlag, Aufnahme-Test im Browser, Testton mit/ohne PTT, VOX – gespeichert und beim Start gesetzt |
+| 🔊 **Audio im Browser** | Soundkarte wählen (CM108, Orange-Pi-Codec, Raspberry Pi), **Mischpult mit Kanalzügen** – Fader, **REC** und **MUTE** unter dem Regler, **flüssige VU-Meter** für Ein- und Ausgang, MASTER – mit Empfehlung je Kartenart und Warnungen (Mithör-Schleife!), **Einpegeln** mit Vorschlag, Aufnahme-Test im Browser, Testton mit/ohne PTT, VOX – gespeichert und beim Start gesetzt |
 | 🎚️ **Klang & AGC** | AGC und Limiter je Richtung, FRN-Ton aufbereitet, CTCSS-Reste vom Funkgerät gefiltert – wirkt sofort |
 | 🔐 **N8 DB-Crypt** | Datenbank mit SQLCipher (AES-256) verschlüsselt – Schlüssel aus einem Salt, das nur du kennst; Assistent im Webinterface oder schon im Installer |
 | 💾 **Backup** | vollständig verschlüsselte Sicherung (Schlüssel: Superadmin-Passwort), Wiederherstellen im Webinterface, per CLI oder im Installer |
@@ -103,6 +103,11 @@ sudo ./install.sh
 | Orange Pi Zero / Zero LTS (H2+/H3) – Belegung der [VoltNode](https://github.com/dhartmann1979/VoltNode) (PTT Pin 12, COS Pin 26) | 26 Pin | `/dev/ttyS1` (UART1, Pin 8/10) | I2C-0 (Pin 3/5) | SPI-1 (Pin 19/21/23/24) |
 | Orange Pi Zero 2 / Zero 3 (H616/H618) | 26 Pin | `/dev/ttyS5` (UART5, Pin 8/10) | I2C-3 (Pin 3/5) | SPI-1 |
 | ASUS Tinker Board / S (RK3288) | 40 Pin | `/dev/ttyS1` (UART1, Pin 8/10) | I2C-1 (Pin 3/5) | SPI-2 (Pin 19/21/23/24) |
+| NanoPi NEO (H3) / NEO2 / NEO2 Black (H5) – Ton über den eingebauten Codec (Audio-Leiste) | 24 Pin | `/dev/ttyS1` (UART1, Pin 8/10) | I2C-0 (Pin 3/5) | SPI-0 (Pin 19/21/23/24) |
+| Radxa ROCK Pi S (RK3308) – Ton über den eingebauten Codec (Header 2) | 2 × 26 Pin | `/dev/ttyS3` (UART3, Header 2 Pin 39/40) | I2C-1 (Pin 3/5) | SPI-2 (Pin 19/21/23/24) |
+
+Wie SA818, Ton und Display an jeder dieser Platinen angeschlossen werden, zeigt der
+[Image-Builder](docs/IMAGE.md#3-schritt-für-schritt) im Schritt **Verdrahtung** als Schaltplan (auch als Bild speicherbar).
 
 **VoltNode** (SA818-Aufsatz für den Orange Pi Zero): PTT an Pin 12 (PA7), Squelch an Pin 26 (PA10) – als Vorbelegung im
 Image-Builder und im Installer (`N8G_PRESET=voltnode`).
@@ -139,7 +144,7 @@ Die vollständige Pinbelegung jeder Platine steht im Webinterface unter **📻 F
 | <img src="docs/screenshots/admin-funkgeraet.png" width="440" alt="Funkgerät & Interface"> | <img src="docs/screenshots/banner-antenne-assistent.png" width="440" alt="Warntafel"> |
 | **📻 Funkgerät & Interface** – PTT, Squelch, Pinbelegung | **⚠️ Warntafel** – nie ohne Antenne senden |
 | <img src="docs/screenshots/admin-audio-mischpult.png" width="440" alt="Audio – Mischpult"> | <img src="docs/screenshots/admin-audio-einpegeln.png" width="440" alt="Audio – Einpegeln"> |
-| **🔊 Audio – Mischpult** der Soundkarte im Browser, mit Empfehlung je Kartenart | **🎯 Einpegeln** mit Vorschlag für den Aufnahme-Regler |
+| **🎚️ Audio – Mischpult** mit Kanalzügen, REC/MUTE und VU-Metern | **🎯 Einpegeln** mit Vorschlag für den Aufnahme-Regler |
 
 ## Lizenz
 

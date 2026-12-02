@@ -16,6 +16,8 @@ import logging
 import re
 import ssl
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 from pathlib import Path
@@ -72,9 +74,21 @@ class _Links(HTMLParser):
         self.icons.append((size, a["href"]))
 
 
+class _NoDowngrade(urllib.request.HTTPRedirectHandler):
+    """Weiterleitungen nur https → https: eine verschlüsselte Abfrage darf nie auf http umgelenkt werden."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001, ANN201
+        if urllib.parse.urlsplit(req.full_url).scheme == "https" and urllib.parse.urlsplit(newurl).scheme != "https":
+            raise urllib.error.HTTPError(newurl, code, "Weiterleitung auf unverschlüsseltes http abgelehnt", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_NoDowngrade, urllib.request.HTTPSHandler(context=ssl.create_default_context()))
+
+
 def _get(url: str, limit: int = MAX) -> Tuple[bytes, str]:
     req = urllib.request.Request(url, headers={"User-Agent": "N8Gateway (net icon)", "Accept": "image/*,text/html;q=0.8"})
-    with urllib.request.urlopen(req, timeout=TIMEOUT, context=ssl.create_default_context()) as r:
+    with _OPENER.open(req, timeout=TIMEOUT) as r:
         return r.read(limit + 1), r.geturl()
 
 
@@ -83,7 +97,7 @@ def fetch(host: str) -> Optional[Tuple[bytes, str]]:
     host = HOST_MAP.get(host, host)
     if not re.fullmatch(r"[A-Za-z0-9.\-]+", host or "") or re.fullmatch(r"[\d.]+", host) or host == "localhost":
         return None                              # keine IP-Adressen und nichts Lokales
-    for scheme in ("https", "http"):
+    for scheme in ("https",):                    # nur verschlüsselt (Zertifikat geprüft) – kein Rückfall auf http
         base = f"{scheme}://{host}/"
         cands: list[str] = []
         try:
@@ -95,7 +109,7 @@ def fetch(host: str) -> Optional[Tuple[bytes, str]]:
             pass
         cands += [urljoin(base, x) for x in PATHS]
         for u in dict.fromkeys(cands):
-            if urlparse(u).scheme not in ("http", "https"):
+            if urlparse(u).scheme != "https":      # auch Verweise der Seite nur über https
                 continue
             try:
                 b, _ = _get(u)

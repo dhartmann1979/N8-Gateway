@@ -26,6 +26,10 @@ N8 Gateway relie une radio ou un module SA818 à un salon FRN. Ce guide vous acc
 
 <p align="center"><img src="../../screenshots/image-builder/en-platine.png" alt="N8 Gateway Image-Builder" width="80%"></p>
 
+**Nouveau en 1.0.0 :** à l’étape **Wiring** (câblage), le builder affiche pour chaque carte un schéma de raccordement du SA818, de l’audio et de l’écran – aussi en image à imprimer.
+
+<p align="center"><img src="../../screenshots/image-builder/en-verdrahtung.png" alt="N8 Gateway Image-Builder – Verdrahtung" width="80%"></p>
+
 **À la main :** Copiez DietPi sur la carte SD, terminez la configuration initiale et installez `git`. Ensuite :
 
 ```bash
@@ -100,6 +104,8 @@ Sous **📻 Radio et interface**, **📌 Appliquer le brochage** règle les broc
 <p align="center"><img src="../../screenshots/admin-audio.png" alt="Audio" width="90%"></p>
 
 Dans **🔊 Audio**, choisis la carte son (🍊 codec de l’Orange Pi ou 🎧 CM108) et appuie sur **⭐ Réglage recommandé** : les réglages importants sont corrects et l’écoute de retour est coupée. Fais ensuite parler quelqu’un sur la fréquence et appuie sur **🎯 Mesurer 6 s** : la passerelle propose le bon niveau d’enregistrement, **✔ Appliquer** le règle. **⏺ Enregistrer 5 s et écouter** joue le son de la radio dans le navigateur, **🔈 Tonalité de test sans PTT** vérifie la sortie. Tout est enregistré et réappliqué au démarrage. S’il reste « default », la page propose la bonne carte ; le branchement et le débranchement sont détectés automatiquement. **🔍 Détecter le canal** trouve si la radio est sur le canal gauche ou droit. Le **spectre** montre pendant le réglage si le CTCSS (sous 300 Hz) passe et où se trouve la voix.
+
+La page est une **table de mixage** : déplacez les faders, **REC** sous *Depuis la radio* doit s’allumer en rouge (la carte enregistre), **MUTE** (jaune) coupe une voie et les **VU-mètres** montrent l’entrée et la sortie en direct.
 
 <p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
 

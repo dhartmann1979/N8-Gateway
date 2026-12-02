@@ -1,4 +1,4 @@
-# 🆘 Notzugang vom Portal (seit 0.12.0)
+# 🆘 Notzugang vom Portal (seit 1.2.0)
 
 Ein **Admin-Zugang für den Notfall**: Sind die eigenen Konten von N8 Gateway kaputt, vergessen oder gesperrt, kommt ein Admin trotzdem
 hinein – mit dem Notzugang, den das **N8-Portal** (adn-frn-server, 🔐 Admin → 👥 Benutzer & Zugang → 🆘 Notzugang) festlegt und an

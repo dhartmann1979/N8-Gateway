@@ -31,6 +31,9 @@ jobs:
       matrix:
         include:
           - { board: opi-zero, extra: "--preset voltnode --wifi-ssid N8-Test --wifi-key testtest1" }
+          - { board: nanopi-neo, extra: "" }
+          - { board: nanopi-neo2, extra: "--variant nanopi-neo2-black" }
+          - { board: rockpi-s, extra: "--wifi-ssid N8-Test --wifi-key testtest1" }
           - { board: opi-zero2, extra: "" }
           - { board: opi-zero3, extra: "--wifi-ssid N8-Test --wifi-key testtest1" }
           - { board: rpi, extra: "--variant rpi234 --wifi-ssid N8-Test --wifi-key testtest1" }

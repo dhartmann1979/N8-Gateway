@@ -436,6 +436,21 @@ def warnings(kind: str, ctls: list[dict]) -> list[str]:
     return w
 
 
+def capture_switch(ctls: list[dict], kind: str) -> dict | None:
+    """Der Aufnahme-Schalter für den Ton vom Funkgerät – im Mischpult der REC-Knopf unter dem Eingangs-Fader
+    (CM108: Mic, Codec: Mic1, sonst der Aufnahme-Regler selbst oder der erste mit Aufnahme-Schalter)."""
+    pref = {"cm108": ["Mic,0", "Capture,0"], "usb": ["Mic,0", "Capture,0"], "h3codec": ["Mic1,0", "Line In,0"]}.get(kind, [])
+    by = {c["id"]: c for c in ctls}
+    for cid in pref:
+        c = by.get(cid)
+        if c and c.get("cswitch") is not None:
+            return c
+    cap = capture_main(ctls, kind)
+    if cap and cap.get("cswitch") is not None:
+        return cap
+    return next((c for c in ctls if c.get("cswitch") is not None and (c.get("cvol") or c.get("pvol"))), None)
+
+
 def playback_main(ctls: list[dict], kind: str) -> dict | None:
     """Der Regler für die Lautstärke zum Funkgerät (CM108: Speaker, Codec: Line Out, Raspberry Pi: PCM)."""
     pref = {"cm108": ["Speaker,0", "PCM,0"], "usb": ["Speaker,0", "PCM,0", "Headphone,0"], "h3codec": ["Line Out,0", "DAC,0"],

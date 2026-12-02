@@ -1,79 +1,16 @@
-// Stiftleisten-Darstellung und Anschlusstabelle für das SA818 (Daten aus image/boards.json).
+// Stiftleisten-Darstellung (Daten aus image/boards.json): ungerade Pins links, gerade rechts, farbig nach Verwendung.
 import 'package:material_ui/material_ui.dart';
 
 import '../core/boards.dart';
 import 'state.dart';
 import 'theme.dart';
+import 'wiring_view.dart';
 
-Color? useColor(String? use) => switch (use) { 'uart' => N8.accent, 'ptt' => N8.moon2, 'sql' => N8.pink, _ => null };
+Color? useColor(String? use) => use == null ? null : wireColor(use);
 
-int headerPins(Board b) => b.pins.any((p) => p.pin > 26) ? 40 : 26;
+const _powerCol = Color(0xFFB0303A);
+const _gndCol = Color(0xFF1C1C1C);
 
-class WiringTable extends StatelessWidget {
-  const WiringTable({super.key, required this.board});
-  final Board board;
-
-  @override
-  Widget build(BuildContext context) {
-    AppScope.watch(context);
-    final t = app.t;
-    PinInfo? pin(String use, [int n = 0]) {
-      final l = board.pins.where((p) => p.use == use).toList();
-      return l.length > n ? l[n] : null;
-    }
-
-    final tx = pin('uart', 0), rx = pin('uart', 1), ptt = pin('ptt'), sql = pin('sql');
-    String clean(String s) => s.split('·').first.trim();
-    final rows = <(String, String, String, Color?)>[
-      if (tx != null) ('SA818 RXD', 'Pin ${tx.pin}', '${clean(tx.name)} · UART TX', N8.accent),
-      if (rx != null) ('SA818 TXD', 'Pin ${rx.pin}', '${clean(rx.name)} · UART RX', N8.accent),
-      if (ptt != null) ('SA818 PTT', 'Pin ${ptt.pin}', '${clean(ptt.name)} · ${t('Sendetaste', 'push to talk')}', N8.moon2),
-      if (sql != null) ('SA818 SQ', 'Pin ${sql.pin}', '${clean(sql.name)} · ${t('Squelch / Träger', 'squelch / carrier')}', N8.pink),
-      ('GND', board.isRpi || board.id == 'tinker' ? 'Pin 6' : 'Pin 6 / 9 / 14', t('Masse – immer verbinden', 'ground – always connect'), null),
-      (
-        t('Ton', 'Audio'),
-        board.id == 'opi-zero' ? t('Mic / Line-Out', 'mic / line out') : 'USB',
-        board.id == 'opi-zero'
-            ? t('analoger Ein-/Ausgang (13-Pin-Leiste) – oder USB-Soundkarte (CM108)', 'analog in/out (13-pin header) – or USB sound card (CM108)')
-            : t('USB-Soundkarte (CM108) für Mikrofon- und Lautsprecherleitung', 'USB sound card (CM108) for mic and speaker lines'),
-        null
-      ),
-    ];
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Table(
-        columnWidths: const {0: IntrinsicColumnWidth(), 1: IntrinsicColumnWidth(), 2: FlexColumnWidth()},
-        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-        children: [
-          for (final r in rows)
-            TableRow(children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 7),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: r.$4 ?? N8.muted)),
-                  const SizedBox(width: 8),
-                  Text(r.$1, style: const TextStyle(fontWeight: FontWeight.w700)),
-                ]),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Text(r.$2, style: mono.copyWith(color: r.$4 ?? N8.text, fontWeight: FontWeight.w700)),
-              ),
-              Text(r.$3, style: const TextStyle(color: N8.muted)),
-            ]),
-        ],
-      ),
-      const SizedBox(height: 12),
-      Text(
-          t('TX der Platine geht an RXD des Moduls und umgekehrt (über Kreuz). Logikpegel 3,3 V. '
-              'PTT und Squelch lassen sich später in der Weboberfläche auf andere Pins legen.',
-              'The board\'s TX goes to the module\'s RXD and vice versa (crossed). 3.3 V logic. '
-              'PTT and squelch can be moved to other pins later in the web interface.'),
-          style: const TextStyle(fontSize: 13, height: 1.4)),
-    ]);
-  }
-}
-
-/// Stiftleiste als Tabelle wie auf den üblichen Pinout-Bildern: ungerade Pins links, gerade rechts
 class HeaderDiagram extends StatelessWidget {
   const HeaderDiagram({super.key, required this.board});
   final Board board;
@@ -81,25 +18,27 @@ class HeaderDiagram extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     AppScope.watch(context);
-    final n = headerPins(board);
-    final byPin = {for (final p in board.pins) p.pin: p};
-    String name(int pin) => byPin[pin]?.name ?? _default(pin, n);
+    final b = board;
+    final parts = b.headers.isNotEmpty ? b.headers : [HeaderPart(1, b.headerSize, '')];
+    final byPin = {for (final p in b.pins) p.pin: p};
+
     Widget dot(int pin) {
       final c = useColor(byPin[pin]?.use);
-      final nm = name(pin);
-      final power = nm.contains('V') && nm.length < 7;
+      final nm = b.pinName(pin);
+      final power = nm == '3,3 V' || nm == '5 V';
       final gnd = nm == 'GND';
       return Tooltip(
         message: 'Pin $pin: $nm',
         child: Container(
-          width: 26,
-          height: 26,
+          width: 28,
+          height: 28,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            shape: pin == 1 ? BoxShape.rectangle : BoxShape.circle,
-            borderRadius: pin == 1 ? BorderRadius.circular(4) : null,
-            color: c ?? (power ? const Color(0xFFB0303A) : (gnd ? const Color(0xFF1C1C1C) : const Color(0xFF2A3358))),
+            shape: pin == parts.first.from ? BoxShape.rectangle : BoxShape.circle,
+            borderRadius: pin == parts.first.from ? BorderRadius.circular(5) : null,
+            color: c ?? (power ? _powerCol : (gnd ? _gndCol : const Color(0xFF2A3358))),
             border: Border.all(color: Colors.white.withValues(alpha: .25)),
+            boxShadow: [if (c != null) BoxShadow(color: c.withValues(alpha: .45), blurRadius: 8)],
           ),
           child: Text('$pin', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: c != null ? N8.bg : Colors.white)),
         ),
@@ -108,30 +47,47 @@ class HeaderDiagram extends StatelessWidget {
 
     TextStyle st(int pin) {
       final c = useColor(byPin[pin]?.use);
-      return TextStyle(fontSize: 12.5, color: c ?? (byPin[pin] == null ? N8.muted.withValues(alpha: .7) : N8.text), fontWeight: c != null ? FontWeight.w700 : FontWeight.w400);
+      return TextStyle(
+          fontSize: 12.5,
+          color: c ?? (byPin[pin] == null ? N8.muted.withValues(alpha: .7) : N8.text),
+          fontWeight: c != null ? FontWeight.w700 : FontWeight.w400);
     }
 
-    return Column(children: [
-      for (var r = 0; r < n ~/ 2; r++)
-        Padding(
+    Widget row(int odd) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Row(children: [
-            Expanded(child: Text(name(2 * r + 1), textAlign: TextAlign.right, style: st(2 * r + 1), overflow: TextOverflow.ellipsis)),
+            Expanded(child: Text(b.pinName(odd), textAlign: TextAlign.right, style: st(odd), overflow: TextOverflow.ellipsis)),
             const SizedBox(width: 10),
-            dot(2 * r + 1),
+            dot(odd),
             const SizedBox(width: 6),
-            dot(2 * r + 2),
+            dot(odd + 1),
             const SizedBox(width: 10),
-            Expanded(child: Text(name(2 * r + 2), style: st(2 * r + 2), overflow: TextOverflow.ellipsis)),
+            Expanded(child: Text(b.pinName(odd + 1), style: st(odd + 1), overflow: TextOverflow.ellipsis)),
           ]),
-        ),
-      const SizedBox(height: 12),
-      Wrap(spacing: 18, runSpacing: 6, children: [
-        _legend(N8.accent, 'UART (SA818)'),
-        _legend(N8.moon2, 'PTT'),
-        _legend(N8.pink, 'Squelch'),
-        _legend(const Color(0xFFB0303A), app.t('Spannung', 'Power')),
-        _legend(const Color(0xFF1C1C1C), app.t('Masse', 'Ground')),
+        );
+
+    final used = b.pins.map((p) => p.use).whereType<String>().toSet();
+    return Column(children: [
+      for (final h in parts) ...[
+        if (h.label.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6, bottom: 6),
+            child: Text(h.label.toUpperCase(), style: const TextStyle(color: N8.moon, letterSpacing: 1.4, fontSize: 12, fontWeight: FontWeight.w700)),
+          ),
+        for (var p = h.from; p < h.to; p += 2) row(p),
+      ],
+      const SizedBox(height: 14),
+      Wrap(spacing: 18, runSpacing: 6, alignment: WrapAlignment.center, children: [
+        if (used.contains('uart')) _legend(wireColor('uart'), 'UART (SA818)'),
+        if (used.contains('ptt')) _legend(wireColor('ptt'), 'PTT'),
+        if (used.contains('sql')) _legend(wireColor('sql'), 'Squelch'),
+        if (used.contains('i2c')) _legend(wireColor('i2c'), 'I2C (Display)'),
+        if (used.contains('spi')) _legend(wireColor('spi'), 'SPI (Display)'),
+        if (used.contains('dc')) _legend(wireColor('dc'), 'DC / RST'),
+        if (used.contains('af')) _legend(wireColor('af'), app.t('Ton ein (AF_OUT)', 'audio in (AF_OUT)')),
+        if (used.contains('mic')) _legend(wireColor('mic'), app.t('Ton aus (MIC_IN)', 'audio out (MIC_IN)')),
+        _legend(_powerCol, app.t('Spannung', 'Power')),
+        _legend(_gndCol, app.t('Masse', 'Ground')),
       ]),
     ]);
   }
@@ -143,13 +99,48 @@ class HeaderDiagram extends StatelessWidget {
       ]);
 }
 
-/// Strom- und Massepins sind bei allen 26/40-Pin-Leisten (Raspberry-Pi-kompatibel) gleich
-String _default(int pin, int n) {
-  const v33 = {1, 17};
-  const v5 = {2, 4};
-  const gnd = {6, 9, 14, 20, 25, 30, 34, 39};
-  if (v33.contains(pin)) return '3,3 V';
-  if (v5.contains(pin)) return '5 V';
-  if (gnd.contains(pin)) return 'GND';
-  return 'GPIO';
+/// Audio-Leiste (z. B. 13-Pin-Leiste des Orange Pi Zero) als Reihe von Lötpunkten mit Beschriftung
+class AudioHeaderStrip extends StatelessWidget {
+  const AudioHeaderStrip({super.key, required this.board});
+  final Board board;
+  @override
+  Widget build(BuildContext context) {
+    AppScope.watch(context);
+    final a = board.audio;
+    if (a.header.isEmpty) return const SizedBox();
+    String? kindOf(int pin) {
+      for (final l in a.lines) {
+        if (l.pin == '$pin') return l.to == 'af' ? 'af' : (l.to == 'mic' ? 'mic' : 'gnd');
+      }
+      return null;
+    }
+
+    return Wrap(spacing: 6, runSpacing: 8, children: [
+      for (var i = 0; i < a.header.length; i++)
+        Builder(builder: (context) {
+          final k = kindOf(i + 1);
+          final c = k == null ? null : wireColor(k);
+          return Container(
+            width: 74,
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+            decoration: BoxDecoration(
+              color: c?.withValues(alpha: .14) ?? N8.glass,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: c ?? N8.glassBorder, width: c != null ? 1.6 : 1),
+            ),
+            child: Column(children: [
+              Container(
+                width: 24,
+                height: 24,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(shape: i == 0 ? BoxShape.rectangle : BoxShape.circle, borderRadius: i == 0 ? BorderRadius.circular(4) : null, color: c ?? const Color(0xFF2A3358)),
+                child: Text('${i + 1}', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: c != null ? N8.bg : Colors.white)),
+              ),
+              const SizedBox(height: 5),
+              Text(a.header[i], textAlign: TextAlign.center, style: TextStyle(fontSize: 10.5, fontWeight: c != null ? FontWeight.w700 : FontWeight.w400, color: c ?? N8.muted)),
+            ]),
+          );
+        }),
+    ]);
+  }
 }

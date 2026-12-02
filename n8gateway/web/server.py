@@ -72,7 +72,9 @@ def create_app(bridge) -> FastAPI:  # noqa: ANN001, C901
             if request.headers.get("x-n8") != "1":
                 return JSONResponse({"detail": "Missing X-N8 header."}, status_code=403)
             # factory login still active: nothing but setting an own password
-            if (path.startswith("/api/admin/") and not path.startswith("/api/admin/users/") and default_pw_active()
+            # (erlaubt ist nur das eigene Konto: PATCH /api/admin/users/n8schicht – nicht fremde Konten ändern oder löschen)
+            own = path == f"/api/admin/users/{DEFAULT_USER}" and request.method == "PATCH"
+            if (path.startswith("/api/admin/") and not own and default_pw_active()
                     and db.session_user(request.cookies.get(COOKIE)) == DEFAULT_USER):
                 return JSONResponse({"detail": "Bitte zuerst das Standard-Passwort ändern (Admin → Benutzer)."}, status_code=403)
         resp = await call_next(request)
@@ -477,10 +479,24 @@ def create_app(bridge) -> FastAPI:  # noqa: ANN001, C901
         ev = db.events(min(max(limit, 1), 30))
         return ev if sees_all(request) else public.scrub(ev)
 
+    def _ws_same_origin(sock: WebSocket) -> bool:
+        """Cross-Site-WebSocket-Hijacking verhindern: der Browser schickt immer Origin – er muss zu Host passen.
+        Ohne Origin (kein Browser, z. B. Werkzeuge im LAN) gilt die Verbindung nur als nicht angemeldet."""
+        from urllib.parse import urlsplit
+        o = sock.headers.get("origin")
+        if o is None:
+            return False
+        try:      # nur der Rechnername zählt: hinter nginx fehlt im Host-Kopf der Port ($host)
+            a, b = urlsplit(o).hostname, urlsplit("//" + (sock.headers.get("host") or "")).hostname
+        except ValueError:
+            return False
+        return bool(a) and a == b
+
     @app.websocket("/ws")
     async def ws(sock: WebSocket) -> None:
         # angemeldet? – sonst ohne IPs und Ports. Nach An-/Abmelden baut die Seite die Verbindung neu auf.
-        full = bool(db.session_user(sock.cookies.get(COOKIE)))
+        # Angemeldete Daten nur für die eigene Seite (gleicher Origin) – eine fremde Seite bekommt höchstens die öffentliche Sicht
+        full = bool(db.session_user(sock.cookies.get(COOKIE))) and _ws_same_origin(sock)
         view = (lambda m: m) if full else public.scrub
         await sock.accept()
         q: asyncio.Queue = asyncio.Queue()
@@ -500,7 +516,7 @@ def create_app(bridge) -> FastAPI:  # noqa: ANN001, C901
     async def ws_audio(sock: WebSocket) -> None:
         """Mithören: 8 kHz / 16 Bit mono PCM der aktiven Durchsage – nur für angemeldete Admins."""
         user = db.session_user(sock.cookies.get(COOKIE))
-        if not user:
+        if not user or not _ws_same_origin(sock):
             await sock.close(code=4401)
             return
         await sock.accept()
@@ -1050,8 +1066,9 @@ def create_app(bridge) -> FastAPI:  # noqa: ANN001, C901
             raise HTTPException(400, "Passwort min. 8 Zeichen")
         db.update_user(name, display_name=data.get("display_name"), role=role,
                        disabled=None if "disabled" not in data else bool(data.get("disabled")), password=pw or None)
+        ended = db.end_other_sessions(name, None) if pw else 0     # neues Passwort: alte Anmeldungen dieses Kontos gelten nicht mehr
         _dflt["t"] = 0.0
-        bridge.router.event("info", f"Benutzer {name} geändert durch {me_}")
+        bridge.router.event("info", f"Benutzer {name} geändert durch {me_}" + (f" – {ended} Anmeldung(en) beendet" if ended else ""))
         return {"ok": True}
 
     async def _edit_self(name: str, request: Request, data: dict) -> dict:
@@ -1138,7 +1155,7 @@ def create_app(bridge) -> FastAPI:  # noqa: ANN001, C901
     from .gateway_api import register
     register(app, bridge, require_admin, require_human)
     from .sound_api import register as register_sound
-    register_sound(app, bridge, require_admin)
+    register_sound(app, bridge, require_admin, _ws_same_origin)
     return app
 
 
@@ -1166,8 +1183,52 @@ def _theme(t) -> dict:  # noqa: ANN001
     return out
 
 
+_REPO = re.compile(r"^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$")
+_BRANCH = re.compile(r"^[A-Za-z0-9._/-]{1,100}$")
+_PORTS = {("general", "web_port"), ("https", "http_port"), ("https", "https_port"), ("frn", "port"), ("frn", "backup_port"),
+          ("frn", "sysman_port")}
+
+
+def _safe_url(u) -> str:  # noqa: ANN001
+    """Nur http(s)-Adressen (keine javascript:/data:-Links in der Link-Liste)."""
+    u = str(u or "").strip()
+    return u if re.match(r"^https?://[^\s<>\"']+$", u, re.I) and len(u) <= 300 else ""
+
+
+def _sanitize(section: str, out: dict) -> dict:
+    """Werte, die sonst nur über eigene, geprüfte Seiten gesetzt werden (Ports, Web-Adresse, Update-Quelle, Links), auch beim
+    Speichern über „Einstellungen“ und beim Import prüfen – ungültige Werte werden verworfen (der alte Wert bleibt)."""
+    import ipaddress
+    for (sec, key) in _PORTS:
+        if sec == section and key in out and not 1 <= out[key] <= 65535:
+            out.pop(key)
+    if section == "general":
+        if "web_host" in out:
+            try:
+                ipaddress.ip_address(out["web_host"].strip())
+                out["web_host"] = out["web_host"].strip()
+            except ValueError:
+                out.pop("web_host")
+        if "update_repo" in out and not _REPO.match(out["update_repo"]):
+            out.pop("update_repo")
+        if "update_branch" in out and (not _BRANCH.match(out["update_branch"]) or ".." in out["update_branch"]):
+            out.pop("update_branch")
+        if "links" in out:
+            links = out["links"] if isinstance(out["links"], list) else []
+            out["links"] = [{"name": str(x.get("name") or "")[:80], "url": _safe_url(x.get("url"))}
+                            for x in links if isinstance(x, dict) and _safe_url(x.get("url"))][:30]
+    for k, v in list(out.items()):
+        if isinstance(v, str) and len(v) > 4000:      # Texte begrenzen (Datenbank, Ansagen, Anzeige)
+            out[k] = v[:4000]
+    return out
+
+
 def _coerce(section: str, values: dict) -> dict:
-    """Formularwerte auf die Typen der Standardwerte bringen."""
+    """Formularwerte auf die Typen der Standardwerte bringen (und sicherheitsrelevante Werte prüfen, siehe _sanitize)."""
+    return _sanitize(section, _coerce_types(section, values))
+
+
+def _coerce_types(section: str, values: dict) -> dict:
     out = {}
     for k, v in values.items():
         if k not in DEFAULTS[section]:
@@ -1179,13 +1240,20 @@ def _coerce(section: str, values: dict) -> dict:
             elif isinstance(d, int):
                 out[k] = int(float(v)) if v not in ("", None) else d
             elif isinstance(d, float):
-                out[k] = float(v) if v not in ("", None) else d
+                f = float(v) if v not in ("", None) else d
+                if f != f or f in (float("inf"), float("-inf")):      # NaN/∞ würden Pegel und Filter zerstören
+                    continue
+                out[k] = f
             elif isinstance(d, list):
-                out[k] = v if isinstance(v, list) else json.loads(v)
+                x = v if isinstance(v, list) else json.loads(v)
+                if isinstance(x, list):
+                    out[k] = x
             elif isinstance(d, dict):
-                out[k] = v if isinstance(v, dict) else json.loads(v)
+                x = v if isinstance(v, dict) else json.loads(v)
+                if isinstance(x, dict):
+                    out[k] = x
             else:
                 out[k] = "" if v is None else str(v)
-        except (ValueError, TypeError, json.JSONDecodeError):
+        except (ValueError, TypeError, OverflowError, json.JSONDecodeError):
             continue
     return out

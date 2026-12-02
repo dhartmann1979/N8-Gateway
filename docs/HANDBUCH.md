@@ -19,7 +19,7 @@ Alle Werte liegen in SQLite (`/opt/n8gateway/data/gateway.db`, mit DB-Crypt vers
 Klartext angezeigt (Feld leer lassen = unverändert).
 
 > 💾 Neu einrichten ohne Shell: **[N8 Gateway Image-Builder](IMAGE.md)** – fertiges SD-Karten-Image für Orange Pi Zero,
-> Raspberry Pi und Tinker Board.
+> Raspberry Pi, Tinker Board, NanoPi NEO/NEO2 und ROCK Pi S.
 
 ## Inhalt
 
@@ -40,6 +40,7 @@ Klartext angezeigt (Feld leer lassen = unverändert).
 - [⚖️ Impressum & Datenschutz](#️-impressum--datenschutz)
 - [🔐 DB-Crypt](#-db-crypt)
 - [🔌 Ports · 🔒 Domains & HTTPS](#-ports)
+- [🛡️ Sicherheit](#️-sicherheit)
 - [Live-Ansicht](#live-ansicht)
 
 ## ⚠️ Warntafel: nie ohne Antenne senden
@@ -195,6 +196,18 @@ beide über Transistorstufen und damit **aktiv high** (nicht invertieren). Ton �
 Konsole bleibt auf UART2 (Pin 32/33). Jede GPIO-Bank ist ein eigener `gpiochip`, Leitung = Gruppe × 8 + Nummer
 (z. B. GPIO5_B2 = gpiochip5, Leitung 10).
 
+**NanoPi NEO / NEO2 / NEO2 Black:** SA818 an UART1 Pin 8/10 (`/dev/ttyS1`), I2C0 Pin 3/5, SPI0 Pin 19/21/23/24.
+Vorbelegung: PTT Pin 12 (PA6 = Leitung 6), Squelch Pin 7 (PG11 = Leitung 203), beide invertiert (SA818 direkt). Ton über den
+eingebauten Codec an der 4-poligen Audio-Leiste – beim NEO 1 LINEOUT-L, 2 LINEOUT-R, 3 MICIN1N, 4 MICIN1P; beim NEO2
+1 MIC-P, 2 MIC-N, 3 LINEOUT-R, 4 LINEOUT-L.
+
+**Radxa ROCK Pi S:** Die Konsole liegt auf UART0 (Header 1, Pin 8/10), das SA818 deshalb an **UART3 auf Header 2
+(Pin 39/40, `/dev/ttyS3`)**. Vorbelegung: PTT Pin 12 (GPIO2_A5), Squelch Pin 16 (GPIO2_B2), beide auf `gpiochip2`; Display
+DC/RST auf Pin 15/13 (`gpiochip0`). I2C1 und SPI2 schaltet der Installer mit einem eigenen User-Overlay ein
+(`/boot/overlay-user/n8-rk3308-i2c1-spi2.dtbo`). Ton über den Codec auf Header 2: LINEOUT_L Pin 52, MICP1 Pin 50, MICN1 Pin 49.
+
+Schaltpläne für jede Platine zeigt der [Image-Builder](IMAGE.md) im Schritt **Verdrahtung**.
+
 **Leitungsnummer:** Raspberry Pi = BCM-Nummer. Orange Pi: (Bank − A) × 32 + Nummer, z. B. PA7 = 7, PG6 = 6 × 32 + 6 = 198,
 PC9 = 2 × 32 + 9 = 73. Die Tabelle im Webinterface rechnet das für jeden Pin aus. Pins von UART, I2C und SPI nicht für
 PTT/Squelch verwenden.
@@ -256,20 +269,33 @@ Darunter **Aufnahme** und **Wiedergabe** wählen, **Puffer** (80 ms) und **Misch
 **🎚️ Aufnahme-Kanal:** *Mono-Mix* (beide Kanäle gemittelt), *Links* oder *Rechts*. Am Orange-Pi-Codec hängt das
 Funkgerät oft nur an einem Kanal – Mono-Mix kostet dann 6 dB und mischt Rauschen dazu. **🔍 Kanal erkennen** hört 3 s
 zu (bitte sprechen oder Squelch öffnen), vergleicht links und rechts und stellt den Kanal mit dem Ton ein; die Balken
-*L* und *R* unter dem Pegel zeigen beide Seiten live. Wirkt sofort.
+die VU-Meter *L* und *R* zeigen beide Seiten live. Dieselbe Wahl steht als **L · MIX · R** oben im Kanalzug
+*Vom Funkgerät*. Wirkt sofort.
 
 ![Aufnahme-Kanal](screenshots/admin-audio-kanal.png)
 **💾 Soundkarte übernehmen** – ein Wechsel der Karte wirkt nach dem Neustart des Gateways (Hinweisbalken).
 
-**📊 Pegel live** – zwei Balken in dBFS (−60 … 0, grün bis −18, gelb bis −6, rot darüber): *Vom Funkgerät* mit
-Spitzenmarke (hält 1,5 s, rot bei Übersteuerung) und – bei eingeschalteter VOX ohne Squelch-Leitung – der
-**VOX-Schwelle** als magentafarbene Marke; *Zum Funkgerät* zeigt, was gerade ausgegeben wird. Dazu LEDs für SQL, PTT,
-Soundkarte und einen Zähler für Übersteuerungen.
+**🎚️ Mischpult** – die Audio-Seite sieht aus wie ein echtes Mischpult. Jeder Weg ist ein **Kanalzug** mit senkrechtem
+**Fader**, Skala, Wertanzeige (dB, sonst %), **VU-Meter** daneben und den Knöpfen **unter dem Regler**; unten steht der
+Name wie auf einem Klebestreifen. Von links nach rechts:
 
-![Pegel live](screenshots/admin-audio-pegel.png)
+| Kanalzug | Fader | Knöpfe unter dem Regler | VU-Meter |
+|---|---|---|---|
+| 🎙️ **Vom Funkgerät** | Aufnahme-Regler der Karte (Codec: ADC Gain, CM108: Mic) | **REC** = Aufnahme-Schalter der Karte (Codec: Mic1, CM108: Mic), oben **L · MIX · R** und 🔍 Kanal erkennen | L und R, mit VOX-Schwelle |
+| 📡 **Funk → FRN** (digital) | −20 … +20 dB im Gateway | **MUTE** (FRN hört Stille, der Durchgang bleibt) · **0 dB** | nach dem Regler |
+| 📻 **FRN → Funk** (digital) | −20 … +20 dB im Gateway | **MUTE** (PTT bleibt, der Ton ist still) · **0 dB** | vor der Karte |
+| 🔈 **Zum Funkgerät** | Wiedergabe-Regler der Karte (Codec: Line Out, CM108: Speaker) | **MUTE** = Wiedergabe-Schalter der Karte aus | Ausgang |
+| **MASTER** | – | LEDs SQL, PTT, KARTE, CLIP | groß: IN L, IN R, OUT mit Zahlen |
 
-Darunter zwei **Schnellregler** für die Karte in Betrieb: **🎙️ Aufnahme-Lautstärke** (Codec: ADC Gain, CM108: Mic) und
-**🔈 Wiedergabe-Lautstärke** (Codec: Line Out, CM108: Speaker) – wirken beim Ziehen, mit dB-Anzeige, und werden gespeichert.
+**REC** leuchtet rot, wenn die Karte aufnimmt, **MUTE** gelb, wenn der Weg stumm ist. Die **VU-Meter** laufen flüssig:
+das Gateway schickt über eine eigene Verbindung (`/ws/sound`) 25 Pegel je Sekunde, der Browser zeichnet sie mit jeder
+Bildschirmaktualisierung – schnell hoch, 24 dB/s zurück, Spitzenwert hält 1,5 s. Segmente grün bis −18 dBFS, gelb bis
+−6, rot darüber; die **CLIP**-LED über dem Meter leuchtet 2 s nach einer Übersteuerung. Fader wirken schon beim Ziehen
+und werden gespeichert; ein Doppelklick auf einen digitalen Fader stellt 0 dB.
+
+![Mischpult](screenshots/admin-audio-mischpult.png)
+
+![Kanalzug „Vom Funkgerät“](screenshots/admin-audio-kanalzug.png) ![MASTER](screenshots/admin-audio-pegel.png)
 
 **🎛️ Spektrum vom Funkgerät** – 64 Bänder von 0 bis 4 kHz (Mel-Skala, unten feiner), etwa achtmal pro Sekunde, mit
 Spitzenhaltung (1 s) und einem **Wasserfall** darunter, der die letzten Sekunden zeigt. Rot hinterlegt: unter 300 Hz
@@ -278,12 +304,13 @@ auf wenige Hz genau. So sieht man beim Auspegeln sofort, ob CTCSS durchkommt, ob
 
 ![Spektrum](screenshots/admin-audio-spektrum.png)
 
-**🎚️ Mischpult** – das Mischpult der gewählten Karte wie `alsamixer`, nur im Browser: je Regler Aufnahme-Lautstärke,
-Wiedergabe-Lautstärke, Verstärkung, die Schalter *nimmt auf* / *an* und Auswahlfelder (z. B. *Line Out Source*). Die
-für den Funkbetrieb wichtigen Regler stehen oben, alle anderen unter *Alle Regler der Karte*. 💾 an einem Regler heißt:
-wird beim Start gesetzt.
+**🎛️ Kanalzüge der Karte** – darunter alle Regler der gewählten Karte als Kanalzüge, wie `alsamixer`, nur im Browser:
+Regler mit Aufnahme- und Wiedergabe-Lautstärke bekommen zwei Fader (**REC** und **MON** = Mithören), der Aufnahme-Schalter
+wird zum **REC**-Knopf, der Wiedergabe-Schalter zu **MUTE**, reine Schalter zu **AN/AUS**, Auswahlfelder (z. B.
+*Line Out Source*) stehen oben im Zug. Die für den Funkbetrieb wichtigen Züge stehen vorne, alle anderen unter
+*Alle Kanalzüge der Karte*. 💾 im Namen heißt: wird beim Start gesetzt.
 
-![Mischpult](screenshots/admin-audio-mischpult.png)
+![Kanalzüge der Karte](screenshots/admin-audio-kanalzuege.png)
 
 - **⭐ Empfohlene Einstellung** setzt die bewährte Grundeinstellung der Kartenart, z. B. beim Orange-Pi-Codec Line Out
   81 % an, DAC 100 % an, Mic1 nimmt auf, **Mic1 als Wiedergabe aus**, Mic1 Boost niedrig, ADC Gain 57 %; bei der CM108
@@ -309,8 +336,9 @@ nochmal messen.
 Messen mit Kopfhörer oder Oszilloskop – oder **mit PTT** übers Funkgerät (nur mit bestätigter Warntafel: nie ohne
 Antenne!).
 
-**🎚️ Digitale Pegel & 🎙️ VOX** – *Pegel Funk → FRN* und *FRN → Funk* (±20 dB) sowie VOX ein/aus (**Standard: aus**),
-Schwelle, Ansprech- und Haltezeit; wirkt sofort. Dieselben VOX-Werte stehen auch unter 🎙️ VOX & Kennung.
+**🎙️ VOX** – ein/aus (**Standard: aus**), Schwelle, Ansprech- und Haltezeit; wirkt sofort. Die Schwelle steht als pinke
+Linie in den VU-Metern L/R. Dieselben Werte stehen auch unter 🎙️ VOX & Kennung. Die digitalen Pegel *Funk → FRN* und
+*FRN → Funk* sind jetzt Fader im Mischpult.
 
 ## 🎙️ VOX & Kennung
 
@@ -686,6 +714,18 @@ Voraussetzungen und Hinweise:
 * Technisch: root-Helfer `/opt/n8gateway/n8g-certs.sh` (`status`, `deps`, `add`, `ports`, `renew`, `remove`) über sudo – er prüft Domain,
   E-Mail und alle Ports selbst, schreibt nur `/etc/nginx/sites-available/n8gateway-<domain>`, prüft mit `nginx -t` und stellt bei Fehlern den alten
   Stand wieder her. Siehe [SICHERHEIT.md](SICHERHEIT.md#reverse-proxy-davor-empfohlen).
+
+## 🛡️ Sicherheit
+
+Anmeldung, Sitzungen, Schutz vor Brute-Force, verschlüsselte Verbindungen zu den anderen N8-Systemen und die abgesicherten Root-Helfer
+sind in [SICHERHEIT.md](SICHERHEIT.md) beschrieben. Kurz:
+
+- Mit dem Standard-Login `n8schicht / n8schicht` geht nur eins: das **eigene** Passwort ändern.
+- Ein neues Passwort für einen anderen Benutzer beendet dessen Anmeldungen sofort (*👥 Benutzer & Zugang → 🔑 Sitzungen*).
+- Portal-Feed, Push, Impressum-Abgleich, News-Ticker und Logos laufen verschlüsselt (Sync-Schlüssel bzw. `https://`).
+- Die Root-Helfer (Keep-Alive, Absturz-Wächter, Update) fassen den Datenordner nur mit den Rechten des Dienstes an.
+
+<img src="screenshots/admin-sitzungen.png" alt="Sitzungen" width="100%">
 
 ## 🎨 Aussehen
 Dieselbe Farbtechnik (**N8 Theme 2**) wie HBlink4-FreeRadioID, adn-frn-server und N8-HotSpot: sieben Farbprofile (N8 Night, Ocean, Aurora, Ember, Violet, Graphite, Daylight), jede Farbe einzeln (Akzent, Akzent 2, Hintergrund, drei Leuchtfarben, Text, Kartentönung), dazu Hintergrundleuchten, Kartenhelligkeit, Rundung und Glasunschärfe. Die ganze Seite zeigt Änderungen sofort; **💾 Aussehen speichern** übernimmt sie (gespeichert in der Datenbank, Abschnitt `general.theme`), **↺ N8-Standard** setzt zurück. Wer in einem anderen N8-Dashboard schon ein Farbschema hat, stellt hier dieselben Werte ein – dann sehen alle Seiten gleich aus.

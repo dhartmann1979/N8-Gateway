@@ -2,7 +2,7 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
-## [0.12.0] – 2026-12-02
+## [1.2.0] – 2026-12-02
 
 ### 🆘 Notzugang vom Portal
 
@@ -27,6 +27,206 @@ Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/l
 - Neu: `n8gateway/web/n8_emergency.py` und `web/static/n8-emergency.js` (**N8 Notzugang 1.0**, in allen N8-Repositorys gleich); Zustand unter `n8.emergency` in der Datenbank;
   API `GET/POST /api/admin/emergency`.
 - Tests: `tests/test_emergency.py`. Doku: [docs/NOTZUGANG.md](docs/NOTZUGANG.md).
+
+## [1.1.0] – 2026-12-02
+
+### 🔒 Sicherheit verbessert · 🧹 wöchentliche Datenbank-Pflege
+
+- **🧹 Datenbank einmal pro Woche pflegen** (N8 DB-Wartung 1.1, neu in diesem System): Prüfen, Verkleinern (`VACUUM` beim ersten Mal,
+  danach `incremental_vacuum`), `ANALYZE`/`PRAGMA optimize`, `-wal` leeren – in der Nacht von Samstag auf Sonntag um 04:00, verpasst
+  spätestens nach 8 Tagen. Ergebnis in `dbmaint.json` im Datenordner und im Dienstprotokoll.
+- **N8 Guard 1.1:** Auch Anfragen ohne Längenangabe (`Transfer-Encoding: chunked`) werden beim Eintreffen gezählt und über der
+  Grenze mit `413` abgewiesen – sie können den Speicher nicht mehr füllen.
+- **N8 Admin-Kit angeglichen:** `scripts/n8-admin.sh` und `n8_admin.py` sind wieder in allen N8-Systemen gleich. Die Root-Helfer
+  (Keep-Alive, Absturz-Wächter, Rechte) fassen den Datenordner nur noch mit den Rechten des Dienstes an und folgen keinem Symlink (aus
+  N8 Gateway 0.10.1). Dazu (Keep-Alive fragt
+  Ports nur beim Kernel ab, harmlose Journal-Zeilen werden im Absturzbericht nur gezählt, längere Zeit für „Berechtigungen korrigieren“,
+  Demo-Absturzprotokolle).
+- Doku: *Sicherheit* um „Verbindungen zwischen den N8-Systemen“ (mit Übersichtsbild) und „Datenbank-Pflege einmal pro Woche“ ergänzt.
+- Tests: `tests/test_n8_hardening.py` (DB-Pflege), `tests/test_n8_guard.py` (Anfragen ohne Längenangabe).
+- **Master/Backup-Erkennung:** Die Angabe, welcher FRN-Server Master und welcher Backup ist, wird nur noch über HTTPS mit
+  Zertifikatsprüfung geglaubt; unverschlüsseltes `http://` nur, wenn der Server im Heimnetz oder auf demselben Rechner steht. Eine
+  Umleitung von https auf http zählt als „kein Dashboard“.
+- Die Datenbank wird über die bestehende Verbindung gepflegt – auch verschlüsselt mit N8 DB-Crypt.
+
+## [1.0.0] – 2026-12-02
+
+### 🎉 Erste Hauptversion · 💾 Neuer Image-Builder mit Schaltplänen für jede Platine · 🎛️ 3 neue Platinen mit eingebautem Analog-Ton · 🎚️ Audio-Mischpult
+
+![N8 Gateway Image-Builder – Verdrahtung](docs/screenshots/image-builder/3-verdrahtung.png)
+
+**N8 Gateway 1.0.0** ist die erste Hauptversion: alles, was ein Crosslink-/FRN-Gateway mit SA818 braucht, komplett im
+Webinterface – und ein **Image-Builder**, der jetzt nicht nur das SD-Karten-Image baut, sondern auch zeigt, **wie alles
+verdrahtet wird**. Dazu kommen drei weitere Platinen, an die das SA818 **ohne Soundkarte** direkt angeschlossen wird.
+
+#### 💾 Image-Builder 1.0.0 – hübscher, professioneller, mit Verdrahtung
+
+**🔌 Neuer Schritt „Verdrahtung“ – Schaltpläne für jede Platine**
+- Für die gewählte Platine zeichnet der Builder **fünf Pläne** im N8schicht-Design: links die Platine, rechts das Gerät,
+  dazwischen farbige Leitungen mit Pfeil in Signalrichtung und den nötigen Bauteilen auf der Leitung.
+  - 📡 **Funkmodul SA818:** UART über Kreuz (TX → RXD, RX ← TXD), PTT, Squelch (SQ), PD an 3,3 V, VBAT an 5 V, Masse,
+    Antenne (mit Warnung) und H/L für die Sendeleistung – nach dem SA818-Datenblatt (18 Anschlüsse).
+  - 🎚️ **Ton:** AF_OUT → Eingang der Platine (1 µF, Teiler 10 kΩ/1 kΩ), Ausgang der Platine → MIC_IN (1 µF, 10-kΩ-Trimmer),
+    Masse – je nach Platine an Audio-Leiste, Header, Klinke oder USB-Soundkarte.
+  - ▭ **Display I2C** (OLED, Zeichen-LCD) und 🖥️ **Display SPI** (TFT/OLED mit DC, RST, Hintergrundlicht).
+  - ▦ **Stiftleiste:** ganze Leiste farbig nach Verwendung (UART, PTT, Squelch, I2C, SPI, DC/RST, Ton, Spannung, Masse),
+    bei Codec-Platinen zusätzlich die Audio-Leiste (z. B. 13-Pin-Leiste des Orange Pi Zero), beim ROCK Pi S beide Header.
+- Unter jedem Plan: **Verbindungstabelle**, **„Gut zu wissen“** (z. B. PTT und SQ sind beim SA818 low-aktiv) und eine
+  **Einkaufsliste**.
+- **Als Bild speichern** legt den Plan als PNG in den Ausgabeordner (`N8-Verdrahtung_<platine>_<reiter>.png`) – zum
+  Ausdrucken für die Werkbank. **Als Text kopieren** / **Alle Pläne als Text** für Foren und Notizen.
+- Neu auf der Kommandozeile: **`n8image wiring --board ID [--lang en]`** gibt alle Pläne als Tabelle aus.
+
+**🖼️ Neues Design**
+- **Platinen-Galerie** mit Herstellern, Bild, Chip und **Ton-Plakette** (🟢 Analog-Codec / Klinke ein + aus, 🟠 Analog aus +
+  USB-Mikro, 🔵 USB-Soundkarte), Hover-Effekt und Filter **„Analoger Ton eingebaut“**.
+- **Steckbrief** der Platine: Modell, DietPi-Image, SA818-Schnittstelle, WLAN, Ton, „an Hardware geprüft / ungeprüft“,
+  die vier wichtigsten Pins und der Knopf **„Komplette Verdrahtung ansehen“**.
+- Seitenleiste als Zeitleiste mit Untertitel des aktuellen Schritts, **Fortschrittsbalken** unten, gewählte Platine als
+  Chip oben rechts (Klick führt zurück zur Auswahl), weiche Übergänge zwischen den Seiten.
+- Willkommensseite mit Übersicht aller Platinen, Zusammenfassung vor dem Bauen mit Ton-Anschluss.
+- Jetzt **8 Schritte**: Willkommen · Platine · **Verdrahtung** · Netzwerk · System · Image bauen · SD-Karte · Erster Start.
+- Version des Builders = Version des Gateways (**1.0.0**).
+
+**🎛️ Neue Platinen mit eingebautem analogem Ton** (offizielle DietPi-Images, im Probebau gebaut und geprüft)
+
+| Platine | DietPi-Image | SA818 | Ton |
+|---|---|---|---|
+| **NanoPi NEO** (H3) | `NanoPiNEO-ARMv7` | UART1 Pin 8/10, `/dev/ttyS1` | Codec, 4-polige Audio-Leiste |
+| **NanoPi NEO2 / NEO2 Black** (H5) | `NanoPiNEO2-ARMv8` / `NanoPiNEO2Black-ARMv8` | UART1 Pin 8/10, `/dev/ttyS1` | Codec, 4-polige Audio-Leiste (anders belegt als NEO) |
+| **Radxa ROCK Pi S** (RK3308) | `ROCKPiS-ARMv8` | UART3 Header 2 Pin 39/40, `/dev/ttyS3` | Codec, Header 2 (LINEOUT_L Pin 52, MICP1 Pin 50) |
+
+- Alle Platinen haben jetzt Ton-Angaben im Katalog (`audio`): Orange Pi Zero und die drei neuen über den **Codec**, das
+  Tinker Board über die **3,5-mm-Headset-Buchse**, Orange Pi Zero 2/3 mit **Line-Out + USB-Mikro**, Raspberry Pi mit
+  **USB-Soundkarte (CM108)**.
+- Für jede Platine Vorschläge für **Display-DC/RST** (z. B. Raspberry Pi GPIO24/25 wie im Gateway, Orange Pi Zero PA2/PA3).
+- Der Katalog `image/boards.json` (Schema 2) enthält dazu die **SA818-Belegung** (NiceRF-Datenblatt V3.0).
+
+#### 📟 Gateway: die neuen Platinen erkennen und einrichten
+- Der Installer und das Gateway erkennen **NanoPi NEO**, **NanoPi NEO2 / NEO2 Black** und **ROCK Pi S** am Device-Tree-Modell
+  (`nanopi-neo`, `nanopi-neo2`, `rockpi-s`) – Python (`radio/control.py: board_key`) und `install.sh` nach denselben Regeln.
+- Schnittstellen: NanoPi NEO/NEO2 mit den Overlays `uart1 i2c0 spi-spidev` (SPI0), ROCK Pi S mit `uart3` und einem
+  **eigenen User-Overlay** für I2C1 und SPI2 (`/boot/overlay-user/n8-rk3308-i2c1-spi2.dtbo`, wird beim ersten Start mit
+  `dtc` übersetzt – DietPi bringt für den RK3308 nur UART-Overlays mit).
+- Pin-Tabellen mit Leitungsnummern unter ⚙️ Admin und **Vorbelegung** (Knopf „Belegung übernehmen“, Installer): PTT,
+  Squelch (SA818 direkt → invertiert), SA818-Schnittstelle, I2C-/SPI-Port und Display-DC/RST. Beim ROCK Pi S liegen PTT
+  und Squelch auf `gpiochip2`, DC/RST auf `gpiochip0`.
+
+#### 🎚️ Audio-Seite als Mischpult: Kanalzüge mit Fader, REC- und MUTE-Knopf, flüssige VU-Meter
+
+![Mischpult](docs/screenshots/admin-audio-mischpult.png)
+
+Die Seite **⚙️ Admin → 📡 Betrieb → 🔊 Audio** sieht jetzt aus wie ein echtes Mischpult.
+
+**🎚️ Hauptpult – vier Kanalzüge und MASTER**
+- **🎙️ Vom Funkgerät:** Fader für den Aufnahme-Regler der Karte (Codec: ADC Gain, CM108: Mic). Darunter **REC** für den
+  Aufnahme-Schalter der Karte, beim Codec ist das *Mic1*, bei der CM108 *Mic*. Oben die Kanalwahl **L · MIX · R** und
+  🔍 *Kanal erkennen*, daneben VU-Meter für L und R mit der VOX-Schwelle als pinke Linie.
+- **📡 Funk → FRN** und **📻 FRN → Funk** sind digitale Fader von −20 bis +20 dB. Darunter liegen **MUTE** und **0 dB**,
+  ein Doppelklick auf den Fader setzt ebenfalls 0 dB. Jeder Zug hat ein VU-Meter nach bzw. vor dem Regler.
+- **🔈 Zum Funkgerät:** Fader für den Wiedergabe-Regler der Karte (Codec: Line Out, CM108: Speaker). **MUTE** schaltet den
+  Wiedergabe-Schalter der Karte, dazu kommt ein VU-Meter für den Ausgang.
+- **MASTER:** große VU-Meter für IN L, IN R und OUT mit dB-Skala, Zahlenwerten und Spitze, dazu die LEDs SQL, PTT, KARTE
+  und CLIP.
+- **REC** leuchtet rot, **MUTE** gelb, **CLIP** zeigt eine Übersteuerung 2 s lang an. Unten am Zug steht der Name auf
+  einem hellen Streifen wie auf Klebeband.
+
+**🎛️ Kanalzüge der Karte**
+- Alle Regler der gewählten Karte erscheinen als Kanalzüge. Ein Regler mit Aufnahme- und Wiedergabe-Lautstärke bekommt
+  zwei Fader, **REC** und **MON** (Mithören).
+- Aus dem Aufnahme-Schalter wird **REC**, aus dem Wiedergabe-Schalter **MUTE**, reine Schalter werden **AN/AUS**.
+  Auswahlfelder wie *Line Out Source* stehen oben im Zug.
+- Derselbe Regler bleibt in allen Zügen gleich: Zieht man im Hauptpult, wandert der Fader in den Kanalzügen mit.
+
+**📈 VU-Meter flüssig**
+- Neue Verbindung **`/ws/sound`** (nur angemeldet und nur von der eigenen Seite): 25 Pegel je Sekunde für Ein- und Ausgang (RMS und Spitze), L/R sowie
+  die Werte nach den digitalen Reglern. Bei jedem dritten Wert kommen Spektrum, SQL/PTT, Kanal, Stumm-Zustand und Hotplug
+  dazu.
+- Der Browser zeichnet die Meter mit jeder Bildschirmaktualisierung: schnell hoch, 24 dB/s zurück, Spitze hält 1,5 s.
+  Die Segmente sind grün bis −18 dBFS, gelb bis −6, darüber rot.
+- Ohne WebSocket, etwa hinter einem alten Proxy, fragt die Seite wie bisher alle 120 ms ab und versucht es alle 5 s neu.
+
+**🔇 Stumm**
+- Neu: `radio.rx_mute` (Funk → FRN) und `radio.tx_mute` (FRN → Funk) wirken sofort.
+- Squelch, Durchgang und PTT laufen weiter, nur der Ton ist still. So lässt sich ein Weg kurz abhören oder sperren, ohne
+  dass sich am Routing etwas ändert.
+
+**🧩 Technik**
+- `mixer.capture_switch()` findet den REC-Schalter der Karte; `GET /api/admin/sound/mixer` liefert ihn als
+  `capture_switch`.
+- `POST /api/admin/sound` mit `"quiet": true` schreibt beim Ziehen der Fader keine Meldung ins Ereignisprotokoll.
+- Die Pegelbalken und Schnellregler aus 0.8.0 sind im Mischpult aufgegangen. Die digitalen Pegel stehen nicht mehr unter
+  *VOX*, sondern als Fader im Pult.
+- Fehler behoben: Das Eingabefeld für die Testton-Frequenz hatte dieselbe ID wie die Spitzenfrequenz im Spektrum, deshalb
+  ging der Testton immer mit 1000 Hz raus. Jetzt gilt der eingegebene Wert.
+- Tests: `tests/test_sound.py` hat jetzt 30 Prüfungen. Neu sind REC-Schalter, Stumm in beide Richtungen, leises Speichern,
+  `/ws/sound` (Anmeldung, Takt, L/R, Abgriff wird wieder entfernt) und der Aufbau des Pults.
+
+**📖 Doku**
+- Handbuch (🔊 Audio, mit Tabelle der Kanalzüge), Anleitung Schritt 11 in 9 Sprachen, Fehlersuche, Technik und README
+  sind ergänzt.
+- Neue Screenshots: Mischpult, Kanalzug, MASTER und Kanalzüge der Karte.
+
+#### 🧪 Tests
+- Neu `builder/test/wiring_test.dart`: für **jede Platine** SA818 komplett und über Kreuz, Ton (Empfang + Senden + Masse),
+  beide Display-Arten vollständig, kein Pin doppelt belegt; SA818-Datenblatt (18 Anschlüsse).
+- `builder/test/wizard_test.dart` klickt den Assistenten mit dem neuen Schritt durch (Reiter Ton, Stiftleiste).
+- Neu `tests/test_boards.py`: Erkennung aus dem Modell-String in Python **und** `install.sh` gleich, jede Platine des
+  Builders ist im Gateway bekannt, PTT/Squelch der Vorbelegung passen zum Builder-Katalog.
+- Probebau (CI) baut jetzt auch NanoPi NEO, NanoPi NEO2 Black und ROCK Pi S aus echten DietPi-Images und zeigt bei einem
+  fehlenden Overlay die vorhandenen an.
+
+#### 📖 Doku
+- [docs/IMAGE.md](docs/IMAGE.md): neuer Schritt Verdrahtung, Tabelle aller Platinen mit Ton, „Verdrahtung je Platine“,
+  `n8image wiring`, Screenshot-Werkzeug `builder/tool/screenshots.sh`; alle Screenshots des Builders neu.
+- [README](README.md), [Handbuch](docs/HANDBUCH.md), [Installation](docs/INSTALLATION.md) und die Anleitung in 9 Sprachen
+  um die neuen Platinen und die Verdrahtung ergänzt.
+
+> ℹ️ Die Belegungen der neuen Platinen stammen aus den Unterlagen der Hersteller (FriendlyELEC, Radxa) und sind an echter
+> Hardware noch ungeprüft – der Builder weist darauf hin. Rückmeldungen gerne als Issue.
+
+## [0.10.1] – 2026-12-02
+
+### 🛡️ Sicherheits- und Fehlerprüfung · 🔐 Verbindungen zwischen den N8-Systemen durchgehend verschlüsselt
+
+Das ganze Gateway wurde durchgesehen: Webinterface, API, Installer, Update, Keep-Alive, Absturz-Wächter und die Verbindungen zu den
+anderen N8-Systemen. Gefundenes ist behoben, dazu zwei neue Testdateien. Nichts einzustellen – einfach aktualisieren.
+
+**🛡️ Root-Helfer fassen den Datenordner nur noch mit den Rechten des Dienstes an**
+- Keep-Alive (läuft jede Minute als root), Absturz-Wächter (`crash-hook`), `update.sh` und `install.sh --fix-perms` schreiben, kürzen,
+  löschen und ändern Rechte in `/opt/n8gateway/data` jetzt nur noch als Dienstbenutzer `n8gateway` (`setpriv`, ohne PAM) und folgen dort
+  keinem Symlink mehr; Eigentümer werden nur noch mit `chown -h` gesetzt. Der Absturz-Wächter öffnet seine Dateien relativ zum Ordner und
+  mit `O_NOFOLLOW`. So kann auch ein übernommener Dienst über den Datenordner keine Systemdatei verändern.
+- Der interne Zustand des Keep-Alive (Zähler, Neustarts) liegt jetzt bei root unter `/var/lib/n8-admin/n8gateway/` statt im Datenordner;
+  der alte Stand wird einmal übernommen.
+- Neue Prüfung `tests/test_admin_symlinks.py` (legt als root einen Testbenutzer an und spielt das mit Links im Datenordner durch).
+
+**👥 Anmeldung & Benutzer**
+- Mit dem **Standard-Login** `n8schicht / n8schicht` lässt sich nur noch das **eigene** Passwort ändern – andere Konten weder ändern noch löschen.
+- Bekommt ein **anderer Benutzer** ein neues Passwort, sind seine bisherigen Anmeldungen sofort beendet (steht im 📜 Protokoll).
+- Live-Verbindung (`/ws`) und Mithören (`/ws/audio`) prüfen den `Origin` des Browsers: angemeldete Daten und Mithören gibt es nur für die
+  eigene Seite, eine fremde Seite bekommt höchstens die öffentliche Sicht.
+
+**✅ Einstellungen werden auch beim normalen Speichern und beim Import geprüft**
+- Web-Adresse nur als IP-Adresse, Ports 1–65535, Update-Quelle nur `besitzer/repository` mit gültigem Branch, Links im Link-Menü nur
+  `http(s)://` (keine `javascript:`-Links), Zahlen ohne `NaN`/`∞` (sonst stürzten Pegel und Filter ab), Listen/Objekte mit richtigem Typ,
+  Texte höchstens 4000 Zeichen. Eine falsche Web-Adresse konnte bisher verhindern, dass der Dienst wieder startet.
+- Zu große Zahlen (z. B. `1e400`) führen nicht mehr zu einem Serverfehler.
+
+**🔐 Verbindungen zwischen den N8-Systemen**
+- **News-Ticker:** das Portal wird nur noch über `https://` gefragt (http nur auf demselben Rechner).
+- **Impressum & Datenschutz** und **Ticker:** Umleitungen von `https://` auf `http://` werden abgelehnt, Zertifikat immer geprüft.
+- **Logos der verbundenen Server:** nur noch über `https://`, kein Rückfall auf `http://`, keine Umleitung auf `http://`.
+- **⚡ Push ans Portal:** ins Internet nur über `https://`; `http://` nur noch zu einem Portal im eigenen LAN (der Inhalt ist dort
+  weiterhin mit dem Sync-Schlüssel verschlüsselt).
+- Übersicht aller Verbindungen und ihres Schutzes neu in [docs/SICHERHEIT.md](docs/SICHERHEIT.md#-verbindungen-zwischen-den-n8-systemen).
+
+**📖 Doku**
+- [SICHERHEIT.md](docs/SICHERHEIT.md): neue Abschnitte Sitzungen & Protokoll, Live-Verbindung nur von der eigenen Seite, geprüfte
+  Einstellungen, Verbindungen zwischen den N8-Systemen, Root-Helfer und Datenordner – mit neuen Screenshots
+  (Benutzer, Sitzungen, Protokoll, Keep-Alive, Berechtigungen).
+- [HANDBUCH.md](docs/HANDBUCH.md): neuer Abschnitt 🛡️ Sicherheit. Anleitung (DE/EN): Hinweis zu Standard-Login und Sitzungen.
+- `node tests/screenshots.js security` erzeugt die Screenshots der Sicherheits-Seiten.
 
 ## [0.10.0] – 2026-12-01
 

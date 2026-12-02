@@ -12,14 +12,14 @@ import math
 import time
 import wave
 
-from fastapi import Body, Depends, FastAPI, HTTPException
+from fastapi import Body, Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response
 
 from ..radio import audio_io, mixer
 
 # Diese Werte wirken sofort (die Funkseite liest sie bei jedem Rahmen), der Rest nach einem Neustart
 LIVE_KEYS = {"rx_gain_db": float, "tx_gain_db": float, "vox": bool, "vox_db": float, "vox_attack_ms": int, "vox_hang_ms": int,
-             "set_mixer": bool, "level_target_dbfs": float, "capture_channel": str}
+             "set_mixer": bool, "level_target_dbfs": float, "capture_channel": str, "rx_mute": bool, "tx_mute": bool}
 RESTART_KEYS = {"audio_in": str, "audio_out": str, "audio_buffer_ms": int}
 LIMITS = {"rx_gain_db": (-30, 30), "tx_gain_db": (-30, 30), "vox_db": (-60, -10), "vox_attack_ms": (0, 2000), "vox_hang_ms": (0, 10000),
           "audio_buffer_ms": (40, 1000), "level_target_dbfs": (-40, -6)}
@@ -124,7 +124,7 @@ def analyse(levels: list[float], peaks: list[float], target: float, gate: float 
             "target": target, "delta_db": delta, "verdict": verdict}
 
 
-def register(app: FastAPI, gw, require_admin) -> None:  # noqa: ANN001, C901
+def register(app: FastAPI, gw, require_admin, same_origin=None) -> None:  # noqa: ANN001, C901
     db = gw.db
 
     def rc() -> dict:
@@ -166,8 +166,9 @@ def register(app: FastAPI, gw, require_admin) -> None:  # noqa: ANN001, C901
         ctls.sort(key=lambda c: (not c["main"], c["name"].lower()))
         cap = mixer.capture_main(ctls, kind)
         pb = mixer.playback_main(ctls, kind)
+        sw = mixer.capture_switch(ctls, kind)
         return {"playback_main": pb["id"] if pb else None, "card": card, "kind": kind, **{f: mixer.KINDS[kind][f] for f in ("title", "icon", "hint")}, "controls": ctls,
-                "warnings": mixer.warnings(kind, ctls), "saved": len(saved), "capture_main": cap["id"] if cap else None,
+                "warnings": mixer.warnings(kind, ctls), "saved": len(saved), "capture_main": cap["id"] if cap else None, "capture_switch": sw["id"] if sw else None,
                 "recommended": [cid for cid, _ in mixer.recommended(kind)]}
 
     def store(card: str, states: dict[str, dict], replace: bool = False) -> None:
@@ -233,7 +234,8 @@ def register(app: FastAPI, gw, require_admin) -> None:  # noqa: ANN001, C901
         p = gw.router.ports.get("radio")
         if "capture_channel" in vals and p is not None and p.audio is not None:
             p.audio.channel = vals["capture_channel"]
-        gw.router.event("info", f"Audio-Einstellungen gespeichert von {user}" + (" – Soundkarte nach Neustart" if restart else ""))
+        if not data.get("quiet") or restart:            # Mischpult-Fader speichern bei jedem Schritt – ohne Eintrag im Ereignisprotokoll
+            gw.router.event("info", f"Audio-Einstellungen gespeichert von {user}" + (" – Soundkarte nach Neustart" if restart else ""))
         gw.router.notify()
         return {"ok": True, "restart_required": restart}
 
@@ -307,6 +309,62 @@ def register(app: FastAPI, gw, require_admin) -> None:  # noqa: ANN001, C901
                 "error": (a.error if a else "") or p.audio_error, "pending_ms": a.pending_ms() if a else 0,
                 "lr": [round(x, 1) for x in p.ch_levels], "channel": getattr(a, "channel", "mix") if a else "mix",
                 "spec": p.spec.bands(), "hz": dominant_hz(p.spec) if p.level > -60 else None, "cards_rev": p.cards_rev}
+
+    @app.websocket("/ws/sound")
+    async def sound_ws(sock: WebSocket) -> None:
+        """🎚️ Mischpult: VU-Meter flüssig – 25× je Sekunde Pegel (RMS und Spitze) für Ein- und Ausgang, links/rechts und
+        nach den digitalen Reglern; jedes dritte Mal dazu Spektrum, Squelch/PTT und Hotplug. Nur für Angemeldete."""
+        if not db.session_user(sock.cookies.get("n8g_session")) or (same_origin is not None and not same_origin(sock)):   # nur die eigene Seite
+            await sock.close(code=4401)
+            return
+        await sock.accept()
+        acc = {"i": -90.0, "ip": -90.0, "l": -90.0, "r": -90.0, "n": 0}
+        from ..audio.dsp import peak_dbfs
+
+        def tap(frame: bytes, level: float) -> None:
+            p = gw.router.ports.get("radio")
+            acc["i"] = max(acc["i"], level)
+            acc["ip"] = max(acc["ip"], peak_dbfs(frame))
+            if p is not None:
+                acc["l"], acc["r"] = max(acc["l"], p.ch_levels[0]), max(acc["r"], p.ch_levels[1])
+            acc["n"] += 1
+        tapped = None
+        tick = 0
+        try:
+            while True:
+                p = gw.router.ports.get("radio")
+                if p is not None and tapped is not p:
+                    if tapped is not None and tap in tapped.taps:
+                        tapped.taps.remove(tap)
+                    p.taps.append(tap)
+                    tapped = p
+                a = p.audio if p is not None else None
+                c = rc()
+                out = float(getattr(a, "out_level", -90.0)) if a else -90.0
+                rxg, txg = float(c.get("rx_gain_db", 0) or 0), float(c.get("tx_gain_db", 0) or 0)
+                fresh = acc["n"] > 0
+                if not fresh and p is not None and a is not None and a.alive:     # kein neuer Rahmen in 40 ms: letzten Stand halten
+                    acc.update({"i": p.level, "ip": p.peak if time.monotonic() - p.peak_at < 0.1 else p.level, "l": p.ch_levels[0], "r": p.ch_levels[1]})
+                    fresh = True
+                m = {"t": "vu", "i": round(acc["i"], 1), "ip": round(acc["ip"], 1), "l": round(acc["l"], 1), "r": round(acc["r"], 1),
+                     "o": round(out, 1), "run": bool(a and a.alive),
+                     # nach den digitalen Reglern: was nach FRN geht bzw. was das Gateway zur Karte schickt
+                     "frn": -90.0 if c.get("rx_mute") or not fresh else round(min(0.0, acc["i"] + rxg), 1),
+                     "tx": round(float(getattr(p, "tx_level", -90.0)) if p is not None and p.tx_state != "idle" else -90.0, 1)}
+                if tick % 3 == 0 and p is not None:
+                    m.update({"spec": p.spec.bands(), "hz": dominant_hz(p.spec) if p.level > -60 else None, "cos": p.cos, "cos_raw": p.cos_raw,
+                              "ptt": p.ptt, "clips": p.clips, "channel": getattr(a, "channel", "mix") if a else "mix", "cards_rev": p.cards_rev,
+                              "uses_vox": p.uses_vox, "error": (a.error if a else "") or p.audio_error,
+                              "rx_mute": bool(c.get("rx_mute")), "tx_mute": bool(c.get("tx_mute"))})
+                acc.update({"i": -90.0, "ip": -90.0, "l": -90.0, "r": -90.0, "n": 0})
+                await sock.send_json(m)
+                tick += 1
+                await asyncio.sleep(0.04)
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+        finally:
+            if tapped is not None and tap in tapped.taps:
+                tapped.taps.remove(tap)
 
     async def capture(seconds: float, want_pcm: bool, each=None) -> tuple[list[float], list[float], bytes]:  # noqa: ANN001
         p = port()

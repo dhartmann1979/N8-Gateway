@@ -37,6 +37,7 @@ import html
 import json
 import re
 import time
+import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -176,11 +177,23 @@ def clean_url(url: str) -> str:
     return f"{p.scheme}://{netloc}"
 
 
+class _NoDowngrade(urllib.request.HTTPRedirectHandler):
+    """Weiterleitungen nur https → https: eine verschlüsselte Abfrage darf nie auf http umgelenkt werden."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001, ANN201
+        if urllib.parse.urlsplit(req.full_url).scheme == "https" and urllib.parse.urlsplit(newurl).scheme != "https":
+            raise urllib.error.HTTPError(newurl, code, "Weiterleitung auf unverschlüsseltes http abgelehnt", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_NoDowngrade, urllib.request.HTTPSHandler(context=ssl.create_default_context()))
+
+
 def _http_fetch(url: str, headers: Dict[str, str]):
     """GET → (Status, Header in Kleinbuchstaben, Inhalt). 304 ist kein Fehler."""
     rq = urllib.request.Request(url, headers={"User-Agent": f"N8Legal/{VERSION}", "Accept": "application/json", **headers})
     try:
-        with urllib.request.urlopen(rq, timeout=15) as r:      # noqa: S310 – nur http(s), siehe clean_url
+        with _OPENER.open(rq, timeout=15) as r:      # noqa: S310 – nur http(s), siehe clean_url
             return r.status, {k.lower(): v for k, v in r.headers.items()}, r.read(MAX_EXPORT + 1)
     except urllib.error.HTTPError as e:
         return e.code, {k.lower(): v for k, v in (e.headers or {}).items()}, b""

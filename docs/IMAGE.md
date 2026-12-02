@@ -6,6 +6,11 @@ Der **N8 Gateway Image-Builder** ist ein Programm für **Windows, macOS und Linu
 SD-Karten-Image, das beim ersten Start **ganz allein** zum laufenden N8 Gateway wird – ohne Tastatur, ohne Bildschirm,
 ohne Shell. Danach geht es wie gewohnt im Browser weiter.
 
+**Neu in 1.0.0:** Der Builder zeigt für **jede Platine die komplette Verdrahtung** – SA818, Ton, Display (I2C und SPI)
+und die ganze Stiftleiste – als farbigen Schaltplan, den du **als Bild speichern** oder als Text kopieren kannst. Dazu
+kommen drei weitere Platinen mit **eingebautem analogem Ton** (NanoPi NEO, NanoPi NEO2 / NEO2 Black, Radxa ROCK Pi S),
+eine Platinen-Galerie mit Filter und ein überarbeitetes Design.
+
 <p align="center"><img src="screenshots/image-builder/1-willkommen.png" width="820" alt="N8 Gateway Image-Builder – Willkommen"></p>
 
 ## Inhalt
@@ -13,7 +18,7 @@ ohne Shell. Danach geht es wie gewohnt im Browser weiter.
 1. [Download](#1-download)
 2. [Was die App macht – der robuste Weg](#2-was-die-app-macht--der-robuste-weg)
 3. [Schritt für Schritt](#3-schritt-für-schritt)
-4. [Unterstützte Platinen und Images](#4-unterstützte-platinen-und-images)
+4. [Unterstützte Platinen und Images](#4-unterstützte-platinen-und-images) · [Verdrahtung je Platine](#verdrahtung-je-platine)
 5. [Orange Pi Zero 1 und Zero 2: Bootloader-Tausch](#5-orange-pi-zero-1-und-zero-2-bootloader-tausch)
 6. [Was beim ersten Start passiert](#6-was-beim-ersten-start-passiert)
 7. [Kommandozeile `n8image`](#7-kommandozeile-n8image)
@@ -88,10 +93,22 @@ Was du brauchst, wie es abläuft, und die wichtigste Regel: **Nie ohne Antenne s
 
 ### Schritt 2 – Platine
 
-<p align="center"><img src="screenshots/image-builder/2-platine.png" width="820" alt="Platine wählen – Orange Pi Zero mit VoltNode-Belegung"></p>
+<p align="center"><img src="screenshots/image-builder/2-platine.png" width="820" alt="Platine wählen – Galerie mit Ton-Filter, Orange Pi Zero mit VoltNode-Belegung"></p>
 
-Platine anklicken, beim Raspberry Pi das Modell wählen. Die App zeigt eine **Draufsicht**, die **Anschlusstabelle für
-das SA818** und die ganze **Stiftleiste** (UART cyan, PTT orange, Squelch pink).
+Alle Platinen als Galerie. Jede Karte zeigt, wie der **Ton** angeschlossen wird:
+
+| Plakette | Bedeutung |
+|---|---|
+| 🟢 **Analog-Codec ein + aus** / **Analog-Klinke ein + aus** | Ton-Ein- und -Ausgang sind eingebaut – das SA818 hängt **ohne Soundkarte** direkt dran |
+| 🟠 **Analog aus + USB-Mikro** | nur ein analoger Ausgang; für den Empfangston eine USB-Soundkarte (CM108) |
+| 🔵 **USB-Soundkarte** | Ton komplett über eine USB-Soundkarte (CM108) |
+
+Mit dem Filter **„Analoger Ton eingebaut“** bleiben nur die Platinen, die ohne Zusatzteile auskommen. Darunter der
+**Steckbrief**: Modell (z. B. Raspberry Pi 5 oder NanoPi NEO2 Black), DietPi-Image, Schnittstelle des SA818, WLAN,
+Ton-Anschluss, ob die Belegung schon an echter Hardware geprüft ist, sowie die vier wichtigsten Pins (RXD, TXD, PTT,
+Squelch) mit Knopf **„Komplette Verdrahtung ansehen“**.
+
+<p align="center"><img src="screenshots/image-builder/2-platine-analog.png" width="820" alt="Filter Analoger Ton eingebaut – NanoPi NEO2"></p>
 
 Beim **Orange Pi Zero** ist die Belegung des **VoltNode**-Aufsatzes
 ([github.com/dhartmann1979/VoltNode](https://github.com/dhartmann1979/VoltNode)) vorbelegt:
@@ -110,7 +127,35 @@ Mit eingeschalteter Vorbelegung startet das Gateway schon fertig eingestellt. Al
 <p align="center"><img src="screenshots/image-builder/2-platine-rpi.png" width="820" alt="Platine Raspberry Pi"></p>
 </details>
 
-### Schritt 3 – Netzwerk
+### Schritt 3 – Verdrahtung (neu)
+
+<p align="center"><img src="screenshots/image-builder/3-verdrahtung.png" width="820" alt="Verdrahtung SA818 am Orange Pi Zero"></p>
+
+Für die gewählte Platine zeigt der Builder **fünf Pläne** – links die Platine, rechts das Gerät, dazwischen farbige
+Leitungen mit Pfeil in Signalrichtung und den nötigen Bauteilen:
+
+| Reiter | Inhalt |
+|---|---|
+| 📡 **Funkmodul SA818** | UART über Kreuz (TX → RXD, RX ← TXD), PTT, Squelch (SQ), PD an 3,3 V, VBAT an 5 V, Masse, Antenne, H/L (Sendeleistung) |
+| 🎚️ **Ton** | AF_OUT → Eingang der Platine (mit 1 µF und Spannungsteiler 10 kΩ/1 kΩ), Ausgang der Platine → MIC_IN (1 µF, 10-kΩ-Trimmer), Masse |
+| ▭ **Display I2C** | OLED 0,91″–1,3″ oder Zeichen-LCD: VCC, GND, SCL, SDA |
+| 🖥️ **Display SPI** | TFT/OLED: VCC, GND, SCK, MOSI, CS, DC, RST, Hintergrundlicht |
+| ▦ **Stiftleiste** | die ganze Leiste farbig nach Verwendung, bei Codec-Platinen zusätzlich die Audio-Leiste |
+
+Unter dem Plan stehen die **Verbindungstabelle**, **„Gut zu wissen“** (z. B. PTT/SQ sind beim SA818 low-aktiv) und eine
+**Einkaufsliste**. **Als Bild speichern** legt den Plan als PNG in den Ausgabeordner (`N8-Verdrahtung_<platine>_<reiter>.png`)
+– zum Ausdrucken für die Werkbank. **Als Text kopieren** bzw. **Alle Pläne als Text** kopiert die Tabellen in die
+Zwischenablage. Belegungen, die noch nicht an echter Hardware geprüft sind, tragen einen gelben Hinweis.
+
+<details><summary>Weitere Pläne (Orange Pi Zero: Ton, Display I2C, Display SPI, Stiftleiste)</summary>
+
+<p align="center"><img src="screenshots/image-builder/verdrahtung-opi-zero-ton.png" width="820" alt="Ton am Orange Pi Zero"></p>
+<p align="center"><img src="screenshots/image-builder/verdrahtung-opi-zero-display-i2c.png" width="820" alt="I2C-Display am Orange Pi Zero"></p>
+<p align="center"><img src="screenshots/image-builder/verdrahtung-opi-zero-display-spi.png" width="820" alt="SPI-Display am Orange Pi Zero"></p>
+<p align="center"><img src="screenshots/image-builder/verdrahtung-opi-zero-stiftleiste.png" width="820" alt="Stiftleiste und 13-Pin-Audio-Leiste des Orange Pi Zero"></p>
+</details>
+
+### Schritt 4 – Netzwerk
 
 <p align="center"><img src="screenshots/image-builder/3-netzwerk.png" width="820" alt="Netzwerk"></p>
 
@@ -120,7 +165,7 @@ Mit eingeschalteter Vorbelegung startet das Gateway schon fertig eingestellt. Al
   richtig, wenn das Gateway seinen gepflegten Treiber gebaut hat.
 * **IP-Adresse** automatisch (DHCP, empfohlen) oder fest.
 
-### Schritt 4 – System
+### Schritt 5 – System
 
 <p align="center"><img src="screenshots/image-builder/4-system.png" width="820" alt="System"></p>
 
@@ -134,14 +179,14 @@ Es gibt **zwei verschiedene Zugänge**:
 Außerdem: Zeitzone, Systemsprache, Tastatur, SSH-Server (Dropbear oder OpenSSH), Titel und Port der Weboberfläche.
 Unter **Erweitert**: Debian-Version, Zweig des Repos und ein eigenes, schon geladenes DietPi-Image.
 
-### Schritt 5 – Image bauen
+### Schritt 6 – Image bauen
 
 <p align="center"><img src="screenshots/image-builder/5-bauen.png" width="820" alt="Image bauen"></p>
 
 Zusammenfassung prüfen, Ordner wählen (Vorgabe: *Downloads*), **Image bauen**. Die App zeigt jeden Schritt mit
 Fortschritt. Das fertige Image ist etwa 1–2 GB groß.
 
-### Schritt 6 – SD-Karte
+### Schritt 7 – SD-Karte
 
 <p align="center"><img src="screenshots/image-builder/6-sd-karte.png" width="820" alt="SD-Karte schreiben"></p>
 
@@ -152,7 +197,7 @@ Empfohlen ist der **[Raspberry Pi Imager](https://www.raspberrypi.com/software/)
 
 > ⚠️ **Windows** fragt nach dem Schreiben oft, ob der Datenträger formatiert werden soll – **Abbrechen!**
 
-### Schritt 7 – Erster Start
+### Schritt 8 – Erster Start
 
 <p align="center"><img src="screenshots/image-builder/7-erster-start.png" width="820" alt="Erster Start"></p>
 
@@ -164,16 +209,54 @@ Empfohlen ist der **[Raspberry Pi Imager](https://www.raspberrypi.com/software/)
 
 ## 4. Unterstützte Platinen und Images
 
-| Platine | DietPi-Image | SA818 | Hinweis |
+| Platine | DietPi-Image | SA818 | Ton | Hinweis |
+|---|---|---|---|---|
+| **Orange Pi Zero / Zero LTS** (H2+/H3) ⭐ | `NanoPiNEO-ARMv7` + Armbian-U-Boot | `/dev/ttyS1` | 🟢 Codec, 13-Pin-Leiste | [Bootloader-Tausch](#5-orange-pi-zero-1-und-zero-2-bootloader-tausch), VoltNode-Vorbelegung, an Hardware geprüft |
+| **NanoPi NEO** (H3) 🆕 | `NanoPiNEO-ARMv7` | `/dev/ttyS1` | 🟢 Codec, 4-polige Audio-Leiste | offizielles Image, 24-Pin-Header |
+| **NanoPi NEO2 / NEO2 Black** (H5) 🆕 | `NanoPiNEO2-ARMv8` / `NanoPiNEO2Black-ARMv8` | `/dev/ttyS1` | 🟢 Codec, 4-polige Audio-Leiste (anders belegt als NEO) | offizielles Image, 64 Bit |
+| **Radxa ROCK Pi S** (RK3308) 🆕 | `ROCKPiS-ARMv8` | `/dev/ttyS3` | 🟢 Codec, Header 2 | SA818 an UART3 (Header 2, Pin 39/40), Konsole bleibt UART0; I2C1/SPI2 per eigenem Overlay |
+| **ASUS Tinker Board / S** (RK3288) | `ASUSTB-ARMv7` | `/dev/ttyS1` | 🟢 3,5-mm-Headset-Buchse (CTIA) | Konsole bleibt auf UART2 (Pin 32/33) |
+| **Orange Pi Zero 2** (H616) | `OrangePiZero3-ARMv8` + Armbian-U-Boot | `/dev/ttyS5` | 🟠 Line-Out + USB-Mikro | [Bootloader-Tausch](#5-orange-pi-zero-1-und-zero-2-bootloader-tausch) |
+| **Orange Pi Zero 3** (H618) | `OrangePiZero3-ARMv8` | `/dev/ttyS5` | 🟠 Line-Out + USB-Mikro | offizielles Image |
+| **Raspberry Pi 3 / 4 / 400 / Zero 2 W** | `RPi234-ARMv8` | `/dev/serial0` | 🔵 USB-Soundkarte | |
+| **Raspberry Pi 5 / 500** | `RPi5-ARMv8` | `/dev/serial0` | 🔵 USB-Soundkarte | |
+| **Raspberry Pi 2** | `RPi2-ARMv7` | `/dev/serial0` | 🔵 USB-Soundkarte | |
+| **Raspberry Pi 1 B+ / Zero / Zero W** | `RPi1-ARMv6` | `/dev/serial0` | 🔵 USB-Soundkarte | |
+
+**Warum diese Platinen?** Gesucht waren Einplatinenrechner, die einen **analogen Audio-Codec mit Ein- und Ausgang**
+schon an Bord haben und für die es ein **offizielles DietPi-Image** gibt – dann braucht es außer dem SA818 und ein paar
+passiven Bauteilen nichts. Das trifft auf die Allwinner H2+/H3/H5 (Orange Pi Zero, NanoPi NEO/NEO2), den Rockchip RK3308
+(ROCK Pi S) und das Tinker Board (Headset-Buchse) zu. Die Zero 2/3 (H616/H618) führen nur den Ausgang heraus, der
+Raspberry Pi hat gar keinen analogen Eingang.
+
+> ℹ️ Die Belegungen von NanoPi NEO/NEO2, ROCK Pi S, Tinker Board und Orange Pi Zero 2/3 stammen aus den Unterlagen der
+> Hersteller (FriendlyELEC-Wiki, Radxa-Doku) und sind **an echter Hardware noch ungeprüft**. Die Images selbst baut und
+> prüft der wöchentliche Probebau. Rückmeldungen bitte als Issue.
+
+### Verdrahtung je Platine
+
+Der Reiter **Ton** im Builder für jede Platine mit eingebautem Codec:
+
+| Platine | Empfang (SA818 AF_OUT →) | Senden (→ SA818 MIC_IN) | Masse |
 |---|---|---|---|
-| **Orange Pi Zero / Zero LTS** (H2+/H3) ⭐ | `NanoPiNEO-ARMv7` + Armbian-U-Boot | `/dev/ttyS1` | [Bootloader-Tausch](#5-orange-pi-zero-1-und-zero-2-bootloader-tausch), VoltNode-Vorbelegung |
-| **Orange Pi Zero 2** (H616) | `OrangePiZero3-ARMv8` + Armbian-U-Boot | `/dev/ttyS5` | [Bootloader-Tausch](#5-orange-pi-zero-1-und-zero-2-bootloader-tausch) |
-| **Orange Pi Zero 3** (H618) | `OrangePiZero3-ARMv8` | `/dev/ttyS5` | offizielles Image |
-| **Raspberry Pi 3 / 4 / 400 / Zero 2 W** | `RPi234-ARMv8` | `/dev/serial0` | |
-| **Raspberry Pi 5 / 500** | `RPi5-ARMv8` | `/dev/serial0` | |
-| **Raspberry Pi 2** | `RPi2-ARMv7` | `/dev/serial0` | |
-| **Raspberry Pi 1 B+ / Zero / Zero W** | `RPi1-ARMv6` | `/dev/serial0` | |
-| **ASUS Tinker Board / S** (RK3288) | `ASUSTB-ARMv7` | `/dev/ttyS1` | Konsole bleibt auf UART2 (Pin 32/33) |
+| Orange Pi Zero | 13-Pin-Leiste Pin 12 **MIC-P** (Pin 11 MIC-N an Masse) | Pin 8 **LINEOUT-L** | Pin 2 |
+| NanoPi NEO | Audio-Leiste Pin 4 **MICIN1P** (Pin 3 MICIN1N an Masse) | Pin 1 **LINEOUT-L** | Stiftleiste Pin 6 |
+| NanoPi NEO2 / Black | Audio-Leiste Pin 1 **MIC-P** (Pin 2 MIC-N an Masse) | Pin 4 **LINEOUT-L** | Stiftleiste Pin 6 |
+| ROCK Pi S | Header 2 Pin 50 **MICP1** (Pin 49 MICN1 an Masse) | Pin 52 **LINEOUT_L** | Pin 27 |
+| Tinker Board / S | Klinke **Hülse** (Mikrofon) | Klinke **Spitze** (Kopfhörer links) | Ring 2 |
+
+<table><tr>
+<td><img src="screenshots/image-builder/verdrahtung-nanopi-neo-ton.png" alt="NanoPi NEO – Ton"></td>
+<td><img src="screenshots/image-builder/verdrahtung-rockpi-s-ton.png" alt="ROCK Pi S – Ton"></td>
+</tr><tr>
+<td><img src="screenshots/image-builder/verdrahtung-tinker-ton.png" alt="Tinker Board – Ton"></td>
+<td><img src="screenshots/image-builder/verdrahtung-rpi-ton.png" alt="Raspberry Pi – Ton über USB-Soundkarte"></td>
+</tr></table>
+
+<details><summary>ROCK Pi S: SA818 und beide Stiftleisten</summary>
+<p align="center"><img src="screenshots/image-builder/verdrahtung-rockpi-s-sa818.png" width="820" alt="ROCK Pi S – SA818 an UART3"></p>
+<p align="center"><img src="screenshots/image-builder/verdrahtung-rockpi-s-stiftleiste.png" width="820" alt="ROCK Pi S – Header 1 und 2"></p>
+</details>
 
 Bevorzugt wird **Debian Trixie**, sonst Bookworm. Die Liste steht in [`image/boards.json`](../image/boards.json).
 Der Workflow **Image-Probebau** prüft jede Woche, ob alle Images und Bootloader noch erreichbar sind, und baut
@@ -226,6 +309,7 @@ N8_PASSWORD='geheim123' n8image build --board opi-zero --preset voltnode \
     --hostname funkgw --wifi-ssid Hausnetz --wifi-key 'wlanpasswort'
 n8image build --board rpi --variant rpi5 --static 192.168.1.50/24 --gateway 192.168.1.1
 n8image check                                     # alle Quellen erreichbar?
+n8image wiring --board nanopi-neo                 # Verdrahtung SA818, Ton, Displays als Tabelle (--lang en)
 n8image help                                      # alle Optionen
 ```
 
@@ -255,5 +339,11 @@ Ohne `--password` bzw. `N8_PASSWORD` fragt das Werkzeug verdeckt nach. Downloads
 * App-Symbol und Schriftzug: `python3 tool/make_branding.py` (SVG → PNG über Chromium/Playwright) erzeugt
   `assets/logos/app-icon.png`, `image-builder-logo.png`, die macOS-Symbole und `windows/runner/resources/app_icon.ico`.
 * Tests: `cd builder && flutter test` (braucht unter Linux `dosfstools`, `mtools`, `xz-utils`).
+  `test/wiring_test.dart` prüft die Verdrahtung jeder Platine (UART über Kreuz, Ton, Displays, kein Pin doppelt).
+* Verdrahtung: Pins, Ton-Anschluss (`audio`) und SA818-Belegung (`sa818`) stehen in `image/boards.json`, die Pläne
+  rechnet `builder/lib/core/wiring.dart` aus (gleich für App und `n8image wiring`), gezeichnet von `lib/ui/wiring_view.dart`.
+* Screenshots: `flutter build linux --release`, dann z. B.
+  `bash tool/screenshots.sh ../docs/screenshots/image-builder 3-verdrahtung N8_PAGE=2 N8_BOARD=opi-zero N8_TAB=0 N8_WINDOW_HEIGHT=1760`
+  (`N8_TAB` 0–4 = Reiter der Verdrahtung, `N8_FILTER=analog`, `N8_LANG=en`, `N8_DEMO=1`, `N8_DONE=1`).
 * Workflows: **Image-Builder** (Tests, Apps für Windows/macOS/Linux, CLI, Release) und **Image-Probebau** (echte
   DietPi-Images).

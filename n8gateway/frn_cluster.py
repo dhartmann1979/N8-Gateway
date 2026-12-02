@@ -14,9 +14,11 @@ Ohne ADN-Dashboard (anderer FRN-Server) bleibt es beim eingetragenen Server und 
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import socket
 import ssl
+import urllib.parse
 import urllib.request
 from typing import Any, Dict, Optional, Tuple
 
@@ -27,18 +29,37 @@ def _get(url: str) -> Optional[Dict[str, Any]]:
     req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "N8Gateway (FRN master/backup)"})
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT, context=ssl.create_default_context()) as r:
+            if url.startswith("https:") and not r.geturl().startswith("https:"):
+                return None                       # Umleitung von https auf http: nicht glauben
             d = json.loads(r.read(256 * 1024))
             return d if isinstance(d, dict) else None
     except Exception:  # noqa: BLE001 – kein Dashboard, kein JSON, kein Netz: einfach nicht erkannt
         return None
 
 
+def _lan(host: str) -> bool:
+    """Liegt der Host im Heimnetz oder auf diesem Rechner? Nur dort ist unverschlüsseltes http als Rückfall erlaubt."""
+    try:
+        h = urllib.parse.urlsplit("//" + host).hostname or ""
+    except ValueError:
+        return False
+    try:
+        addrs = {ipaddress.ip_address(h)}
+    except ValueError:
+        try:
+            addrs = {ipaddress.ip_address(a[4][0].split("%")[0]) for a in socket.getaddrinfo(h, None)}
+        except (OSError, ValueError):
+            return False
+    return bool(addrs) and all(a.is_private or a.is_loopback or a.is_link_local for a in addrs)
+
+
 def dashboard(host: str, path: str) -> Optional[Dict[str, Any]]:
-    """Antwort des Dashboards auf dem FRN-Host (erst https, dann http)."""
+    """Antwort des Dashboards auf dem FRN-Host – über https mit Zertifikatsprüfung. Unverschlüsseltes http nur noch im
+    Heimnetz (sonst könnte jemand unterwegs eine falsche Master/Backup-Angabe unterschieben)."""
     host = (host or "").strip()
     if not host or any(c in host for c in "/?#@ "):
         return None
-    for scheme in ("https", "http"):
+    for scheme in (("https", "http") if _lan(host) else ("https",)):
         d = _get(f"{scheme}://{host}{path}")
         if d is not None:
             return d

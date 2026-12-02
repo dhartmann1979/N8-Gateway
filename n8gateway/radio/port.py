@@ -369,6 +369,8 @@ class RadioPort(Port):
             return
         g = float(self.c.get("tx_gain_db", 0))
         out = gain(pcm, g) if g else pcm
+        if self.c.get("tx_mute"):
+            out = b"\0" * len(out)                           # 🎚️ Mischpult „Stumm“: PTT bleibt, der Ton ist still
         self.tx_level = level_dbfs(out)
         if not self.muted:
             self.audio.write(out)
@@ -460,7 +462,11 @@ class RadioPort(Port):
             tap(frame, self.level)
         if self.rx_active and self.cos:
             g = float(self.c.get("rx_gain_db", 0))
-            self.router.rx_audio(self, gain(frame, g) if g else frame)
+            if self.c.get("rx_mute"):
+                frame = b"\0" * len(frame)                   # 🎚️ Mischpult „Stumm“: Durchgang bleibt, FRN hört Stille
+            elif g:
+                frame = gain(frame, g)
+            self.router.rx_audio(self, frame)
 
     def _read_raw(self) -> bool:
         if self.no_cos_line:

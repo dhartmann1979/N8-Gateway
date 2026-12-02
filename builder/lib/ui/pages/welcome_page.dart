@@ -1,4 +1,5 @@
 // Seite 1: Willkommen – was man braucht, wie es abläuft, Sicherheitshinweise.
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../state.dart';
@@ -58,6 +59,49 @@ class WelcomePage extends StatelessWidget {
         ]),
       ),
       const SizedBox(height: 20),
+      Glass(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+              child: Text(
+                  t('${app.catalog.boards.length} Platinen · ${app.catalog.boards.where((b) => b.audio.analog).length} davon mit eingebautem Analog-Ton',
+                      '${app.catalog.boards.length} boards · ${app.catalog.boards.where((b) => b.audio.analog).length} with built-in analog audio'),
+                  style: h2),
+            ),
+            TextButton.icon(
+              onPressed: () => app.go(1),
+              icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+              label: Text(t('Platine wählen', 'Choose board')),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (final b in app.catalog.boards)
+                Container(
+                  width: 112,
+                  margin: const EdgeInsets.only(right: 10),
+                  padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: .22),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: b.audio.analog ? N8.ok.withValues(alpha: .45) : N8.glassBorder),
+                  ),
+                  child: Column(children: [
+                    SizedBox(height: 54, child: SvgPicture.asset('assets/boards/${b.picture}.svg')),
+                    const SizedBox(height: 6),
+                    Text(b.name.split(' / ').first, textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, height: 1.2)),
+                    const SizedBox(height: 4),
+                    Icon(b.audio.analog ? Icons.graphic_eq : Icons.usb, size: 15, color: b.audio.analog ? N8.ok : N8.accent),
+                  ]),
+                ),
+            ]),
+          ),
+        ]),
+      ),
+      const SizedBox(height: 18),
       LayoutBuilder(builder: (context, c) {
         final wide = c.maxWidth > 760;
         final a = Glass(
@@ -65,7 +109,10 @@ class WelcomePage extends StatelessWidget {
             Text(t('Das brauchst du', 'What you need'), style: h2),
             const SizedBox(height: 8),
             need(Icons.memory, t('Eine Platine', 'A board'),
-                t('Orange Pi Zero / Zero 2 / Zero 3, Raspberry Pi (40-Pin) oder ASUS Tinker Board', 'Orange Pi Zero / Zero 2 / Zero 3, Raspberry Pi (40-pin) or ASUS Tinker Board')),
+                t('Am einfachsten mit eingebautem Analog-Ton: Orange Pi Zero, NanoPi NEO / NEO2, ROCK Pi S, Tinker Board. '
+                    'Auch: Orange Pi Zero 2 / 3 und Raspberry Pi mit USB-Soundkarte.',
+                    'Easiest with built-in analog audio: Orange Pi Zero, NanoPi NEO / NEO2, ROCK Pi S, Tinker Board. '
+                    'Also: Orange Pi Zero 2 / 3 and Raspberry Pi with a USB sound card.')),
             need(Icons.sd_card_outlined, t('microSD-Karte ab 8 GB', 'microSD card, 8 GB or more'),
                 t('Marken-Karte (A1/Class 10) und ein Kartenleser am Computer', 'Brand card (A1/Class 10) and a card reader')),
             need(Icons.settings_input_antenna, t('SA818-Funkmodul mit Antenne', 'SA818 radio module with antenna'),
@@ -80,17 +127,21 @@ class WelcomePage extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(t('So läuft es ab', 'How it works'), style: h2),
             const SizedBox(height: 12),
-            StepItem(1, t('Hier einstellen', 'Configure here'), t('Platine, Netzwerk, Passwort – etwa 3 Minuten.', 'Board, network, password – about 3 minutes.'),
+            StepItem(1, t('Platine wählen und verdrahten', 'Pick the board and wire it'),
+                t('Der Builder zeigt für jede Platine, wie SA818, Ton und Display angeschlossen werden – zum Speichern als Bild.',
+                    'For every board the builder shows how to connect the SA818, audio and display – savable as an image.'),
+                icon: Icons.cable),
+            StepItem(2, t('Hier einstellen', 'Configure here'), t('Netzwerk, Passwort – etwa 3 Minuten.', 'Network, password – about 3 minutes.'),
                 icon: Icons.tune),
-            StepItem(2, t('Image bauen', 'Build the image'),
+            StepItem(3, t('Image bauen', 'Build the image'),
                 t('Die App lädt DietPi (ca. 150–300 MB), prüft die Prüfsumme und richtet es ein.', 'The app downloads DietPi (approx. 150–300 MB), verifies the checksum and sets it up.'),
                 icon: Icons.construction),
-            StepItem(3, t('Auf die SD-Karte schreiben', 'Write to the SD card'),
+            StepItem(4, t('Auf die SD-Karte schreiben', 'Write to the SD card'),
                 t('Mit Raspberry Pi Imager oder balenaEtcher – die App zeigt, wie.', 'With Raspberry Pi Imager or balenaEtcher – the app shows how.'),
                 icon: Icons.sd_card_outlined),
-            StepItem(4, t('Einschalten und warten', 'Power on and wait'),
+            StepItem(5, t('Einschalten und warten', 'Power on and wait'),
                 t('15–30 Minuten richtet sich alles selbst ein.', '15–30 minutes of automatic setup.'), icon: Icons.hourglass_bottom),
-            StepItem(5, t('Im Browser weiter', 'Continue in the browser'),
+            StepItem(6, t('Im Browser weiter', 'Continue in the browser'),
                 t('http://n8gateway.local – Anmeldung n8schicht / n8schicht.', 'http://n8gateway.local – log in with n8schicht / n8schicht.'),
                 icon: Icons.language),
           ]),

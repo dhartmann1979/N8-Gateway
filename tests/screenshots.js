@@ -5,7 +5,8 @@
  *   node tests/screenshots.js main
  *   N8G_DEMO_SETUP=1 N8G_DEMO_ANT=1 python3 tests/demo_server.py &   → frisch installiert (Assistent, Warntafel)
  *   node tests/screenshots.js setup
- *   node tests/screenshots.js audio                      → nur die 🔊 Audio-Seite (Mischpult, Pegel, Einpegeln)
+ *   node tests/screenshots.js audio                      → nur die 🔊 Audio-Seite (Mischpult mit Kanalzügen, VU, Einpegeln)
+ *   node tests/screenshots.js security                   → nur Benutzer, Sitzungen, Protokoll, Keep-Alive, Berechtigungen (docs/SICHERHEIT.md)
  *   node tests/screenshots.js display                    → nur die 🖥️ Display-Seiten (Hardware, Stil, Beispiele, Zeichen-LCD)
  *   (Beispielbilder aller Display-Vorlagen: python3 tools/display_examples.py)
  *
@@ -65,7 +66,10 @@ async function shot(ctx, file, url, png) {   // Display-Vorschau direkt als Bild
     await waitLive(page, 'Funk');                                  // Sprache vom Funkgerät für Pegel und Einpegeln
     await page.click('#sndCal'); await sleep(7500);
     await page.screenshot({ path: path.join(OUT, 'admin-audio.png'), fullPage: true });
-    const mx2 = await page.$('#sndMixer'); if (mx2) await mx2.evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 200)); if (mx2) await mx2.screenshot({ path: path.join(OUT, 'admin-audio-mischpult.png') });
+    const mx2 = await page.$('#sndMixer'); if (mx2) await mx2.evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 200)); if (mx2) await mx2.screenshot({ path: path.join(OUT, 'admin-audio-kanalzuege.png') });
+    const desk = await page.$('#desk');                            // 🎚️ Hauptpult mit laufenden VU-Metern (Funk spricht)
+    if (desk) { await desk.evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 160)); await waitLive(page, 'Funk'); await sleep(400);
+      await desk.screenshot({ path: path.join(OUT, 'admin-audio-mischpult.png') }); }
     const cal = await page.$('#sndCal'); if (cal) { await cal.evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 400)); const box = await cal.evaluateHandle(e => e.closest('.snd-box')); await box.asElement().screenshot({ path: path.join(OUT, 'admin-audio-einpegeln.png') }); }
     const sp = await page.$('.snd-spec'); if (sp) await sp.evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 420));
     await waitLive(page, 'Funk'); await sleep(300);
@@ -73,7 +77,15 @@ async function shot(ctx, file, url, png) {   // Display-Vorschau direkt als Bild
     await waitLive(page, 'Funk'); await page.click('#sndChDet'); await sleep(3800);
     const kb = await page.$('#snd_ch'); if (kb) { const f = await kb.evaluateHandle(e => e.closest('.form')); await f.asElement().evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 200)); await sleep(300); await f.asElement().screenshot({ path: path.join(OUT, 'admin-audio-kanal.png') }); }
     await waitLive(page, 'Funk');
-    const m = await page.$('.snd-meters'); if (m) { await m.evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 300)); await sleep(300); } if (m) await m.screenshot({ path: path.join(OUT, 'admin-audio-pegel.png') });
+    const m = await page.$('#deskBridge'); if (m) { await m.evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 300)); await sleep(300); } if (m) await m.screenshot({ path: path.join(OUT, 'admin-audio-pegel.png') });
+    const strip = await page.$('#deskMain .strip.in'); if (strip) await strip.screenshot({ path: path.join(OUT, 'admin-audio-kanalzug.png') });
+    await b.close(); return;
+  }
+  if (MODE === 'security') {
+    await login(page);
+    await page.click('button[data-tab=admin]'); await sleep(1200);
+    for (const [s, f] of [['users', 'admin-benutzer'], ['sessions', 'admin-sitzungen'], ['audit', 'admin-protokoll'],
+                          ['sys-keepalive', 'admin-keepalive'], ['sys-perms', 'admin-berechtigungen']]) await admin(page, s, f + '.png');
     await b.close(); return;
   }
   if (MODE === 'display') {

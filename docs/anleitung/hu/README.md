@@ -26,6 +26,10 @@ Az N8 Gateway egy rádiót vagy SA818 modult köt össze egy FRN szobával. Ez a
 
 <p align="center"><img src="../../screenshots/image-builder/en-platine.png" alt="N8 Gateway Image-Builder" width="80%"></p>
 
+**Újdonság az 1.0.0-ban:** a **Wiring** (bekötés) lépésben a builder minden panelhez kapcsolási rajzot mutat az SA818, a hang és a kijelző bekötéséről – nyomtatható képként is.
+
+<p align="center"><img src="../../screenshots/image-builder/en-verdrahtung.png" alt="N8 Gateway Image-Builder – Verdrahtung" width="80%"></p>
+
 **Kézzel:** Írd a DietPi-t az SD-kártyára, fejezd be az alapbeállítást és telepítsd a `git`-et. Utána:
 
 ```bash
@@ -100,6 +104,8 @@ A **📻 Rádió és interfész** alatt a **📌 Lábkiosztás átvétele** beá
 <p align="center"><img src="../../screenshots/admin-audio.png" alt="Hang" width="90%"></p>
 
 A **🔊 Hang** oldalon válaszd ki a hangkártyát (🍊 Orange Pi kodek vagy 🎧 CM108), és nyomd meg a **⭐ Ajánlott beállítás** gombot – a fontos szabályzók beállnak, a visszahallgatás kikapcsol. Ezután beszéljen valaki a frekvencián, és nyomd meg a **🎯 6 s mérés** gombot: az átjáró javasolja a megfelelő felvételi szintet, a **✔ Átvétel** beállítja. A **⏺ 5 s felvétel és meghallgatás** lejátssza a rádió hangját a böngészőben, a **🔈 Teszthang PTT nélkül** a kimenetet ellenőrzi. Minden elmentődik, és induláskor újra beáll. Ha még „default” áll ott, az oldal javasolja a megfelelő kártyát; a be- és kihúzást az átjáró magától észleli. A **🔍 Csatorna felismerése** kideríti, hogy a rádió a bal vagy a jobb csatornán van. A **spektrum** szintbeállításkor mutatja, átjön-e a CTCSS (300 Hz alatt), és hol van a beszéd.
+
+Az oldal egy **keverőpult**: húzd a fadereket, a *Rádióból* alatti **REC** pirosan világítson (a kártya felvesz), a **MUTE** (sárga) elnémít egy utat, a **VU-mérők** élőben mutatják a be- és kimenetet.
 
 <p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
 

@@ -104,6 +104,16 @@ Unterschied = ein Kanal). Hotplug: `RadioPort._watch_cards()` liest alle 2 s `/p
 10 s). `POST /api/admin/sound/autodetect` wählt die beste Karte (CM108 > Codec > USB; nie HDMI/RPi-Kopfhörer). Spektrum:
 `SpectrumMeter(bands=64, size=512, nfft=1024)` über die Aufnahme, Spitzenfrequenz per FFT mit Parabel-Interpolation.
 
+**Mischpult (nach 0.10.0):** Die Audio-Seite zeichnet Kanalzüge (`gateway-sound.js`: `hwStrip`, `digStrip`, `fader`).
+REC = ALSA *capture switch*, MUTE = *playback switch* aus (Hardware) bzw. `radio.rx_mute` / `radio.tx_mute` (digital: in
+`RadioPort._on_frame` bzw. `tx_audio` wird der Rahmen durch Stille ersetzt, Squelch/PTT bleiben). Den REC-Knopf des
+Eingangs liefert `mixer.capture_switch()` (Codec: Mic1, CM108: Mic) als `capture_switch` im Mischpult-JSON.
+VU-Meter: `WebSocket /ws/sound` (Sitzungs-Cookie und gleicher Origin wie `/ws/audio`, sonst Code 4401) hängt einen Abgriff an `RadioPort.taps`, sammelt je
+40 ms das Maximum von RMS, Spitze, L und R und schickt `{"t":"vu", i, ip, l, r, o, frn, tx, run}`; jedes dritte Mal dazu
+`spec`, `hz`, `cos`, `ptt`, `clips`, `channel`, `cards_rev`, `rx_mute`, `tx_mute`. Der Browser glättet mit
+`requestAnimationFrame` (Anstieg sofort, Abfall 24 dB/s, Spitze 1,5 s) und zeichnet die Segmente in `<canvas>`; ohne
+WebSocket fällt er auf `GET /api/admin/sound/level` alle 120 ms zurück.
+
 ## Display
 
 Jedes Bild wird mit Pillow in der Größe und Farbtiefe des Displays gerechnet (`1` einfarbig, `L` Graustufen, `RGB`) und über

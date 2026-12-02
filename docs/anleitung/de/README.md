@@ -28,6 +28,10 @@ fertig. Ausführlich mit Bildern: [Fertiges Image](../../IMAGE.md).
 
 <p align="center"><img src="../../screenshots/image-builder/5-bauen.png" alt="N8 Gateway Image-Builder – Image bauen" width="80%"></p>
 
+**Neu in 1.0.0:** Der Builder zeigt im Schritt **Verdrahtung** für jede Platine als Schaltplan, wie SA818, Ton und Display angeschlossen werden – auch als Bild zum Ausdrucken.
+
+<p align="center"><img src="../../screenshots/image-builder/3-verdrahtung.png" alt="N8 Gateway Image-Builder – Verdrahtung" width="80%"></p>
+
 **Von Hand:** DietPi auf die Speicherkarte schreiben, Grundeinrichtung abschließen und `git` installieren. Dann:
 
 ```bash
@@ -44,6 +48,8 @@ Der Installer prüft zuerst das **Netzwerk** (bei Bedarf mit dietpi-config), sch
 <p align="center"><img src="../../screenshots/anmeldung.png" alt="Anmelden und Passwort setzen" width="60%"></p>
 
 Oben rechts **🔐 Anmelden** mit **n8schicht / n8schicht**. Das Webinterface verlangt sofort ein eigenes Passwort (mindestens 8 Zeichen).
+Bis dahin ist im Adminbereich nichts anderes möglich – auch keine anderen Konten. Weitere Admins legst du danach unter
+*👥 Benutzer & Zugang* an; unter *🔑 Sitzungen* siehst du alle Anmeldungen und kannst jede sofort beenden.
 
 ## 3. Warntafel bestätigen
 
@@ -105,6 +111,8 @@ Unter **📻 Funkgerät & Interface** übernimmt **📌 Belegung übernehmen** d
 <p align="center"><img src="../../screenshots/admin-audio.png" alt="Audio" width="90%"></p>
 
 Unter **🔊 Audio** die Soundkarte antippen (🍊 Orange-Pi-Codec oder 🎧 CM108) und **⭐ Empfohlene Einstellung** drücken – damit stimmen die wichtigsten Regler und der Mithör-Weg ist aus. Dann jemanden auf der Frequenz sprechen lassen und **🎯 6 s messen**: das Gateway schlägt den passenden Aufnahme-Pegel vor, **✔ Übernehmen** stellt ihn. **⏺ 5 s aufnehmen & anhören** spielt den Ton vom Funkgerät im Browser ab, **🔈 Testton ohne PTT** prüft den Ausgang. Alles wird gespeichert und beim Start wieder gesetzt. Steht noch „default“, schlägt die Seite die passende Karte vor (**✔ Diese Karte verwenden**); Ein- und Ausstecken erkennt das Gateway von selbst. **🔍 Kanal erkennen** findet heraus, ob das Funkgerät links oder rechts hängt. Das **Spektrum** zeigt beim Auspegeln, ob CTCSS (unter 300 Hz) durchkommt und wo die Sprache liegt.
+
+Die Seite ist ein **Mischpult**: Fader ziehen, **REC** unter *Vom Funkgerät* muss rot leuchten (Karte nimmt auf), **MUTE** (gelb) schaltet einen Weg stumm, die **VU-Meter** zeigen Ein- und Ausgang live.
 
 <p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
 

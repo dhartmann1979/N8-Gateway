@@ -10,7 +10,8 @@ import pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "builder" / "assets" / "boards"
 CAT = json.loads((ROOT / "image" / "boards.json").read_text(encoding="utf-8"))
-COL = {"uart": "#5ac8fa", "ptt": "#ff9f0a", "sql": "#ff375f"}
+COL = {"uart": "#5ac8fa", "ptt": "#ff9f0a", "sql": "#ff375f", "i2c": "#bf5af2", "spi": "#30d158", "dc": "#66d4cf", "rst": "#66d4cf",
+       "audio": "#ffd60a"}
 
 # Maße grob nach den echten Platinen (mm × 4 = Einheiten)
 BOARDS = {
@@ -18,6 +19,10 @@ BOARDS = {
                      usb=[(0, 30, 13, 6, "left")], micro=(4, 46, 8, 3), sd=(34, 46, 12, 3), ant=(3, 14), board="opi-zero"),
     "opi-zero3": dict(w=50, h=55, pins=26, header="top", soc="H616 / H618", eth=(0, 22, 16, 15, "left"),
                       usb=[(34, 55, 13, 6, "bottom")], micro=(20, 55, 8, 3), sd=(34, 0, 12, 3), hdmi=(4, 55, 12, 4), board="opi-zero3"),
+    "nanopi-neo": dict(w=40, h=40, pins=24, header="top", soc="H3 / H5", eth=(24, 8, 16, 15, "right"),
+                       usb=[(26, 40, 13, 6, "bottom")], micro=(4, 40, 8, 3), sd=(0, 16, 3, 12), board="nanopi-neo", audio=(3, 33, 4)),
+    "rockpi-s": dict(w=38, h=38, pins=26, header="top", soc="RK3308", eth=(24, 14, 14, 13, "right"),
+                     usb=[(24, 30, 13, 6, "right")], micro=(4, 38, 8, 3), sd=(0, 14, 3, 11), board="rockpi-s", pins2=26),
     "rpi": dict(w=85, h=56, pins=40, header="top", soc="BCM27xx", eth=(70, 38, 15, 16, "right"),
                 usb=[(70, 3, 15, 14, "right"), (70, 20, 15, 14, "right")], micro=(8, 56, 8, 3), hdmi=(26, 56, 14, 4), sd=(0, 22, 3, 12),
                 board="rpi"),
@@ -85,7 +90,7 @@ def svg(name, d):
     n = d["pins"] // 2
     pitch = 2.54 * s
     hx0 = (W - (n - 1) * pitch) / 2 if name != "opi-zero" else W - 8 - (n - 1) * pitch
-    if name in ("rpi", "tinker", "opi-zero"):
+    if name in ("rpi", "tinker", "opi-zero", "nanopi-neo", "rockpi-s"):
         hx0 = 7 * s
     hy_odd, hy_even = 14 + pitch + 4, 14 + 4
     o.append(f'<rect x="{hx0 - pitch / 2 - 2}" y="{hy_even - pitch / 2 - 2}" width="{n * pitch + 4}" height="{2 * pitch + 4}" rx="4" fill="#070b17" fill-opacity=".85"/>')
@@ -98,6 +103,20 @@ def svg(name, d):
             else:
                 o.append(f'<circle cx="{x}" cy="{py}" r="{4.6 if c else 3.6}" fill="{c or "#c9d3e6"}"/>')
     o.append(f'<text x="{hx0 - pitch / 2 - 4}" y="{hy_odd + pitch + 8}" font-family="Inter, sans-serif" font-size="11" fill="#ffd60a">1</text>')
+    if "pins2" in d:  # zweite Leiste unten (ROCK Pi S: Header 2, Pin 27–52)
+        n2 = d["pins2"] // 2
+        hy2_odd, hy2_even = H - 14 - pitch - 4, H - 14 - 4
+        o.append(f'<rect x="{hx0 - pitch / 2 - 2}" y="{hy2_odd - pitch / 2 - 2}" width="{n2 * pitch + 4}" height="{2 * pitch + 4}" rx="4" fill="#070b17" fill-opacity=".85"/>')
+        for i in range(n2):
+            for pin, py in ((d["pins"] + 2 * i + 1, hy2_odd), (d["pins"] + 2 * i + 2, hy2_even)):
+                x = hx0 + i * pitch
+                c = COL.get(use.get(pin) or "", None)
+                o.append(f'<circle cx="{x}" cy="{py}" r="{4.6 if c else 3.6}" fill="{c or "#c9d3e6"}"/>')
+    if "audio" in d:  # kleine Audio-Leiste (NanoPi NEO)
+        ax, ay, an = d["audio"]
+        o.append(f'<rect x="{ax * s - 5}" y="{ay * s - 5}" width="{an * 2.0 * s + 2}" height="10" rx="3" fill="#070b17" fill-opacity=".85"/>')
+        for i in range(an):
+            o.append(f'<circle cx="{ax * s + i * 2.0 * s}" cy="{ay * s}" r="3" fill="{COL["audio"]}"/>')
     o.append('</g>')
     # Legende
     ly = vb_h - 10

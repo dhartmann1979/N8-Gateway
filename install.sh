@@ -30,6 +30,15 @@ AUTO="${N8G_AUTO:-0}"
 if [[ "${1:-}" == "--auto" ]]; then AUTO=1; shift; fi
 UDEV_RULES=/etc/udev/rules.d/99-n8gateway.rules
 STEPS=8
+# Der Datenordner gehört dem Dienstbenutzer. Dort schreibt und ändert root nichts selbst: ein vom Dienst angelegter
+# Symlink (z. B. update.log → /etc/shadow) würde sonst die Rechte einer Systemdatei ändern. Darum laufen Schreiben,
+# chmod und find im Datenordner mit den Rechten des Dienstbenutzers (setpriv ohne PAM, sonst runuser).
+as_svc() {
+  if [[ $EUID -eq 0 ]] && id "$SVC_USER" &>/dev/null; then
+    if command -v setpriv >/dev/null 2>&1; then setpriv --reuid="$SVC_USER" --regid="$SVC_USER" --init-groups -- "$@"
+    else runuser -u "$SVC_USER" -- "$@"; fi
+  else "$@"; fi
+}
 # Gruppen für die Funk-Hardware (werden angelegt, falls das System sie nicht kennt)
 HW_GROUPS="dialout audio gpio i2c spi plugdev video"
 declare -A HW_WHY=([dialout]="SA818 / Serial-PTT" [audio]="Soundkarte / CM108" [gpio]="PTT/Squelch über GPIO"
@@ -95,11 +104,12 @@ fix_perms() {
   [[ -f "$APP_DIR/scripts/n8g-wlan.sh" ]] && chmod 755 "$APP_DIR/scripts/n8g-wlan.sh"
   mkdir -p "$DATA_DIR"
   local m; m=$(find "$DATA_DIR" \( ! -user "$SVC_USER" ! -name update.log \) -print 2>/dev/null | wc -l)
-  id "$SVC_USER" &>/dev/null && chown -R "$SVC_USER:$SVC_USER" "$DATA_DIR"
+  # chown -R -P -h: folgt keinem Symlink (auch nicht dem obersten); chmod danach als Dienstbenutzer (siehe as_svc)
+  id "$SVC_USER" &>/dev/null && chown -R -P -h "$SVC_USER:$SVC_USER" "$DATA_DIR"
   chmod 750 "$DATA_DIR"
-  find "$DATA_DIR" -type f -name '*.db*' -exec chmod 640 {} +
-  [[ -f "$DATA_DIR/.dbkey" ]] && chmod 600 "$DATA_DIR/.dbkey"
-  [[ -f "$DATA_DIR/update.log" ]] && chmod 644 "$DATA_DIR/update.log"
+  as_svc find "$DATA_DIR" -type f -name '*.db*' -exec chmod 640 {} + 2>/dev/null || true
+  [[ -f "$DATA_DIR/.dbkey" && ! -L "$DATA_DIR/.dbkey" ]] && { as_svc chmod 600 "$DATA_DIR/.dbkey" 2>/dev/null || true; }
+  [[ -f "$DATA_DIR/update.log" && ! -L "$DATA_DIR/update.log" ]] && { as_svc chmod 644 "$DATA_DIR/update.log" 2>/dev/null || true; }
   for f in n8gateway.service n8gateway-update.path n8gateway-update.service; do
     [[ -f "/etc/systemd/system/$f" ]] && chown root:root "/etc/systemd/system/$f" && chmod 644 "/etc/systemd/system/$f"
   done
@@ -147,6 +157,9 @@ detect_board() {
   case "${BOARD_MODEL,,}" in
     *raspberry*) BOARD=rpi ;;
     *tinker*|*rk3288*) BOARD=tinker ;;
+    *"rock pi s"*|*rockpis*|*rock-pi-s*|*rk3308*) BOARD=rockpi-s ;;
+    *"nanopi neo2"*|*nanopi-neo2*|*"neo 2"*) BOARD=nanopi-neo2 ;;
+    *"nanopi neo"*|*nanopi-neo*) BOARD=nanopi-neo ;;
     *"zero 3"*|*zero3*|*"zero 2"*|*zero2*|*h616*|*h618*) BOARD=opi-zero3 ;;
     *orange*|*xunlong*) BOARD=opi-zero ;;
     *) BOARD=other ;;
@@ -226,6 +239,54 @@ hw_sunxi() {
   fi
   return 0
 }
+hw_nanopi() {   # NanoPi NEO (H3) / NEO2 (H5): UART1 Pin 8/10, I2C0 Pin 3/5, SPI0 Pin 19/21/23/24
+  local prefix=sun8i-h3
+  [[ "$BOARD" == nanopi-neo2 ]] && prefix=sun50i-h5
+  hw_env_overlays "$prefix" "uart1 i2c0 spi-spidev" "param_spidev_spi_bus=0" || return 0
+  ok "NanoPi NEO${BOARD#nanopi-neo}: Overlays uart1 i2c0 spi-spidev in $HW_ENV eingetragen (UART1 Pin 8/10, I2C0 Pin 3/5, SPI0 Pin 19/21/23/24)"
+  return 0
+}
+hw_rockpis() {   # ROCK Pi S (RK3308): SA818 an UART3 (Header 2, Pin 39/40), I2C1 Pin 3/5, SPI2 Pin 19/21/23/24 – Konsole bleibt UART0
+  # DietPi bringt für den RK3308 nur UART-Overlays mit. I2C1 und SPI2 (mit spidev) schaltet ein eigenes User-Overlay ein,
+  # das hier aus dem Quelltext übersetzt wird (device-tree-compiler).
+  hw_env_overlays rk3308 "uart3" || return 0
+  local dir=/boot/overlay-user name=n8-rk3308-i2c1-spi2 cur
+  mkdir -p "$dir"
+  if [[ ! -f $dir/$name.dtbo ]]; then
+    command -v dtc >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq device-tree-compiler >/dev/null 2>&1 || true
+    cat > "$dir/$name.dts" <<'DTS'
+/dts-v1/;
+/plugin/;
+/ {
+	compatible = "radxa,rockpis", "rockchip,rk3308";
+	fragment@0 {
+		target = <&i2c1>;
+		__overlay__ { status = "okay"; };
+	};
+	fragment@1 {
+		target = <&spi2>;
+		__overlay__ {
+			status = "okay";
+			#address-cells = <1>;
+			#size-cells = <0>;
+			spidev@0 { compatible = "rockchip,spidev"; reg = <0>; spi-max-frequency = <10000000>; };
+		};
+	};
+};
+DTS
+    if command -v dtc >/dev/null && dtc -q -@ -I dts -O dtb -o "$dir/$name.dtbo" "$dir/$name.dts"; then REBOOT_NEEDED=1
+    else warn "ROCK Pi S: Overlay für I2C1/SPI2 nicht übersetzt (dtc fehlt) – Display später: sudo $APP_DIR/install.sh --hw"; fi
+  fi
+  if [[ -f $dir/$name.dtbo ]]; then
+    cur=$(sed -n 's/^user_overlays=//p' "$HW_ENV" | head -1)
+    if [[ " $cur " != *" $name "* ]]; then
+      if grep -q '^user_overlays=' "$HW_ENV"; then sed -i "s|^user_overlays=.*|user_overlays=${cur:+$cur }$name|" "$HW_ENV"; else echo "user_overlays=$name" >> "$HW_ENV"; fi
+      REBOOT_NEEDED=1
+    fi
+  fi
+  ok "ROCK Pi S: UART3 (SA818 an /dev/ttyS3) und User-Overlay $name (I2C1 Pin 3/5, SPI2 Pin 19/21/23/24) in $HW_ENV eingetragen"
+  return 0
+}
 hw_rockchip() {   # ASUS Tinker Board / S (RK3288): UART1 Pin 8/10, I2C1 Pin 3/5, SPI2 Pin 19/21/23/24 – Konsole bleibt auf UART2
   hw_env_overlays rockchip "uart1 i2c1 spi2 spidev2" || return 0
   ok "Tinker Board: Overlays uart1 i2c1 spi2 spidev2 in $HW_ENV eingetragen (SA818 an /dev/ttyS1)"
@@ -238,6 +299,8 @@ setup_hw() {
     rpi) hw_rpi ;;
     opi-zero|opi-zero3) hw_sunxi ;;
     tinker) hw_rockchip ;;
+    nanopi-neo|nanopi-neo2) hw_nanopi ;;
+    rockpi-s) hw_rockpis ;;
     *) info "Unbekannte Platine – UART, I2C und SPI bitte selbst einschalten (z. B. dietpi-config → Advanced Options)" ;;
   esac
   return 0
@@ -350,8 +413,9 @@ setup_sudo() {
   sudo_rules "$TMP" "$allow_reboot"
   if visudo -cf "$TMP" >/dev/null 2>&1; then
     install -o root -g root -m 0440 "$TMP" "$SUDOERS"
-    mkdir -p "$DATA_DIR"; system_json "$allow_reboot" > "$DATA_DIR/system.json"
-    id "$SVC_USER" &>/dev/null && chown "$SVC_USER:$SVC_USER" "$DATA_DIR/system.json"; chmod 640 "$DATA_DIR/system.json"
+    mkdir -p "$DATA_DIR"; [[ -L "$DATA_DIR/system.json" ]] && rm -f "$DATA_DIR/system.json"
+    id "$SVC_USER" &>/dev/null && { chown -h "$SVC_USER:$SVC_USER" "$DATA_DIR" "$DATA_DIR/system.json" 2>/dev/null || true; }
+    system_json "$allow_reboot" | as_svc tee "$DATA_DIR/system.json" >/dev/null; as_svc chmod 640 "$DATA_DIR/system.json"
     ok "sudo fürs Webinterface eingerichtet ($(grep -c NOPASSWD "$SUDOERS") freigegebene Befehle, mit visudo geprüft)"
   else
     warn "sudoers-Datei ungültig – nicht übernommen"; visudo -cf "$TMP" || true
@@ -712,7 +776,7 @@ if [[ "$MODE" == "neu" ]]; then
   ask BK_FILE "Verschlüsseltes Backup (.n8gbak) einspielen? Pfad angeben, leer = nein" ""
   if [[ -n "$BK_FILE" ]]; then
     if [[ -f "$BK_FILE" ]]; then
-      cp "$BK_FILE" "$DATA_DIR/restore.n8gbak"; chown "$SVC_USER" "$DATA_DIR/restore.n8gbak"
+      rm -f "$DATA_DIR/restore.n8gbak"; as_svc tee "$DATA_DIR/restore.n8gbak" < "$BK_FILE" >/dev/null
       for try in 1 2 3; do
         ask_secret BK_PW "Superadmin-Passwort, mit dem das Backup erstellt wurde"
         if printf '%s\n' "$BK_PW" | cli restore "$DATA_DIR/restore.n8gbak"; then MODE="restored"; break; fi

@@ -51,7 +51,10 @@ else
   opath=$(grep -oP '^overlay_path=\K.*' /mnt/n8c/dietpiEnv.txt || true)
   for o in $(jqb '.env.overlays[]'); do
     f=$(find "$BOOT/dtb/${opath:+$opath/}overlay" -name "$prefix-$o.dtbo" 2>/dev/null | head -1)
-    [[ -n $f ]] && echo "ok  Overlay $prefix-$o" || fail "Overlay $prefix-$o.dtbo fehlt"
+    if [[ -n $f ]]; then echo "ok  Overlay $prefix-$o"; else
+      echo "Vorhandene Overlays in $BOOT/dtb/${opath:+$opath/}overlay:"; ls "$BOOT/dtb/${opath:+$opath/}overlay" 2>&1 | grep -E "^$prefix-" | tr '\n' ' ' || true; echo
+      fail "Overlay $prefix-$o.dtbo fehlt"
+    fi
   done
 fi
 if [[ -n $(jqb '.uboot // empty') ]]; then

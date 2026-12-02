@@ -27,6 +27,7 @@ class BuildPage extends StatelessWidget {
       (t('Gerätename', 'Hostname'), '${s.hostname}.local'),
       (t('Netzwerk', 'Network'), '${s.wifi ? 'LAN + WLAN „${s.wifiSsid}“' : t('LAN', 'LAN')} · ${s.staticIp ? '${s.ip}/${s.prefix}' : 'DHCP'}'),
       ('SA818', '${b.uart}${s.preset.isNotEmpty ? ' · ${app.catalog.presets[s.preset]!.name}' : ''}'),
+      (t('Ton', 'Audio'), b.audio.connectorL(app.en)),
       (t('Weboberfläche', 'Web interface'), '${s.title} · Port ${s.port}'),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -100,7 +101,7 @@ class BuildPage extends StatelessWidget {
             Row(children: [
               GhostButton(label: t('Im Ordner zeigen', 'Show in folder'), icon: Icons.folder_open, onPressed: () => revealFile(app.result!)),
               const SizedBox(width: 12),
-              PillButton(label: t('Weiter: auf die SD-Karte', 'Next: write to SD card'), icon: Icons.sd_card, onPressed: () => app.go(5)),
+              PillButton(label: t('Weiter: auf die SD-Karte', 'Next: write to SD card'), icon: Icons.sd_card, onPressed: () => app.go(pageWrite)),
             ]),
           ],
           if (app.log.isNotEmpty) ...[

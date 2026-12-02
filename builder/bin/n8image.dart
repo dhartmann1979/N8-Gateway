@@ -3,6 +3,7 @@
 //   n8image boards                       Platinen und Modelle anzeigen
 //   n8image build --board opi-zero …     Image bauen (lädt das offizielle DietPi-Image)
 //   n8image check                        prüfen, ob alle Images und Bootloader erreichbar sind
+//   n8image wiring --board opi-zero      Verdrahtung (SA818, Ton, Displays) als Tabelle
 //   n8image help                         Hilfe
 import 'dart:io';
 
@@ -13,6 +14,7 @@ import 'package:n8_image_builder/core/net.dart';
 import 'package:n8_image_builder/core/settings.dart';
 import 'package:n8_image_builder/core/sources.dart';
 import 'package:n8_image_builder/core/version.dart';
+import 'package:n8_image_builder/core/wiring.dart';
 
 const _help = '''
 N8 Gateway Image-Builder $builderVersion – baut ein fertiges DietPi-Image für das N8 Gateway.
@@ -21,10 +23,17 @@ Aufruf:
   n8image boards
   n8image build --board ID [Optionen]
   n8image check [--board ID]
+  n8image wiring --board ID [--lang en]
+
+Platinen (n8image boards zeigt alle Modelle):
+  opi-zero, nanopi-neo, nanopi-neo2, rockpi-s, tinker   analoger Ton ein + aus direkt an der Platine
+  opi-zero2, opi-zero3                                  analoger Ausgang, Eingang über USB-Soundkarte
+  rpi                                                   Ton über USB-Soundkarte (CM108)
 
 Optionen für build:
-  --board ID            opi-zero | opi-zero2 | opi-zero3 | rpi | tinker
-  --variant ID          Modell (nur Raspberry Pi: rpi234 | rpi5 | rpi2 | rpi1), sonst wie --board
+  --board ID            Platine, siehe oben
+  --variant ID          Modell (Raspberry Pi: rpi234 | rpi5 | rpi2 | rpi1,
+                        NanoPi NEO2: nanopi-neo2 | nanopi-neo2-black), sonst wie --board
   --hostname NAME       Gerätename im Netz (Vorgabe n8gateway)
   --password PW         System-Passwort (root/dietpi). Besser: Umgebungsvariable N8_PASSWORD,
                         sonst wird danach gefragt.
@@ -74,13 +83,20 @@ Future<void> main(List<String> argv) async {
     switch (cmd) {
       case 'boards':
         for (final b in cat.boards) {
-          stdout.writeln('${b.id.padRight(10)} ${b.name}${b.recommended ? '  (empfohlen)' : ''}');
+          final audio = switch (b.audio.kind) { 'codec' || 'jack' => 'Ton analog ein+aus', 'lineout' => 'Ton: Ausgang + USB', _ => 'Ton: USB' };
+          stdout.writeln('${b.id.padRight(12)} ${b.name}  [$audio]${b.recommended ? '  (empfohlen)' : ''}${b.tested ? '' : '  (an Hardware ungeprüft)'}');
           for (final v in b.variants) {
-            stdout.writeln('    ${v.id.padRight(10)} ${v.label}  ← DietPi_${v.dietpi}');
+            stdout.writeln('    ${v.id.padRight(18)} ${v.label}  ← DietPi_${v.dietpi}');
           }
         }
       case 'check':
         await _check(cat, opts['board']);
+      case 'wiring':
+        final id = opts['board'] ?? _die('--board fehlt (n8image boards zeigt alle)');
+        final en = opts['lang'] == 'en';
+        for (final p in allPlans(cat, cat.board(id), en: en)) {
+          stdout.writeln(planAsText(p));
+        }
       case 'build':
         await _build(cat, opts, flags);
       default:

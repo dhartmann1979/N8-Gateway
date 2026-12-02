@@ -183,7 +183,21 @@ def push_target_from(data: Any) -> Optional[Dict[str, Any]]:
         return None
     if wid <= 0 or not url.endswith(PUSH_PATH) or not re.match(_URL_RE, url):
         return None
+    if not url.startswith("https://") and not _lan_url(url):
+        return None              # ins Internet nur verschlüsselt (https) – http höchstens zu einem Portal im eigenen LAN
     return {"url": url, "id": wid, "min": mn, "beat": beat}
+
+
+def _lan_url(url: str) -> bool:
+    """http-Adresse im LAN/auf diesem Rechner (IP-Adresse oder Name ohne Punkt/.local) – dort reicht die Feed-Verschlüsselung."""
+    import urllib.parse
+    try:
+        host = urllib.parse.urlsplit(url).hostname or ""
+    except ValueError:
+        return False
+    if host == "localhost" or host.endswith(".local") or "." not in host and ":" not in host:
+        return bool(host)
+    return is_local(host)
 
 
 def _sig(summary: Dict[str, Any]) -> str:
