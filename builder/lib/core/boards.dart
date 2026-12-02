@@ -6,8 +6,63 @@ class PinInfo {
   final int pin;
   final String name;
 
-  /// uart | ptt | sql | null
+  /// uart | ptt | sql | i2c | spi | dc | rst | null
   final String? use;
+
+  /// GPIO-Bezeichnung ohne Zusatz, z. B. „PA7“ aus „PA7 · PTT (VoltNode)“
+  String get gpio => name.split('·').first.trim();
+}
+
+/// Eine Leitung zwischen Ton-Anschluss der Platine und SA818 (bzw. Masse)
+class AudioLine {
+  AudioLine({required this.pin, required this.name, required this.to, this.pinEn, this.nameEn});
+  final String pin, name;
+
+  /// af = kommt vom SA818 AF_OUT (Empfang), mic = geht an SA818 MIC_IN (Senden), gnd = Masse
+  final String to;
+  final String? pinEn, nameEn;
+  String pinL(bool en) => en ? (pinEn ?? pin) : pin;
+  String nameL(bool en) => en ? (nameEn ?? name) : name;
+}
+
+/// Ton-Ausstattung einer Platine
+class BoardAudio {
+  BoardAudio({required this.kind, required this.de, required this.en, required this.connector, required this.connectorEn, this.lines = const [], this.header = const []});
+
+  /// codec (analog ein+aus an Leiste) | jack (Kombi-Klinke) | lineout (nur Ausgang) | usb (USB-Soundkarte)
+  final String kind;
+  final String de, en, connector, connectorEn;
+  final List<AudioLine> lines;
+
+  /// Belegung der ganzen Audio-Leiste (Pin 1 … n), falls bekannt
+  final List<String> header;
+
+  /// Analoger Ein- UND Ausgang ohne Zusatzteile
+  bool get analog => kind == 'codec' || kind == 'jack';
+  String text(bool english) => english ? en : de;
+  String connectorL(bool english) => english ? connectorEn : connector;
+
+  factory BoardAudio.fromJson(Map<String, dynamic> j) => BoardAudio(
+        kind: j['kind'] ?? 'usb',
+        de: j['de'] ?? '',
+        en: j['en'] ?? j['de'] ?? '',
+        connector: j['connector'] ?? '',
+        connectorEn: j['connector_en'] ?? j['connector'] ?? '',
+        lines: [
+          for (final l in (j['lines'] as List? ?? []))
+            AudioLine(pin: '${l['pin']}', name: l['name'], to: l['to'], pinEn: l['pin_en'], nameEn: l['name_en']),
+        ],
+        header: [...?(j['header'] as List?)?.cast<String>()],
+      );
+
+  static final none = BoardAudio(kind: 'usb', de: '', en: '', connector: 'USB', connectorEn: 'USB');
+}
+
+/// Abschnitt einer Stiftleiste (ROCK Pi S hat zwei 26-polige Leisten)
+class HeaderPart {
+  HeaderPart(this.from, this.to, this.label);
+  final int from, to;
+  final String label;
 }
 
 class BoardVariant {
@@ -51,7 +106,11 @@ class Board {
     this.wifi = '',
     this.note,
     this.presets = const [],
-  });
+    this.family = '',
+    this.tested = false,
+    BoardAudio? audio,
+    this.headers = const [],
+  }) : audio = audio ?? BoardAudio.none;
 
   final String id, name, soc, picture, gatewayBoard, config, uart, wifi;
   final List<BoardVariant> variants;
@@ -62,6 +121,47 @@ class Board {
   final String? fdtfile, overlayPrefix, note;
   final List<String> overlays, removeConsoles, rpiConfig, presets;
   final Map<String, String> envParams;
+  final String family;
+
+  /// an echter Hardware geprüft
+  final bool tested;
+  final BoardAudio audio;
+  final List<HeaderPart> headers;
+
+  PinInfo? pinFor(String use, [int n = 0]) {
+    final l = pins.where((p) => p.use == use).toList();
+    return l.length > n ? l[n] : null;
+  }
+
+  /// Anzahl Pins der Stiftleiste(n)
+  int get headerSize {
+    if (headers.isNotEmpty) return headers.last.to;
+    final m = pins.fold<int>(0, (a, p) => p.pin > a ? p.pin : a);
+    return m > 26 ? 40 : (m > 24 ? 26 : 24);
+  }
+
+  /// Name eines Pins inkl. der Standard-Strom-/Massepins (Raspberry-Pi-kompatible Leiste)
+  String pinName(int pin) {
+    for (final p in pins) {
+      if (p.pin == pin) return p.name;
+    }
+    if (headers.isNotEmpty) return '–';
+    const v33 = {1, 17};
+    const v5 = {2, 4};
+    const gnd = {6, 9, 14, 20, 25, 30, 34, 39};
+    if (v33.contains(pin)) return '3,3 V';
+    if (v5.contains(pin)) return '5 V';
+    if (gnd.contains(pin)) return 'GND';
+    return 'GPIO';
+  }
+
+  /// Erster Pin mit diesem Namen (z. B. „GND“, „3,3 V“, „5 V“)
+  int? firstPinNamed(String n) {
+    for (var i = 1; i <= headerSize; i++) {
+      if (pinName(i) == n) return i;
+    }
+    return null;
+  }
 
   bool get isRpi => config == 'rpi';
 
@@ -93,6 +193,10 @@ class Board {
       wifi: j['wifi'] ?? '',
       note: j['note'],
       presets: [...?(j['presets'] as List?)?.cast<String>()],
+      family: j['family'] ?? '',
+      tested: j['tested'] == true,
+      audio: j['audio'] == null ? null : BoardAudio.fromJson(j['audio']),
+      headers: [for (final h in (j['headers'] as List? ?? [])) HeaderPart(h['from'], h['to'], h['label'])],
       pins: [for (final p in (j['pins'] as List? ?? [])) PinInfo(p['pin'], p['name'], p['use'])],
     );
   }
@@ -114,6 +218,7 @@ class Catalog {
     required this.boards,
     required this.presets,
     required this.dietpiSettings,
+    this.sa818 = const [],
   });
 
   final String dietpiImages, armbianApt, repo, branch;
@@ -123,6 +228,9 @@ class Catalog {
 
   /// Vorlage für dietpi.txt mit Platzhaltern {{…}}
   final Map<String, String> dietpiSettings;
+
+  /// Anschlüsse des SA818 (Pin 1–18)
+  final List<PinInfo> sa818;
 
   Board board(String id) => boards.firstWhere((b) => b.id == id, orElse: () => throw ArgumentError('unbekannte Platine $id'));
 
@@ -140,6 +248,7 @@ class Catalog {
           e.key: Preset(e.key, e.value['name'], e.value['text'], (e.value['boards'] as List).cast<String>()),
       },
       dietpiSettings: (j['dietpi'] as Map).cast<String, String>(),
+      sa818: [for (final p in ((j['sa818'] as Map?)?['pins'] as List? ?? [])) PinInfo(p['pin'], p['name'], p['use'])],
     );
   }
 }

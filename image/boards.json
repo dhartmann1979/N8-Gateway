@@ -1,8 +1,11 @@
 {
-  "schema": 1,
-  "updated": "2026-11-29",
+  "schema": 2,
+  "updated": "2026-12-02",
   "dietpi_images": "https://dietpi.com/downloads/images/",
-  "distros": ["Trixie", "Bookworm"],
+  "distros": [
+    "Trixie",
+    "Bookworm"
+  ],
   "armbian_apt": "https://apt.armbian.com/",
   "repo": "https://github.com/dhartmann1979/N8-Gateway.git",
   "branch": "main",
@@ -15,7 +18,11 @@
       "recommended": true,
       "gateway_board": "opi-zero",
       "variants": [
-        {"id": "opi-zero", "label": "Orange Pi Zero / Zero LTS (H2+/H3)", "dietpi": "NanoPiNEO-ARMv7"}
+        {
+          "id": "opi-zero",
+          "label": "Orange Pi Zero / Zero LTS (H2+/H3)",
+          "dietpi": "NanoPiNEO-ARMv7"
+        }
       ],
       "config": "setup",
       "uboot": {
@@ -28,29 +35,941 @@
       "env": {
         "fdtfile": "sun8i-h2-plus-orangepi-zero.dtb",
         "overlay_prefix": "sun8i-h3",
-        "overlays": ["uart1", "i2c0", "spi-spidev"],
-        "params": {"param_spidev_spi_bus": "1"}
+        "overlays": [
+          "uart1",
+          "i2c0",
+          "spi-spidev"
+        ],
+        "params": {
+          "param_spidev_spi_bus": "1"
+        }
       },
       "serial_console": 1,
       "uart": "/dev/ttyS1",
       "wifi": "XR819 – beim ersten Start baut N8 Gateway seinen gepflegten WLAN-Treiber (dauert ca. 10 Minuten)",
-      "presets": ["voltnode"],
+      "presets": [
+        "voltnode"
+      ],
       "note": "DietPi bietet für den Orange Pi Zero kein eigenes Image mehr an. Grundlage ist deshalb das offizielle DietPi-Image für den NanoPi NEO (gleicher Chip H3). Der Image-Builder schreibt den offiziellen Armbian-U-Boot für den Orange Pi Zero hinein und stellt dessen Device Tree ein.",
       "pins": [
-        {"pin": 1, "name": "3,3 V"}, {"pin": 2, "name": "5 V"},
-        {"pin": 3, "name": "PA12 · I2C0 SDA"}, {"pin": 4, "name": "5 V"},
-        {"pin": 5, "name": "PA11 · I2C0 SCL"}, {"pin": 6, "name": "GND"},
-        {"pin": 7, "name": "PA6"}, {"pin": 8, "name": "PG6 · UART1 TX → SA818 RXD", "use": "uart"},
-        {"pin": 9, "name": "GND"}, {"pin": 10, "name": "PG7 · UART1 RX ← SA818 TXD", "use": "uart"},
-        {"pin": 11, "name": "PA1"}, {"pin": 12, "name": "PA7 · PTT (VoltNode)", "use": "ptt"},
-        {"pin": 13, "name": "PA0"}, {"pin": 14, "name": "GND"},
-        {"pin": 15, "name": "PA3"}, {"pin": 16, "name": "PA19"},
-        {"pin": 17, "name": "3,3 V"}, {"pin": 18, "name": "PA18"},
-        {"pin": 19, "name": "PA15 · SPI1 MOSI"}, {"pin": 20, "name": "GND"},
-        {"pin": 21, "name": "PA16 · SPI1 MISO"}, {"pin": 22, "name": "PA2"},
-        {"pin": 23, "name": "PA14 · SPI1 CLK"}, {"pin": 24, "name": "PA13 · SPI1 CS"},
-        {"pin": 25, "name": "GND"}, {"pin": 26, "name": "PA10 · Squelch (VoltNode)", "use": "sql"}
+        {
+          "pin": 1,
+          "name": "3,3 V"
+        },
+        {
+          "pin": 2,
+          "name": "5 V"
+        },
+        {
+          "pin": 3,
+          "name": "PA12 · I2C0 SDA",
+          "use": "i2c"
+        },
+        {
+          "pin": 4,
+          "name": "5 V"
+        },
+        {
+          "pin": 5,
+          "name": "PA11 · I2C0 SCL",
+          "use": "i2c"
+        },
+        {
+          "pin": 6,
+          "name": "GND"
+        },
+        {
+          "pin": 7,
+          "name": "PA6"
+        },
+        {
+          "pin": 8,
+          "name": "PG6 · UART1 TX → SA818 RXD",
+          "use": "uart"
+        },
+        {
+          "pin": 9,
+          "name": "GND"
+        },
+        {
+          "pin": 10,
+          "name": "PG7 · UART1 RX ← SA818 TXD",
+          "use": "uart"
+        },
+        {
+          "pin": 11,
+          "name": "PA1"
+        },
+        {
+          "pin": 12,
+          "name": "PA7 · PTT (VoltNode)",
+          "use": "ptt"
+        },
+        {
+          "pin": 13,
+          "name": "PA0"
+        },
+        {
+          "pin": 14,
+          "name": "GND"
+        },
+        {
+          "pin": 15,
+          "name": "PA3 · Display RST",
+          "use": "rst"
+        },
+        {
+          "pin": 16,
+          "name": "PA19"
+        },
+        {
+          "pin": 17,
+          "name": "3,3 V"
+        },
+        {
+          "pin": 18,
+          "name": "PA18"
+        },
+        {
+          "pin": 19,
+          "name": "PA15 · SPI1 MOSI",
+          "use": "spi"
+        },
+        {
+          "pin": 20,
+          "name": "GND"
+        },
+        {
+          "pin": 21,
+          "name": "PA16 · SPI1 MISO",
+          "use": "spi"
+        },
+        {
+          "pin": 22,
+          "name": "PA2 · Display DC",
+          "use": "dc"
+        },
+        {
+          "pin": 23,
+          "name": "PA14 · SPI1 CLK",
+          "use": "spi"
+        },
+        {
+          "pin": 24,
+          "name": "PA13 · SPI1 CS",
+          "use": "spi"
+        },
+        {
+          "pin": 25,
+          "name": "GND"
+        },
+        {
+          "pin": 26,
+          "name": "PA10 · Squelch (VoltNode)",
+          "use": "sql"
+        }
+      ],
+      "family": "Orange Pi",
+      "tested": true,
+      "audio": {
+        "kind": "codec",
+        "de": "Analoger Ein- und Ausgang (Codec im H3) auf der 13-Pin-Leiste neben den USB-Buchsen – kein Zusatzteil nötig.",
+        "en": "Analog input and output (codec in the H3) on the 13-pin header next to the USB ports – no extra parts needed.",
+        "connector": "13-Pin-Leiste",
+        "connector_en": "13-pin header",
+        "lines": [
+          {
+            "pin": "12",
+            "name": "MIC-P",
+            "to": "af"
+          },
+          {
+            "pin": "11",
+            "name": "MIC-N",
+            "to": "gnd"
+          },
+          {
+            "pin": "8",
+            "name": "LINEOUT-L",
+            "to": "mic"
+          },
+          {
+            "pin": "2",
+            "name": "GND",
+            "to": "gnd"
+          }
+        ],
+        "header": [
+          "5 V",
+          "GND",
+          "USB-DM2",
+          "USB-DP2",
+          "USB-DM3",
+          "USB-DP3",
+          "LINEOUT-R",
+          "LINEOUT-L",
+          "TV-OUT",
+          "MIC-BIAS",
+          "MIC-N",
+          "MIC-P",
+          "IR-RX"
+        ]
+      }
+    },
+    {
+      "id": "nanopi-neo",
+      "name": "NanoPi NEO",
+      "family": "FriendlyELEC",
+      "soc": "Allwinner H3 · 256/512 MB · 24-Pin-Header",
+      "picture": "nanopi-neo",
+      "gateway_board": "nanopi-neo",
+      "tested": false,
+      "variants": [
+        {
+          "id": "nanopi-neo",
+          "label": "NanoPi NEO (H3)",
+          "dietpi": "NanoPiNEO-ARMv7"
+        }
+      ],
+      "config": "setup",
+      "env": {
+        "overlay_prefix": "sun8i-h3",
+        "overlays": [
+          "uart1",
+          "i2c0",
+          "spi-spidev"
+        ],
+        "params": {
+          "param_spidev_spi_bus": "0"
+        }
+      },
+      "serial_console": 1,
+      "uart": "/dev/ttyS1",
+      "wifi": "kein WLAN – LAN-Anschluss",
+      "audio": {
+        "kind": "codec",
+        "de": "Analoger Ein- und Ausgang (Codec im H3) auf der 4-poligen Audio-Leiste (2,0 mm) – kein Zusatzteil nötig. Masse von der Stiftleiste (Pin 6).",
+        "en": "Analog input and output (codec in the H3) on the 4-pin audio header (2.0 mm) – no extra parts needed. Ground from the pin header (pin 6).",
+        "connector": "Audio-Leiste 4-polig (2,0 mm)",
+        "connector_en": "audio header, 4 pins (2.0 mm)",
+        "lines": [
+          {
+            "pin": "4",
+            "name": "MICIN1P",
+            "to": "af"
+          },
+          {
+            "pin": "3",
+            "name": "MICIN1N",
+            "to": "gnd"
+          },
+          {
+            "pin": "1",
+            "name": "LINEOUT-L",
+            "to": "mic"
+          },
+          {
+            "pin": "Pin 6",
+            "name": "GND",
+            "to": "gnd"
+          }
+        ],
+        "header": [
+          "LINEOUT-L",
+          "LINEOUT-R",
+          "MICIN1N",
+          "MICIN1P"
+        ]
+      },
+      "note": "Offizielles DietPi-Image für den NanoPi NEO – kein Bootloader-Tausch nötig. Gleicher Chip wie der Orange Pi Zero, aber 24-Pin-Header und eigene Audio-Leiste. Debug-Konsole an der 4-Pin-Leiste (UART0).",
+      "pins": [
+        {
+          "pin": 1,
+          "name": "3,3 V"
+        },
+        {
+          "pin": 2,
+          "name": "5 V"
+        },
+        {
+          "pin": 3,
+          "name": "PA12 · I2C0 SDA",
+          "use": "i2c"
+        },
+        {
+          "pin": 4,
+          "name": "5 V"
+        },
+        {
+          "pin": 5,
+          "name": "PA11 · I2C0 SCL",
+          "use": "i2c"
+        },
+        {
+          "pin": 6,
+          "name": "GND"
+        },
+        {
+          "pin": 7,
+          "name": "PG11 · Squelch (Vorgabe)",
+          "use": "sql"
+        },
+        {
+          "pin": 8,
+          "name": "PG6 · UART1 TX → SA818 RXD",
+          "use": "uart"
+        },
+        {
+          "pin": 9,
+          "name": "GND"
+        },
+        {
+          "pin": 10,
+          "name": "PG7 · UART1 RX ← SA818 TXD",
+          "use": "uart"
+        },
+        {
+          "pin": 11,
+          "name": "PA0"
+        },
+        {
+          "pin": 12,
+          "name": "PA6 · PTT (Vorgabe)",
+          "use": "ptt"
+        },
+        {
+          "pin": 13,
+          "name": "PA2"
+        },
+        {
+          "pin": 14,
+          "name": "GND"
+        },
+        {
+          "pin": 15,
+          "name": "PA3"
+        },
+        {
+          "pin": 16,
+          "name": "PG8"
+        },
+        {
+          "pin": 17,
+          "name": "3,3 V"
+        },
+        {
+          "pin": 18,
+          "name": "PG9 · Display RST",
+          "use": "rst"
+        },
+        {
+          "pin": 19,
+          "name": "PC0 · SPI0 MOSI",
+          "use": "spi"
+        },
+        {
+          "pin": 20,
+          "name": "GND"
+        },
+        {
+          "pin": 21,
+          "name": "PC1 · SPI0 MISO",
+          "use": "spi"
+        },
+        {
+          "pin": 22,
+          "name": "PA1 · Display DC",
+          "use": "dc"
+        },
+        {
+          "pin": 23,
+          "name": "PC2 · SPI0 CLK",
+          "use": "spi"
+        },
+        {
+          "pin": 24,
+          "name": "PC3 · SPI0 CS",
+          "use": "spi"
+        }
       ]
+    },
+    {
+      "id": "nanopi-neo2",
+      "name": "NanoPi NEO2 / NEO2 Black",
+      "family": "FriendlyELEC",
+      "soc": "Allwinner H5 · 512 MB / 1 GB · 24-Pin-Header",
+      "picture": "nanopi-neo",
+      "gateway_board": "nanopi-neo2",
+      "tested": false,
+      "variants": [
+        {
+          "id": "nanopi-neo2",
+          "label": "NanoPi NEO2 (H5)",
+          "dietpi": "NanoPiNEO2-ARMv8"
+        },
+        {
+          "id": "nanopi-neo2-black",
+          "label": "NanoPi NEO2 Black (H5)",
+          "dietpi": "NanoPiNEO2Black-ARMv8"
+        }
+      ],
+      "config": "setup",
+      "env": {
+        "overlay_prefix": "sun50i-h5",
+        "overlays": [
+          "uart1",
+          "i2c0",
+          "spi-spidev"
+        ],
+        "params": {
+          "param_spidev_spi_bus": "0"
+        }
+      },
+      "serial_console": 1,
+      "uart": "/dev/ttyS1",
+      "wifi": "kein WLAN – LAN-Anschluss",
+      "audio": {
+        "kind": "codec",
+        "de": "Analoger Ein- und Ausgang (Codec im H5) auf der 4-poligen Audio-Leiste – kein Zusatzteil nötig. Masse von der Stiftleiste (Pin 6).",
+        "en": "Analog input and output (codec in the H5) on the 4-pin audio header – no extra parts needed. Ground from the pin header (pin 6).",
+        "connector": "Audio-Leiste 4-polig",
+        "connector_en": "audio header, 4 pins",
+        "lines": [
+          {
+            "pin": "1",
+            "name": "MIC-P",
+            "to": "af"
+          },
+          {
+            "pin": "2",
+            "name": "MIC-N",
+            "to": "gnd"
+          },
+          {
+            "pin": "4",
+            "name": "LINEOUT-L",
+            "to": "mic"
+          },
+          {
+            "pin": "Pin 6",
+            "name": "GND",
+            "to": "gnd"
+          }
+        ],
+        "header": [
+          "MIC-P",
+          "MIC-N",
+          "LINEOUT-R",
+          "LINEOUT-L"
+        ]
+      },
+      "note": "Offizielles DietPi-Image für NEO2 bzw. NEO2 Black (64 Bit). Achtung: Die Audio-Leiste ist beim NEO2 anders belegt als beim NEO.",
+      "pins": [
+        {
+          "pin": 1,
+          "name": "3,3 V"
+        },
+        {
+          "pin": 2,
+          "name": "5 V"
+        },
+        {
+          "pin": 3,
+          "name": "PA12 · I2C0 SDA",
+          "use": "i2c"
+        },
+        {
+          "pin": 4,
+          "name": "5 V"
+        },
+        {
+          "pin": 5,
+          "name": "PA11 · I2C0 SCL",
+          "use": "i2c"
+        },
+        {
+          "pin": 6,
+          "name": "GND"
+        },
+        {
+          "pin": 7,
+          "name": "PG11 · Squelch (Vorgabe)",
+          "use": "sql"
+        },
+        {
+          "pin": 8,
+          "name": "PG6 · UART1 TX → SA818 RXD",
+          "use": "uart"
+        },
+        {
+          "pin": 9,
+          "name": "GND"
+        },
+        {
+          "pin": 10,
+          "name": "PG7 · UART1 RX ← SA818 TXD",
+          "use": "uart"
+        },
+        {
+          "pin": 11,
+          "name": "PA0"
+        },
+        {
+          "pin": 12,
+          "name": "PA6 · PTT (Vorgabe)",
+          "use": "ptt"
+        },
+        {
+          "pin": 13,
+          "name": "PA2"
+        },
+        {
+          "pin": 14,
+          "name": "GND"
+        },
+        {
+          "pin": 15,
+          "name": "PA3"
+        },
+        {
+          "pin": 16,
+          "name": "PG8"
+        },
+        {
+          "pin": 17,
+          "name": "3,3 V"
+        },
+        {
+          "pin": 18,
+          "name": "PG9 · Display RST",
+          "use": "rst"
+        },
+        {
+          "pin": 19,
+          "name": "PC0 · SPI0 MOSI",
+          "use": "spi"
+        },
+        {
+          "pin": 20,
+          "name": "GND"
+        },
+        {
+          "pin": 21,
+          "name": "PC1 · SPI0 MISO",
+          "use": "spi"
+        },
+        {
+          "pin": 22,
+          "name": "PA1 · Display DC",
+          "use": "dc"
+        },
+        {
+          "pin": 23,
+          "name": "PC2 · SPI0 CLK",
+          "use": "spi"
+        },
+        {
+          "pin": 24,
+          "name": "PC3 · SPI0 CS",
+          "use": "spi"
+        }
+      ]
+    },
+    {
+      "id": "rockpi-s",
+      "name": "Radxa ROCK Pi S",
+      "family": "Radxa",
+      "soc": "Rockchip RK3308 · 256/512 MB · 2 × 26-Pin-Header",
+      "picture": "rockpi-s",
+      "gateway_board": "rockpi-s",
+      "tested": false,
+      "variants": [
+        {
+          "id": "rockpi-s",
+          "label": "ROCK Pi S (RK3308)",
+          "dietpi": "ROCKPiS-ARMv8"
+        }
+      ],
+      "config": "setup",
+      "env": {
+        "overlay_prefix": "rk3308",
+        "overlays": [
+          "uart3",
+          "i2c1",
+          "spi2-spidev"
+        ]
+      },
+      "serial_console": 1,
+      "uart": "/dev/ttyS3",
+      "wifi": "Onboard-WLAN (je nach Ausführung)",
+      "headers": [
+        {
+          "from": 1,
+          "to": 26,
+          "label": "Header 1"
+        },
+        {
+          "from": 27,
+          "to": 52,
+          "label": "Header 2"
+        }
+      ],
+      "audio": {
+        "kind": "codec",
+        "de": "Analoger Ein- und Ausgang (Codec im RK3308) direkt auf Header 2 – kein Zusatzteil nötig.",
+        "en": "Analog input and output (codec in the RK3308) directly on header 2 – no extra parts needed.",
+        "connector": "Header 2",
+        "connector_en": "header 2",
+        "lines": [
+          {
+            "pin": "50",
+            "name": "MICP1",
+            "to": "af"
+          },
+          {
+            "pin": "49",
+            "name": "MICN1",
+            "to": "gnd"
+          },
+          {
+            "pin": "52",
+            "name": "LINEOUT_L",
+            "to": "mic"
+          },
+          {
+            "pin": "27",
+            "name": "GND",
+            "to": "gnd"
+          }
+        ]
+      },
+      "note": "Die Debug-Konsole liegt auf UART0 (Header 1, Pin 8/10, 1 500 000 Baud). Das SA818 kommt deshalb an UART3 auf Header 2 (Pin 39/40).",
+      "pins": [
+        {
+          "pin": 1,
+          "name": "3,3 V"
+        },
+        {
+          "pin": 2,
+          "name": "5 V"
+        },
+        {
+          "pin": 3,
+          "name": "GPIO0_B3 · I2C1 SDA",
+          "use": "i2c"
+        },
+        {
+          "pin": 4,
+          "name": "5 V"
+        },
+        {
+          "pin": 5,
+          "name": "GPIO0_B4 · I2C1 SCL",
+          "use": "i2c"
+        },
+        {
+          "pin": 6,
+          "name": "GND"
+        },
+        {
+          "pin": 7,
+          "name": "GPIO2_A4 · Display RST",
+          "use": "rst"
+        },
+        {
+          "pin": 8,
+          "name": "GPIO2_A1 · UART0 TX (Konsole)"
+        },
+        {
+          "pin": 9,
+          "name": "GND"
+        },
+        {
+          "pin": 10,
+          "name": "GPIO2_A0 · UART0 RX (Konsole)"
+        },
+        {
+          "pin": 11,
+          "name": "GPIO0_B7 · PTT (Vorgabe)",
+          "use": "ptt"
+        },
+        {
+          "pin": 12,
+          "name": "GPIO2_A5"
+        },
+        {
+          "pin": 13,
+          "name": "GPIO0_C0 · Squelch (Vorgabe)",
+          "use": "sql"
+        },
+        {
+          "pin": 14,
+          "name": "GND"
+        },
+        {
+          "pin": 15,
+          "name": "GPIO0_C1 · Display DC",
+          "use": "dc"
+        },
+        {
+          "pin": 16,
+          "name": "GPIO2_B2"
+        },
+        {
+          "pin": 17,
+          "name": "3,3 V"
+        },
+        {
+          "pin": 18,
+          "name": "GPIO2_B1"
+        },
+        {
+          "pin": 19,
+          "name": "GPIO1_C7 · SPI2 MOSI",
+          "use": "spi"
+        },
+        {
+          "pin": 20,
+          "name": "GND"
+        },
+        {
+          "pin": 21,
+          "name": "GPIO1_C6 · SPI2 MISO",
+          "use": "spi"
+        },
+        {
+          "pin": 22,
+          "name": "GPIO2_A7"
+        },
+        {
+          "pin": 23,
+          "name": "GPIO1_D0 · SPI2 CLK",
+          "use": "spi"
+        },
+        {
+          "pin": 24,
+          "name": "GPIO1_D1 · SPI2 CS0",
+          "use": "spi"
+        },
+        {
+          "pin": 25,
+          "name": "GND"
+        },
+        {
+          "pin": 26,
+          "name": "ADC_IN0"
+        },
+        {
+          "pin": 27,
+          "name": "GND"
+        },
+        {
+          "pin": 33,
+          "name": "MICBIAS1"
+        },
+        {
+          "pin": 39,
+          "name": "GPIO3_B5 · UART3 TX → SA818 RXD",
+          "use": "uart"
+        },
+        {
+          "pin": 40,
+          "name": "GPIO3_B4 · UART3 RX ← SA818 TXD",
+          "use": "uart"
+        },
+        {
+          "pin": 49,
+          "name": "MICN1"
+        },
+        {
+          "pin": 50,
+          "name": "MICP1"
+        },
+        {
+          "pin": 51,
+          "name": "LINEOUT_R"
+        },
+        {
+          "pin": 52,
+          "name": "LINEOUT_L"
+        }
+      ]
+    },
+    {
+      "id": "tinker",
+      "name": "ASUS Tinker Board / S",
+      "soc": "Rockchip RK3288 · 2 GB · 40-Pin-Header",
+      "picture": "tinker",
+      "gateway_board": "tinker",
+      "variants": [
+        {
+          "id": "tinker",
+          "label": "ASUS Tinker Board / Tinker Board S",
+          "dietpi": "ASUSTB-ARMv7"
+        }
+      ],
+      "config": "setup",
+      "env": {
+        "overlay_prefix": "rockchip",
+        "overlays": [
+          "uart1",
+          "i2c1",
+          "spi2",
+          "spidev2"
+        ]
+      },
+      "serial_console": 1,
+      "uart": "/dev/ttyS1",
+      "wifi": "Onboard-WLAN (RTL8723BS)",
+      "note": "Die serielle Konsole bleibt auf UART2 (Pin 32/33). Das SA818 hängt an UART1 (Pin 8/10).",
+      "pins": [
+        {
+          "pin": 1,
+          "name": "3,3 V"
+        },
+        {
+          "pin": 2,
+          "name": "5 V"
+        },
+        {
+          "pin": 3,
+          "name": "GPIO8_A4 · I2C1 SDA",
+          "use": "i2c"
+        },
+        {
+          "pin": 4,
+          "name": "5 V"
+        },
+        {
+          "pin": 5,
+          "name": "GPIO8_A5 · I2C1 SCL",
+          "use": "i2c"
+        },
+        {
+          "pin": 6,
+          "name": "GND"
+        },
+        {
+          "pin": 8,
+          "name": "GPIO5_B1 · UART1 TX → SA818 RXD",
+          "use": "uart"
+        },
+        {
+          "pin": 9,
+          "name": "GND"
+        },
+        {
+          "pin": 10,
+          "name": "GPIO5_B0 · UART1 RX ← SA818 TXD",
+          "use": "uart"
+        },
+        {
+          "pin": 13,
+          "name": "GPIO5_B6 · Display RST",
+          "use": "rst"
+        },
+        {
+          "pin": 14,
+          "name": "GND"
+        },
+        {
+          "pin": 16,
+          "name": "GPIO5_B2 · z. B. PTT",
+          "use": "ptt"
+        },
+        {
+          "pin": 17,
+          "name": "3,3 V"
+        },
+        {
+          "pin": 18,
+          "name": "GPIO5_B3 · z. B. Squelch",
+          "use": "sql"
+        },
+        {
+          "pin": 19,
+          "name": "GPIO8_B1 · SPI2 MOSI",
+          "use": "spi"
+        },
+        {
+          "pin": 20,
+          "name": "GND"
+        },
+        {
+          "pin": 21,
+          "name": "GPIO8_B0 · SPI2 MISO",
+          "use": "spi"
+        },
+        {
+          "pin": 22,
+          "name": "GPIO5_C3 · Display DC",
+          "use": "dc"
+        },
+        {
+          "pin": 23,
+          "name": "GPIO8_A6 · SPI2 CLK",
+          "use": "spi"
+        },
+        {
+          "pin": 24,
+          "name": "GPIO8_A7 · SPI2 CS0",
+          "use": "spi"
+        },
+        {
+          "pin": 25,
+          "name": "GND"
+        },
+        {
+          "pin": 30,
+          "name": "GND"
+        },
+        {
+          "pin": 32,
+          "name": "GPIO7_C7 · UART2 TX (Konsole)"
+        },
+        {
+          "pin": 33,
+          "name": "GPIO7_C6 · UART2 RX (Konsole)"
+        },
+        {
+          "pin": 34,
+          "name": "GND"
+        },
+        {
+          "pin": 39,
+          "name": "GND"
+        }
+      ],
+      "family": "ASUS",
+      "tested": false,
+      "audio": {
+        "kind": "jack",
+        "de": "Analoger Ein- und Ausgang über die 3,5-mm-Kombibuchse (Headset, CTIA) – nur ein 4-poliger Klinkenstecker nötig.",
+        "en": "Analog input and output via the 3.5 mm combo jack (headset, CTIA) – only a 4-pole plug needed.",
+        "connector": "3,5-mm-Klinke (4-polig, CTIA)",
+        "connector_en": "3.5 mm jack (4-pole, CTIA)",
+        "lines": [
+          {
+            "pin": "Spitze",
+            "pin_en": "Tip",
+            "name": "Kopfhörer links",
+            "name_en": "Headphone left",
+            "to": "mic"
+          },
+          {
+            "pin": "Ring 2",
+            "name": "GND",
+            "to": "gnd"
+          },
+          {
+            "pin": "Hülse",
+            "pin_en": "Sleeve",
+            "name": "Mikrofon",
+            "name_en": "Microphone",
+            "to": "af"
+          }
+        ]
+      }
     },
     {
       "id": "opi-zero2",
@@ -59,7 +978,11 @@
       "picture": "opi-zero3",
       "gateway_board": "opi-zero3",
       "variants": [
-        {"id": "opi-zero2", "label": "Orange Pi Zero 2 (H616)", "dietpi": "OrangePiZero3-ARMv8"}
+        {
+          "id": "opi-zero2",
+          "label": "Orange Pi Zero 2 (H616)",
+          "dietpi": "OrangePiZero3-ARMv8"
+        }
       ],
       "config": "setup",
       "uboot": {
@@ -72,19 +995,155 @@
       "env": {
         "fdtfile": "allwinner/sun50i-h616-orangepi-zero2.dtb",
         "overlay_prefix": "sun50i-h616",
-        "overlays": ["uart5", "i2c3-ph", "spidev1_1"]
+        "overlays": [
+          "uart5",
+          "i2c3-ph",
+          "spidev1_1"
+        ]
       },
       "serial_console": 1,
       "uart": "/dev/ttyS5",
       "wifi": "Onboard-WLAN wird vom DietPi-Kernel betrieben",
       "note": "DietPi bietet für den Zero 2 kein eigenes Image an. Grundlage ist das offizielle DietPi-Image für den Zero 3 (gleiche Familie) mit dem offiziellen Armbian-U-Boot für den Zero 2.",
       "pins": [
-        {"pin": 3, "name": "PH5 · I2C3 SDA"}, {"pin": 5, "name": "PH4 · I2C3 SCL"},
-        {"pin": 8, "name": "PH2 · UART5 TX → SA818 RXD", "use": "uart"}, {"pin": 10, "name": "PH3 · UART5 RX ← SA818 TXD", "use": "uart"},
-        {"pin": 12, "name": "PC11 · z. B. PTT", "use": "ptt"}, {"pin": 26, "name": "PC10 · z. B. Squelch", "use": "sql"},
-        {"pin": 19, "name": "PH7 · SPI1 MOSI"}, {"pin": 21, "name": "PH8 · SPI1 MISO"},
-        {"pin": 23, "name": "PH6 · SPI1 CLK"}, {"pin": 24, "name": "PH9 · SPI1 CS1"}
-      ]
+        {
+          "pin": 1,
+          "name": "3,3 V"
+        },
+        {
+          "pin": 2,
+          "name": "5 V"
+        },
+        {
+          "pin": 3,
+          "name": "PH5 · I2C3 SDA",
+          "use": "i2c"
+        },
+        {
+          "pin": 4,
+          "name": "5 V"
+        },
+        {
+          "pin": 5,
+          "name": "PH4 · I2C3 SCL",
+          "use": "i2c"
+        },
+        {
+          "pin": 6,
+          "name": "GND"
+        },
+        {
+          "pin": 8,
+          "name": "PH2 · UART5 TX → SA818 RXD",
+          "use": "uart"
+        },
+        {
+          "pin": 9,
+          "name": "GND"
+        },
+        {
+          "pin": 10,
+          "name": "PH3 · UART5 RX ← SA818 TXD",
+          "use": "uart"
+        },
+        {
+          "pin": 12,
+          "name": "PC11 · z. B. PTT",
+          "use": "ptt"
+        },
+        {
+          "pin": 14,
+          "name": "GND"
+        },
+        {
+          "pin": 17,
+          "name": "3,3 V"
+        },
+        {
+          "pin": 18,
+          "name": "PC14 · Display RST",
+          "use": "rst"
+        },
+        {
+          "pin": 19,
+          "name": "PH7 · SPI1 MOSI",
+          "use": "spi"
+        },
+        {
+          "pin": 20,
+          "name": "GND"
+        },
+        {
+          "pin": 21,
+          "name": "PH8 · SPI1 MISO",
+          "use": "spi"
+        },
+        {
+          "pin": 22,
+          "name": "PC7 · Display DC",
+          "use": "dc"
+        },
+        {
+          "pin": 23,
+          "name": "PH6 · SPI1 CLK",
+          "use": "spi"
+        },
+        {
+          "pin": 24,
+          "name": "PH9 · SPI1 CS1",
+          "use": "spi"
+        },
+        {
+          "pin": 25,
+          "name": "GND"
+        },
+        {
+          "pin": 26,
+          "name": "PC10 · z. B. Squelch",
+          "use": "sql"
+        }
+      ],
+      "family": "Orange Pi",
+      "tested": false,
+      "audio": {
+        "kind": "lineout",
+        "de": "Nur analoger Ausgang (LINEOUT auf der 13-Pin-Leiste) – für den Empfangston des SA818 zusätzlich eine USB-Soundkarte (CM108).",
+        "en": "Analog output only (LINEOUT on the 13-pin header) – for the SA818 receive audio add a USB sound card (CM108).",
+        "connector": "13-Pin-Leiste",
+        "connector_en": "13-pin header",
+        "lines": [
+          {
+            "pin": "8",
+            "name": "LINEOUT-L",
+            "to": "mic"
+          },
+          {
+            "pin": "2",
+            "name": "GND",
+            "to": "gnd"
+          },
+          {
+            "pin": "USB",
+            "name": "CM108 MIC",
+            "to": "af"
+          }
+        ],
+        "header": [
+          "5 V",
+          "GND",
+          "USB-DM2",
+          "USB-DP2",
+          "USB-DM3",
+          "USB-DP3",
+          "LINEOUT-R",
+          "LINEOUT-L",
+          "TV-OUT",
+          "–",
+          "–",
+          "–",
+          "IR-RX"
+        ]
+      }
     },
     {
       "id": "opi-zero3",
@@ -93,23 +1152,163 @@
       "picture": "opi-zero3",
       "gateway_board": "opi-zero3",
       "variants": [
-        {"id": "opi-zero3", "label": "Orange Pi Zero 3 (H618)", "dietpi": "OrangePiZero3-ARMv8"}
+        {
+          "id": "opi-zero3",
+          "label": "Orange Pi Zero 3 (H618)",
+          "dietpi": "OrangePiZero3-ARMv8"
+        }
       ],
       "config": "setup",
       "env": {
         "overlay_prefix": "sun50i-h616",
-        "overlays": ["uart5", "i2c3-ph", "spidev1_1"]
+        "overlays": [
+          "uart5",
+          "i2c3-ph",
+          "spidev1_1"
+        ]
       },
       "serial_console": 1,
       "uart": "/dev/ttyS5",
       "wifi": "Onboard-WLAN wird vom DietPi-Kernel betrieben",
       "pins": [
-        {"pin": 3, "name": "PH5 · I2C3 SDA"}, {"pin": 5, "name": "PH4 · I2C3 SCL"},
-        {"pin": 8, "name": "PH2 · UART5 TX → SA818 RXD", "use": "uart"}, {"pin": 10, "name": "PH3 · UART5 RX ← SA818 TXD", "use": "uart"},
-        {"pin": 12, "name": "PC11 · z. B. PTT", "use": "ptt"}, {"pin": 26, "name": "PC10 · z. B. Squelch", "use": "sql"},
-        {"pin": 19, "name": "PH7 · SPI1 MOSI"}, {"pin": 21, "name": "PH8 · SPI1 MISO"},
-        {"pin": 23, "name": "PH6 · SPI1 CLK"}, {"pin": 24, "name": "PH9 · SPI1 CS1"}
-      ]
+        {
+          "pin": 1,
+          "name": "3,3 V"
+        },
+        {
+          "pin": 2,
+          "name": "5 V"
+        },
+        {
+          "pin": 3,
+          "name": "PH5 · I2C3 SDA",
+          "use": "i2c"
+        },
+        {
+          "pin": 4,
+          "name": "5 V"
+        },
+        {
+          "pin": 5,
+          "name": "PH4 · I2C3 SCL",
+          "use": "i2c"
+        },
+        {
+          "pin": 6,
+          "name": "GND"
+        },
+        {
+          "pin": 8,
+          "name": "PH2 · UART5 TX → SA818 RXD",
+          "use": "uart"
+        },
+        {
+          "pin": 9,
+          "name": "GND"
+        },
+        {
+          "pin": 10,
+          "name": "PH3 · UART5 RX ← SA818 TXD",
+          "use": "uart"
+        },
+        {
+          "pin": 12,
+          "name": "PC11 · z. B. PTT",
+          "use": "ptt"
+        },
+        {
+          "pin": 14,
+          "name": "GND"
+        },
+        {
+          "pin": 17,
+          "name": "3,3 V"
+        },
+        {
+          "pin": 18,
+          "name": "PC14 · Display RST",
+          "use": "rst"
+        },
+        {
+          "pin": 19,
+          "name": "PH7 · SPI1 MOSI",
+          "use": "spi"
+        },
+        {
+          "pin": 20,
+          "name": "GND"
+        },
+        {
+          "pin": 21,
+          "name": "PH8 · SPI1 MISO",
+          "use": "spi"
+        },
+        {
+          "pin": 22,
+          "name": "PC7 · Display DC",
+          "use": "dc"
+        },
+        {
+          "pin": 23,
+          "name": "PH6 · SPI1 CLK",
+          "use": "spi"
+        },
+        {
+          "pin": 24,
+          "name": "PH9 · SPI1 CS1",
+          "use": "spi"
+        },
+        {
+          "pin": 25,
+          "name": "GND"
+        },
+        {
+          "pin": 26,
+          "name": "PC10 · z. B. Squelch",
+          "use": "sql"
+        }
+      ],
+      "family": "Orange Pi",
+      "tested": false,
+      "audio": {
+        "kind": "lineout",
+        "de": "Nur analoger Ausgang (LINEOUT auf der 13-Pin-Leiste) – für den Empfangston des SA818 zusätzlich eine USB-Soundkarte (CM108).",
+        "en": "Analog output only (LINEOUT on the 13-pin header) – for the SA818 receive audio add a USB sound card (CM108).",
+        "connector": "13-Pin-Leiste",
+        "connector_en": "13-pin header",
+        "lines": [
+          {
+            "pin": "8",
+            "name": "LINEOUT-L",
+            "to": "mic"
+          },
+          {
+            "pin": "2",
+            "name": "GND",
+            "to": "gnd"
+          },
+          {
+            "pin": "USB",
+            "name": "CM108 MIC",
+            "to": "af"
+          }
+        ],
+        "header": [
+          "5 V",
+          "GND",
+          "USB-DM2",
+          "USB-DP2",
+          "USB-DM3",
+          "USB-DP3",
+          "LINEOUT-R",
+          "LINEOUT-L",
+          "TV-OUT",
+          "–",
+          "–",
+          "–",
+          "IR-RX"
+        ]
+      }
     },
     {
       "id": "rpi",
@@ -118,58 +1317,183 @@
       "picture": "rpi",
       "gateway_board": "rpi",
       "variants": [
-        {"id": "rpi234", "label": "Raspberry Pi 3 / 4 / 400 / Zero 2 W (64 Bit)", "dietpi": "RPi234-ARMv8"},
-        {"id": "rpi5", "label": "Raspberry Pi 5 / 500", "dietpi": "RPi5-ARMv8"},
-        {"id": "rpi2", "label": "Raspberry Pi 2", "dietpi": "RPi2-ARMv7"},
-        {"id": "rpi1", "label": "Raspberry Pi 1 B+ / Zero / Zero W", "dietpi": "RPi1-ARMv6"}
+        {
+          "id": "rpi234",
+          "label": "Raspberry Pi 3 / 4 / 400 / Zero 2 W (64 Bit)",
+          "dietpi": "RPi234-ARMv8"
+        },
+        {
+          "id": "rpi5",
+          "label": "Raspberry Pi 5 / 500",
+          "dietpi": "RPi5-ARMv8"
+        },
+        {
+          "id": "rpi2",
+          "label": "Raspberry Pi 2",
+          "dietpi": "RPi2-ARMv7"
+        },
+        {
+          "id": "rpi1",
+          "label": "Raspberry Pi 1 B+ / Zero / Zero W",
+          "dietpi": "RPi1-ARMv6"
+        }
       ],
       "config": "rpi",
-      "rpi_config": ["enable_uart=1", "dtparam=i2c_arm=on", "dtparam=spi=on"],
+      "rpi_config": [
+        "enable_uart=1",
+        "dtparam=i2c_arm=on",
+        "dtparam=spi=on"
+      ],
       "serial_console": 0,
       "uart": "/dev/serial0",
       "wifi": "Onboard-WLAN (ab Raspberry Pi 3 / Zero W)",
       "pins": [
-        {"pin": 1, "name": "3,3 V"}, {"pin": 2, "name": "5 V"},
-        {"pin": 3, "name": "GPIO2 · I2C1 SDA"}, {"pin": 5, "name": "GPIO3 · I2C1 SCL"},
-        {"pin": 6, "name": "GND"},
-        {"pin": 8, "name": "GPIO14 · UART TX → SA818 RXD", "use": "uart"}, {"pin": 10, "name": "GPIO15 · UART RX ← SA818 TXD", "use": "uart"},
-        {"pin": 32, "name": "GPIO12 · PTT (Vorgabe)", "use": "ptt"}, {"pin": 36, "name": "GPIO16 · Squelch (Vorgabe)", "use": "sql"},
-        {"pin": 19, "name": "GPIO10 · SPI0 MOSI"}, {"pin": 21, "name": "GPIO9 · SPI0 MISO"},
-        {"pin": 23, "name": "GPIO11 · SPI0 CLK"}, {"pin": 24, "name": "GPIO8 · SPI0 CE0"}
-      ]
-    },
-    {
-      "id": "tinker",
-      "name": "ASUS Tinker Board / S",
-      "soc": "Rockchip RK3288 · 2 GB · 40-Pin-Header",
-      "picture": "tinker",
-      "gateway_board": "tinker",
-      "variants": [
-        {"id": "tinker", "label": "ASUS Tinker Board / Tinker Board S", "dietpi": "ASUSTB-ARMv7"}
+        {
+          "pin": 1,
+          "name": "3,3 V",
+          "use": null
+        },
+        {
+          "pin": 2,
+          "name": "5 V",
+          "use": null
+        },
+        {
+          "pin": 3,
+          "name": "GPIO2 · I2C1 SDA",
+          "use": "i2c"
+        },
+        {
+          "pin": 4,
+          "name": "5 V"
+        },
+        {
+          "pin": 5,
+          "name": "GPIO3 · I2C1 SCL",
+          "use": "i2c"
+        },
+        {
+          "pin": 6,
+          "name": "GND",
+          "use": null
+        },
+        {
+          "pin": 8,
+          "name": "GPIO14 · UART TX → SA818 RXD",
+          "use": "uart"
+        },
+        {
+          "pin": 9,
+          "name": "GND"
+        },
+        {
+          "pin": 10,
+          "name": "GPIO15 · UART RX ← SA818 TXD",
+          "use": "uart"
+        },
+        {
+          "pin": 14,
+          "name": "GND"
+        },
+        {
+          "pin": 17,
+          "name": "3,3 V"
+        },
+        {
+          "pin": 18,
+          "name": "GPIO24 · Display DC",
+          "use": "dc"
+        },
+        {
+          "pin": 19,
+          "name": "GPIO10 · SPI0 MOSI",
+          "use": "spi"
+        },
+        {
+          "pin": 20,
+          "name": "GND"
+        },
+        {
+          "pin": 21,
+          "name": "GPIO9 · SPI0 MISO",
+          "use": "spi"
+        },
+        {
+          "pin": 22,
+          "name": "GPIO25 · Display RST",
+          "use": "rst"
+        },
+        {
+          "pin": 23,
+          "name": "GPIO11 · SPI0 CLK",
+          "use": "spi"
+        },
+        {
+          "pin": 24,
+          "name": "GPIO8 · SPI0 CE0",
+          "use": "spi"
+        },
+        {
+          "pin": 25,
+          "name": "GND"
+        },
+        {
+          "pin": 30,
+          "name": "GND"
+        },
+        {
+          "pin": 32,
+          "name": "GPIO12 · PTT (Vorgabe)",
+          "use": "ptt"
+        },
+        {
+          "pin": 34,
+          "name": "GND"
+        },
+        {
+          "pin": 36,
+          "name": "GPIO16 · Squelch (Vorgabe)",
+          "use": "sql"
+        },
+        {
+          "pin": 39,
+          "name": "GND"
+        }
       ],
-      "config": "setup",
-      "env": {
-        "overlay_prefix": "rockchip",
-        "overlays": ["uart1", "i2c1", "spi2", "spidev2"]
-      },
-      "serial_console": 1,
-      "uart": "/dev/ttyS1",
-      "wifi": "Onboard-WLAN (RTL8723BS)",
-      "note": "Die serielle Konsole bleibt auf UART2 (Pin 32/33). Das SA818 hängt an UART1 (Pin 8/10).",
-      "pins": [
-        {"pin": 3, "name": "GPIO8_A4 · I2C1 SDA"}, {"pin": 5, "name": "GPIO8_A5 · I2C1 SCL"},
-        {"pin": 8, "name": "GPIO5_B1 · UART1 TX → SA818 RXD", "use": "uart"}, {"pin": 10, "name": "GPIO5_B0 · UART1 RX ← SA818 TXD", "use": "uart"},
-        {"pin": 16, "name": "GPIO5_B2 · z. B. PTT", "use": "ptt"}, {"pin": 18, "name": "GPIO5_B3 · z. B. Squelch", "use": "sql"},
-        {"pin": 19, "name": "GPIO8_B1 · SPI2 MOSI"}, {"pin": 21, "name": "GPIO8_B0 · SPI2 MISO"},
-        {"pin": 23, "name": "GPIO8_A6 · SPI2 CLK"}, {"pin": 24, "name": "GPIO8_A7 · SPI2 CS0"},
-        {"pin": 32, "name": "GPIO7_C7 · UART2 TX (Konsole)"}, {"pin": 33, "name": "GPIO7_C6 · UART2 RX (Konsole)"}
-      ]
+      "family": "Raspberry Pi",
+      "tested": true,
+      "audio": {
+        "kind": "usb",
+        "de": "Kein analoger Eingang – Ton über eine USB-Soundkarte (CM108, z. B. mit Mikrofon- und Kopfhörerbuchse).",
+        "en": "No analog input – audio via a USB sound card (CM108, e.g. with mic and headphone jacks).",
+        "connector": "USB-Soundkarte CM108",
+        "connector_en": "USB sound card CM108",
+        "lines": [
+          {
+            "pin": "MIC",
+            "name": "CM108 Mikrofon",
+            "to": "af"
+          },
+          {
+            "pin": "OUT",
+            "name": "CM108 Kopfhörer",
+            "to": "mic"
+          },
+          {
+            "pin": "GND",
+            "name": "Masse (Hülse)",
+            "to": "gnd"
+          }
+        ]
+      }
     }
   ],
   "presets": {
     "voltnode": {
       "name": "VoltNode (SA818-Aufsatz)",
-      "boards": ["opi-zero"],
+      "boards": [
+        "opi-zero"
+      ],
       "text": "SA818 an UART1 (Pin 8/10), PTT an Pin 12 (PA7), Squelch an Pin 26 (PA10), Ton über den analogen Ein-/Ausgang. Quelle: github.com/dhartmann1979/VoltNode"
     }
   },
@@ -194,5 +1518,94 @@
     "AUTO_SETUP_CUSTOM_SCRIPT_EXEC": "0",
     "CONFIG_SERIAL_CONSOLE_ENABLE": "{{SERIAL_CONSOLE}}",
     "SURVEY_OPTED_IN": "0"
+  },
+  "sa818": {
+    "pins": [
+      {
+        "pin": 1,
+        "name": "SQ / Audio ON",
+        "use": "sql"
+      },
+      {
+        "pin": 2,
+        "name": "NC"
+      },
+      {
+        "pin": 3,
+        "name": "AF_OUT",
+        "use": "af"
+      },
+      {
+        "pin": 4,
+        "name": "NC"
+      },
+      {
+        "pin": 5,
+        "name": "PTT",
+        "use": "ptt"
+      },
+      {
+        "pin": 6,
+        "name": "PD",
+        "use": "pd"
+      },
+      {
+        "pin": 7,
+        "name": "H/L",
+        "use": "hl"
+      },
+      {
+        "pin": 8,
+        "name": "VBAT",
+        "use": "vbat"
+      },
+      {
+        "pin": 9,
+        "name": "GND",
+        "use": "gnd"
+      },
+      {
+        "pin": 10,
+        "name": "GND",
+        "use": "gnd"
+      },
+      {
+        "pin": 11,
+        "name": "NC"
+      },
+      {
+        "pin": 12,
+        "name": "ANT",
+        "use": "ant"
+      },
+      {
+        "pin": 13,
+        "name": "NC"
+      },
+      {
+        "pin": 14,
+        "name": "NC"
+      },
+      {
+        "pin": 15,
+        "name": "NC"
+      },
+      {
+        "pin": 16,
+        "name": "RXD",
+        "use": "rxd"
+      },
+      {
+        "pin": 17,
+        "name": "TXD",
+        "use": "txd"
+      },
+      {
+        "pin": 18,
+        "name": "MIC_IN",
+        "use": "mic"
+      }
+    ],
+    "source": "NiceRF SA818 Datenblatt V3.0"
   }
 }
