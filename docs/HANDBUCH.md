@@ -19,7 +19,7 @@ Alle Werte liegen in SQLite (`/opt/n8gateway/data/gateway.db`, mit DB-Crypt vers
 Klartext angezeigt (Feld leer lassen = unverändert).
 
 > 💾 Neu einrichten ohne Shell: **[N8 Gateway Image-Builder](IMAGE.md)** – fertiges SD-Karten-Image für Orange Pi Zero,
-> Raspberry Pi und Tinker Board.
+> Raspberry Pi, Tinker Board, NanoPi NEO/NEO2 und ROCK Pi S.
 
 ## Inhalt
 
@@ -195,6 +195,18 @@ beide über Transistorstufen und damit **aktiv high** (nicht invertieren). Ton �
 **ASUS Tinker Board / S:** SA818 an UART1 Pin 8/10 (`/dev/ttyS1`), I2C1 Pin 3/5, SPI2 Pin 19/21/23/24; die serielle
 Konsole bleibt auf UART2 (Pin 32/33). Jede GPIO-Bank ist ein eigener `gpiochip`, Leitung = Gruppe × 8 + Nummer
 (z. B. GPIO5_B2 = gpiochip5, Leitung 10).
+
+**NanoPi NEO / NEO2 / NEO2 Black:** SA818 an UART1 Pin 8/10 (`/dev/ttyS1`), I2C0 Pin 3/5, SPI0 Pin 19/21/23/24.
+Vorbelegung: PTT Pin 12 (PA6 = Leitung 6), Squelch Pin 7 (PG11 = Leitung 203), beide invertiert (SA818 direkt). Ton über den
+eingebauten Codec an der 4-poligen Audio-Leiste – beim NEO 1 LINEOUT-L, 2 LINEOUT-R, 3 MICIN1N, 4 MICIN1P; beim NEO2
+1 MIC-P, 2 MIC-N, 3 LINEOUT-R, 4 LINEOUT-L.
+
+**Radxa ROCK Pi S:** Die Konsole liegt auf UART0 (Header 1, Pin 8/10), das SA818 deshalb an **UART3 auf Header 2
+(Pin 39/40, `/dev/ttyS3`)**. Vorbelegung: PTT Pin 12 (GPIO2_A5), Squelch Pin 16 (GPIO2_B2), beide auf `gpiochip2`; Display
+DC/RST auf Pin 15/13 (`gpiochip0`). I2C1 und SPI2 schaltet der Installer mit einem eigenen User-Overlay ein
+(`/boot/overlay-user/n8-rk3308-i2c1-spi2.dtbo`). Ton über den Codec auf Header 2: LINEOUT_L Pin 52, MICP1 Pin 50, MICN1 Pin 49.
+
+Schaltpläne für jede Platine zeigt der [Image-Builder](IMAGE.md) im Schritt **Verdrahtung**.
 
 **Leitungsnummer:** Raspberry Pi = BCM-Nummer. Orange Pi: (Bank − A) × 32 + Nummer, z. B. PA7 = 7, PG6 = 6 × 32 + 6 = 198,
 PC9 = 2 × 32 + 9 = 73. Die Tabelle im Webinterface rechnet das für jeden Pin aus. Pins von UART, I2C und SPI nicht für

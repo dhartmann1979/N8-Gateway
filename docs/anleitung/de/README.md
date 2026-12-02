@@ -28,6 +28,10 @@ fertig. Ausführlich mit Bildern: [Fertiges Image](../../IMAGE.md).
 
 <p align="center"><img src="../../screenshots/image-builder/5-bauen.png" alt="N8 Gateway Image-Builder – Image bauen" width="80%"></p>
 
+**Neu in 1.0.0:** Der Builder zeigt im Schritt **Verdrahtung** für jede Platine als Schaltplan, wie SA818, Ton und Display angeschlossen werden – auch als Bild zum Ausdrucken.
+
+<p align="center"><img src="../../screenshots/image-builder/3-verdrahtung.png" alt="N8 Gateway Image-Builder – Verdrahtung" width="80%"></p>
+
 **Von Hand:** DietPi auf die Speicherkarte schreiben, Grundeinrichtung abschließen und `git` installieren. Dann:
 
 ```bash

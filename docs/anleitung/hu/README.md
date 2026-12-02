@@ -26,6 +26,10 @@ Az N8 Gateway egy rádiót vagy SA818 modult köt össze egy FRN szobával. Ez a
 
 <p align="center"><img src="../../screenshots/image-builder/en-platine.png" alt="N8 Gateway Image-Builder" width="80%"></p>
 
+**Újdonság az 1.0.0-ban:** a **Wiring** (bekötés) lépésben a builder minden panelhez kapcsolási rajzot mutat az SA818, a hang és a kijelző bekötéséről – nyomtatható képként is.
+
+<p align="center"><img src="../../screenshots/image-builder/en-verdrahtung.png" alt="N8 Gateway Image-Builder – Verdrahtung" width="80%"></p>
+
 **Kézzel:** Írd a DietPi-t az SD-kártyára, fejezd be az alapbeállítást és telepítsd a `git`-et. Utána:
 
 ```bash

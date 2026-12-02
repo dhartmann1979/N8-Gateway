@@ -26,6 +26,10 @@ N8 Gateway verbindt een portofoon of een SA818-module met een FRN-kamer. Deze ha
 
 <p align="center"><img src="../../screenshots/image-builder/en-platine.png" alt="N8 Gateway Image-Builder" width="80%"></p>
 
+**Nieuw in 1.0.0:** in de stap **Wiring** (bedrading) toont de builder voor elk bord een schema voor het aansluiten van de SA818, audio en display – ook als afbeelding om af te drukken.
+
+<p align="center"><img src="../../screenshots/image-builder/en-verdrahtung.png" alt="N8 Gateway Image-Builder – Verdrahtung" width="80%"></p>
+
 **Met de hand:** Schrijf DietPi naar de SD-kaart, rond de basisinstelling af en installeer `git`. Daarna:
 
 ```bash

@@ -103,6 +103,11 @@ sudo ./install.sh
 | Orange Pi Zero / Zero LTS (H2+/H3) – Belegung der [VoltNode](https://github.com/dhartmann1979/VoltNode) (PTT Pin 12, COS Pin 26) | 26 Pin | `/dev/ttyS1` (UART1, Pin 8/10) | I2C-0 (Pin 3/5) | SPI-1 (Pin 19/21/23/24) |
 | Orange Pi Zero 2 / Zero 3 (H616/H618) | 26 Pin | `/dev/ttyS5` (UART5, Pin 8/10) | I2C-3 (Pin 3/5) | SPI-1 |
 | ASUS Tinker Board / S (RK3288) | 40 Pin | `/dev/ttyS1` (UART1, Pin 8/10) | I2C-1 (Pin 3/5) | SPI-2 (Pin 19/21/23/24) |
+| NanoPi NEO (H3) / NEO2 / NEO2 Black (H5) – Ton über den eingebauten Codec (Audio-Leiste) | 24 Pin | `/dev/ttyS1` (UART1, Pin 8/10) | I2C-0 (Pin 3/5) | SPI-0 (Pin 19/21/23/24) |
+| Radxa ROCK Pi S (RK3308) – Ton über den eingebauten Codec (Header 2) | 2 × 26 Pin | `/dev/ttyS3` (UART3, Header 2 Pin 39/40) | I2C-1 (Pin 3/5) | SPI-2 (Pin 19/21/23/24) |
+
+Wie SA818, Ton und Display an jeder dieser Platinen angeschlossen werden, zeigt der
+[Image-Builder](docs/IMAGE.md#3-schritt-für-schritt) im Schritt **Verdrahtung** als Schaltplan (auch als Bild speicherbar).
 
 **VoltNode** (SA818-Aufsatz für den Orange Pi Zero): PTT an Pin 12 (PA7), Squelch an Pin 26 (PA10) – als Vorbelegung im
 Image-Builder und im Installer (`N8G_PRESET=voltnode`).

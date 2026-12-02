@@ -2,9 +2,70 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
-## [Unreleased]
+## [1.0.0] – 2026-12-02
 
-### 🎚️ Audio-Seite als Mischpult: Kanalzüge mit Fader, REC- und MUTE-Knopf, flüssige VU-Meter
+### 🎉 Erste Hauptversion · 💾 Neuer Image-Builder mit Schaltplänen für jede Platine · 🎛️ 3 neue Platinen mit eingebautem Analog-Ton · 🎚️ Audio-Mischpult
+
+![N8 Gateway Image-Builder – Verdrahtung](docs/screenshots/image-builder/3-verdrahtung.png)
+
+**N8 Gateway 1.0.0** ist die erste Hauptversion: alles, was ein Crosslink-/FRN-Gateway mit SA818 braucht, komplett im
+Webinterface – und ein **Image-Builder**, der jetzt nicht nur das SD-Karten-Image baut, sondern auch zeigt, **wie alles
+verdrahtet wird**. Dazu kommen drei weitere Platinen, an die das SA818 **ohne Soundkarte** direkt angeschlossen wird.
+
+#### 💾 Image-Builder 1.0.0 – hübscher, professioneller, mit Verdrahtung
+
+**🔌 Neuer Schritt „Verdrahtung“ – Schaltpläne für jede Platine**
+- Für die gewählte Platine zeichnet der Builder **fünf Pläne** im N8schicht-Design: links die Platine, rechts das Gerät,
+  dazwischen farbige Leitungen mit Pfeil in Signalrichtung und den nötigen Bauteilen auf der Leitung.
+  - 📡 **Funkmodul SA818:** UART über Kreuz (TX → RXD, RX ← TXD), PTT, Squelch (SQ), PD an 3,3 V, VBAT an 5 V, Masse,
+    Antenne (mit Warnung) und H/L für die Sendeleistung – nach dem SA818-Datenblatt (18 Anschlüsse).
+  - 🎚️ **Ton:** AF_OUT → Eingang der Platine (1 µF, Teiler 10 kΩ/1 kΩ), Ausgang der Platine → MIC_IN (1 µF, 10-kΩ-Trimmer),
+    Masse – je nach Platine an Audio-Leiste, Header, Klinke oder USB-Soundkarte.
+  - ▭ **Display I2C** (OLED, Zeichen-LCD) und 🖥️ **Display SPI** (TFT/OLED mit DC, RST, Hintergrundlicht).
+  - ▦ **Stiftleiste:** ganze Leiste farbig nach Verwendung (UART, PTT, Squelch, I2C, SPI, DC/RST, Ton, Spannung, Masse),
+    bei Codec-Platinen zusätzlich die Audio-Leiste (z. B. 13-Pin-Leiste des Orange Pi Zero), beim ROCK Pi S beide Header.
+- Unter jedem Plan: **Verbindungstabelle**, **„Gut zu wissen“** (z. B. PTT und SQ sind beim SA818 low-aktiv) und eine
+  **Einkaufsliste**.
+- **Als Bild speichern** legt den Plan als PNG in den Ausgabeordner (`N8-Verdrahtung_<platine>_<reiter>.png`) – zum
+  Ausdrucken für die Werkbank. **Als Text kopieren** / **Alle Pläne als Text** für Foren und Notizen.
+- Neu auf der Kommandozeile: **`n8image wiring --board ID [--lang en]`** gibt alle Pläne als Tabelle aus.
+
+**🖼️ Neues Design**
+- **Platinen-Galerie** mit Herstellern, Bild, Chip und **Ton-Plakette** (🟢 Analog-Codec / Klinke ein + aus, 🟠 Analog aus +
+  USB-Mikro, 🔵 USB-Soundkarte), Hover-Effekt und Filter **„Analoger Ton eingebaut“**.
+- **Steckbrief** der Platine: Modell, DietPi-Image, SA818-Schnittstelle, WLAN, Ton, „an Hardware geprüft / ungeprüft“,
+  die vier wichtigsten Pins und der Knopf **„Komplette Verdrahtung ansehen“**.
+- Seitenleiste als Zeitleiste mit Untertitel des aktuellen Schritts, **Fortschrittsbalken** unten, gewählte Platine als
+  Chip oben rechts (Klick führt zurück zur Auswahl), weiche Übergänge zwischen den Seiten.
+- Willkommensseite mit Übersicht aller Platinen, Zusammenfassung vor dem Bauen mit Ton-Anschluss.
+- Jetzt **8 Schritte**: Willkommen · Platine · **Verdrahtung** · Netzwerk · System · Image bauen · SD-Karte · Erster Start.
+- Version des Builders = Version des Gateways (**1.0.0**).
+
+**🎛️ Neue Platinen mit eingebautem analogem Ton** (offizielle DietPi-Images, im Probebau gebaut und geprüft)
+
+| Platine | DietPi-Image | SA818 | Ton |
+|---|---|---|---|
+| **NanoPi NEO** (H3) | `NanoPiNEO-ARMv7` | UART1 Pin 8/10, `/dev/ttyS1` | Codec, 4-polige Audio-Leiste |
+| **NanoPi NEO2 / NEO2 Black** (H5) | `NanoPiNEO2-ARMv8` / `NanoPiNEO2Black-ARMv8` | UART1 Pin 8/10, `/dev/ttyS1` | Codec, 4-polige Audio-Leiste (anders belegt als NEO) |
+| **Radxa ROCK Pi S** (RK3308) | `ROCKPiS-ARMv8` | UART3 Header 2 Pin 39/40, `/dev/ttyS3` | Codec, Header 2 (LINEOUT_L Pin 52, MICP1 Pin 50) |
+
+- Alle Platinen haben jetzt Ton-Angaben im Katalog (`audio`): Orange Pi Zero und die drei neuen über den **Codec**, das
+  Tinker Board über die **3,5-mm-Headset-Buchse**, Orange Pi Zero 2/3 mit **Line-Out + USB-Mikro**, Raspberry Pi mit
+  **USB-Soundkarte (CM108)**.
+- Für jede Platine Vorschläge für **Display-DC/RST** (z. B. Raspberry Pi GPIO24/25 wie im Gateway, Orange Pi Zero PA2/PA3).
+- Der Katalog `image/boards.json` (Schema 2) enthält dazu die **SA818-Belegung** (NiceRF-Datenblatt V3.0).
+
+#### 📟 Gateway: die neuen Platinen erkennen und einrichten
+- Der Installer und das Gateway erkennen **NanoPi NEO**, **NanoPi NEO2 / NEO2 Black** und **ROCK Pi S** am Device-Tree-Modell
+  (`nanopi-neo`, `nanopi-neo2`, `rockpi-s`) – Python (`radio/control.py: board_key`) und `install.sh` nach denselben Regeln.
+- Schnittstellen: NanoPi NEO/NEO2 mit den Overlays `uart1 i2c0 spi-spidev` (SPI0), ROCK Pi S mit `uart3` und einem
+  **eigenen User-Overlay** für I2C1 und SPI2 (`/boot/overlay-user/n8-rk3308-i2c1-spi2.dtbo`, wird beim ersten Start mit
+  `dtc` übersetzt – DietPi bringt für den RK3308 nur UART-Overlays mit).
+- Pin-Tabellen mit Leitungsnummern unter ⚙️ Admin und **Vorbelegung** (Knopf „Belegung übernehmen“, Installer): PTT,
+  Squelch (SA818 direkt → invertiert), SA818-Schnittstelle, I2C-/SPI-Port und Display-DC/RST. Beim ROCK Pi S liegen PTT
+  und Squelch auf `gpiochip2`, DC/RST auf `gpiochip0`.
+
+#### 🎚️ Audio-Seite als Mischpult: Kanalzüge mit Fader, REC- und MUTE-Knopf, flüssige VU-Meter
 
 ![Mischpult](docs/screenshots/admin-audio-mischpult.png)
 
@@ -58,6 +119,24 @@ Die Seite **⚙️ Admin → 📡 Betrieb → 🔊 Audio** sieht jetzt aus wie e
 - Handbuch (🔊 Audio, mit Tabelle der Kanalzüge), Anleitung Schritt 11 in 9 Sprachen, Fehlersuche, Technik und README
   sind ergänzt.
 - Neue Screenshots: Mischpult, Kanalzug, MASTER und Kanalzüge der Karte.
+
+#### 🧪 Tests
+- Neu `builder/test/wiring_test.dart`: für **jede Platine** SA818 komplett und über Kreuz, Ton (Empfang + Senden + Masse),
+  beide Display-Arten vollständig, kein Pin doppelt belegt; SA818-Datenblatt (18 Anschlüsse).
+- `builder/test/wizard_test.dart` klickt den Assistenten mit dem neuen Schritt durch (Reiter Ton, Stiftleiste).
+- Neu `tests/test_boards.py`: Erkennung aus dem Modell-String in Python **und** `install.sh` gleich, jede Platine des
+  Builders ist im Gateway bekannt, PTT/Squelch der Vorbelegung passen zum Builder-Katalog.
+- Probebau (CI) baut jetzt auch NanoPi NEO, NanoPi NEO2 Black und ROCK Pi S aus echten DietPi-Images und zeigt bei einem
+  fehlenden Overlay die vorhandenen an.
+
+#### 📖 Doku
+- [docs/IMAGE.md](docs/IMAGE.md): neuer Schritt Verdrahtung, Tabelle aller Platinen mit Ton, „Verdrahtung je Platine“,
+  `n8image wiring`, Screenshot-Werkzeug `builder/tool/screenshots.sh`; alle Screenshots des Builders neu.
+- [README](README.md), [Handbuch](docs/HANDBUCH.md), [Installation](docs/INSTALLATION.md) und die Anleitung in 9 Sprachen
+  um die neuen Platinen und die Verdrahtung ergänzt.
+
+> ℹ️ Die Belegungen der neuen Platinen stammen aus den Unterlagen der Hersteller (FriendlyELEC, Radxa) und sind an echter
+> Hardware noch ungeprüft – der Builder weist darauf hin. Rückmeldungen gerne als Issue.
 
 ## [0.10.1] – 2026-12-02
 

@@ -26,6 +26,10 @@ N8 Gateway conecta una radio o un módulo SA818 con una sala FRN. Esta guía te 
 
 <p align="center"><img src="../../screenshots/image-builder/en-platine.png" alt="N8 Gateway Image-Builder" width="80%"></p>
 
+**Novedad en 1.0.0:** en el paso **Wiring** (cableado) el builder muestra para cada placa un esquema de cómo conectar el SA818, el audio y la pantalla – también como imagen para imprimir.
+
+<p align="center"><img src="../../screenshots/image-builder/en-verdrahtung.png" alt="N8 Gateway Image-Builder – Verdrahtung" width="80%"></p>
+
 **A mano:** Graba DietPi en la tarjeta SD, completa la configuración inicial e instala `git`. Después:
 
 ```bash
