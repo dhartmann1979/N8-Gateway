@@ -147,6 +147,9 @@ detect_board() {
   case "${BOARD_MODEL,,}" in
     *raspberry*) BOARD=rpi ;;
     *tinker*|*rk3288*) BOARD=tinker ;;
+    *"rock pi s"*|*rockpis*|*rock-pi-s*|*rk3308*) BOARD=rockpi-s ;;
+    *"nanopi neo2"*|*nanopi-neo2*|*"neo 2"*) BOARD=nanopi-neo2 ;;
+    *"nanopi neo"*|*nanopi-neo*) BOARD=nanopi-neo ;;
     *"zero 3"*|*zero3*|*"zero 2"*|*zero2*|*h616*|*h618*) BOARD=opi-zero3 ;;
     *orange*|*xunlong*) BOARD=opi-zero ;;
     *) BOARD=other ;;
@@ -226,6 +229,20 @@ hw_sunxi() {
   fi
   return 0
 }
+hw_nanopi() {   # NanoPi NEO (H3) / NEO2 (H5): UART1 Pin 8/10, I2C0 Pin 3/5, SPI0 Pin 19/21/23/24
+  local prefix=sun8i-h3
+  [[ "$BOARD" == nanopi-neo2 ]] && prefix=sun50i-h5
+  hw_env_overlays "$prefix" "uart1 i2c0 spi-spidev" "param_spidev_spi_bus=0" || return 0
+  ok "NanoPi NEO${BOARD#nanopi-neo}: Overlays uart1 i2c0 spi-spidev in $HW_ENV eingetragen (UART1 Pin 8/10, I2C0 Pin 3/5, SPI0 Pin 19/21/23/24)"
+  return 0
+}
+hw_rockpis() {   # ROCK Pi S (RK3308): SA818 an UART3 (Header 2, Pin 39/40), I2C1 Pin 3/5, SPI2 Pin 19/21/23/24 – Konsole bleibt UART0
+  local ov
+  ov="uart3 $(pick_overlay rk3308 i2c1 i2c1-m0) $(pick_overlay rk3308 spi2-spidev spi-spidev)"
+  hw_env_overlays rk3308 "$ov" || return 0
+  ok "ROCK Pi S: Overlays ${ov} in $HW_ENV eingetragen (SA818 an /dev/ttyS3)"
+  return 0
+}
 hw_rockchip() {   # ASUS Tinker Board / S (RK3288): UART1 Pin 8/10, I2C1 Pin 3/5, SPI2 Pin 19/21/23/24 – Konsole bleibt auf UART2
   hw_env_overlays rockchip "uart1 i2c1 spi2 spidev2" || return 0
   ok "Tinker Board: Overlays uart1 i2c1 spi2 spidev2 in $HW_ENV eingetragen (SA818 an /dev/ttyS1)"
@@ -238,6 +255,8 @@ setup_hw() {
     rpi) hw_rpi ;;
     opi-zero|opi-zero3) hw_sunxi ;;
     tinker) hw_rockchip ;;
+    nanopi-neo|nanopi-neo2) hw_nanopi ;;
+    rockpi-s) hw_rockpis ;;
     *) info "Unbekannte Platine – UART, I2C und SPI bitte selbst einschalten (z. B. dietpi-config → Advanced Options)" ;;
   esac
   return 0

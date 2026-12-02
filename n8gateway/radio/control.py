@@ -399,7 +399,7 @@ def _sunxi(pins: dict, notes: dict) -> list[tuple[int, int, str]]:
 
 
 def _rockchip(pins: dict, notes: dict) -> list[tuple[int, int, str]]:
-    """RK3288: jede Bank ist ein eigener gpiochip; Leitung = Gruppe (A–D) × 8 + Nummer."""
+    """RK3288/RK3308: jede Bank ist ein eigener gpiochip; Leitung = Gruppe (A–D) × 8 + Nummer."""
     out = []
     for p, name in sorted(pins.items()):
         bank, grp, num = int(name[0]), name[1], int(name[2])
@@ -438,6 +438,26 @@ BOARDS = {
                "i2c_port": 1, "spi_port": 2, "uart": "/dev/ttyS1",
                "hint": "Jede Bank ist ein eigener gpiochip – PTT und Squelch auf Pins derselben Bank legen und den Chip passend wählen. "
                        "UART1/I2C1/SPI2 schaltet der Installer bzw. das Image ein (Overlays uart1 i2c1 spi2 spidev2)."},
+    "nanopi-neo": {"title": "NanoPi NEO (H3, 24-Pin-Header, Audio-Leiste) – bitte am Board prüfen",
+                   "pins": _sunxi({3: "PA12", 5: "PA11", 7: "PG11", 8: "PG6", 10: "PG7", 11: "PA0", 12: "PA6", 13: "PA2", 15: "PA3", 16: "PG8", 18: "PG9", 19: "PC0", 21: "PC1", 22: "PA1", 23: "PC2", 24: "PC3"},
+                                  {3: "I2C0 SDA", 5: "I2C0 SCL", 7: "Squelch (Vorgabe)", 8: "UART1 TX → SA818 RXD", 10: "UART1 RX ← SA818 TXD", 12: "PTT (Vorgabe)", 18: "Display RST", 19: "SPI0 MOSI", 21: "SPI0 MISO", 22: "Display DC", 23: "SPI0 CLK", 24: "SPI0 CS"}),
+                   "i2c_port": 0, "spi_port": 0, "uart": "/dev/ttyS1",
+                   "hint": "Leitung = (Bank − A) × 32 + Nummer, z. B. PA6 = 6, PG11 = 203. Ton über den Codec an der 4-poligen Audio-Leiste "
+                           "(LINEOUT → SA818 MIC_IN, SA818 AF_OUT → MICIN1P)."},
+    "nanopi-neo2": {"title": "NanoPi NEO2 / NEO2 Black (H5, 24-Pin-Header, Audio-Leiste) – bitte am Board prüfen",
+                    "pins": _sunxi({3: "PA12", 5: "PA11", 7: "PG11", 8: "PG6", 10: "PG7", 11: "PA0", 12: "PA6", 13: "PA2", 15: "PA3", 16: "PG8", 18: "PG9", 19: "PC0", 21: "PC1", 22: "PA1", 23: "PC2", 24: "PC3"},
+                                   {3: "I2C0 SDA", 5: "I2C0 SCL", 7: "Squelch (Vorgabe)", 8: "UART1 TX → SA818 RXD", 10: "UART1 RX ← SA818 TXD", 12: "PTT (Vorgabe)", 18: "Display RST", 19: "SPI0 MOSI", 21: "SPI0 MISO", 22: "Display DC", 23: "SPI0 CLK", 24: "SPI0 CS"}),
+                    "i2c_port": 0, "spi_port": 0, "uart": "/dev/ttyS1",
+                    "hint": "Leitung = (Bank − A) × 32 + Nummer, z. B. PA6 = 6, PG11 = 203. Audio-Leiste beim NEO2 anders belegt als beim NEO: "
+                            "1 MIC-P, 2 MIC-N, 3 LINEOUT-R, 4 LINEOUT-L."},
+    "rockpi-s": {"title": "Radxa ROCK Pi S (RK3308, 2 × 26-Pin-Header, Audio auf Header 2) – bitte am Board prüfen",
+                 "pins": _rockchip({3: "0B3", 5: "0B4", 7: "2A4", 11: "0B7", 12: "2A5", 13: "0C0", 15: "0C1", 16: "2B2", 18: "2B1",
+                                    19: "1C7", 21: "1C6", 22: "2A7", 23: "1D0", 24: "1D1", 39: "3B5", 40: "3B4"},
+                                   {3: "I2C1 SDA", 5: "I2C1 SCL", 12: "PTT (Vorgabe)", 13: "Display RST", 15: "Display DC", 16: "Squelch (Vorgabe)",
+                                    19: "SPI2 MOSI", 21: "SPI2 MISO", 23: "SPI2 CLK", 24: "SPI2 CS0", 39: "UART3 TX → SA818 RXD", 40: "UART3 RX ← SA818 TXD"}),
+                 "i2c_port": 1, "spi_port": 2, "uart": "/dev/ttyS3",
+                 "hint": "Jede Bank ist ein eigener gpiochip (PTT/Squelch: gpiochip2, Display DC/RST: gpiochip0). Konsole auf UART0 (Pin 8/10), "
+                         "SA818 an UART3 (Header 2, Pin 39/40). Ton: LINEOUT_L (Pin 52) → MIC_IN, AF_OUT → MICP1 (Pin 50)."},
     "other": {"title": "Anderes Gerät (Leitungsnummer direkt)", "pins": [], "i2c_port": 1, "spi_port": 0, "uart": "/dev/ttyS0",
               "hint": "Leitungsnummer laut `gpioinfo` eintragen."},
 }
@@ -478,6 +498,29 @@ BOARD_PRESETS: dict[str, dict] = {
                  "led4_func": "frn", "led4_line": 6, "led4_name": "Pin 31 · GPIO6",
                  "led5_func": "error", "led5_line": 27, "led5_name": "Pin 13 · GPIO27"},
     },
+    # NanoPi NEO / NEO2: SA818 direkt am Header (PTT/SQ low-aktiv → invertiert), Ton über den eingebauten Codec
+    "nanopi-neo": {
+        "title": "NanoPi NEO – SA818 direkt am Header",
+        "radio": {"board": "nanopi-neo", "ptt_mode": "gpio", "cos_mode": "gpio", "gpio_chip": "auto",
+                  "gpio_ptt_line": 6, "gpio_ptt_invert": True, "gpio_cos_line": 203, "gpio_cos_invert": True, "gpio_cos_pull": "up"},
+        "sa818": {"port": "/dev/ttyS1"},
+        "display": {"i2c_port": 0, "spi_port": 0, "gpio_dc": 1, "gpio_rst": 201},
+    },
+    "nanopi-neo2": {
+        "title": "NanoPi NEO2 / NEO2 Black – SA818 direkt am Header",
+        "radio": {"board": "nanopi-neo2", "ptt_mode": "gpio", "cos_mode": "gpio", "gpio_chip": "auto",
+                  "gpio_ptt_line": 6, "gpio_ptt_invert": True, "gpio_cos_line": 203, "gpio_cos_invert": True, "gpio_cos_pull": "up"},
+        "sa818": {"port": "/dev/ttyS1"},
+        "display": {"i2c_port": 0, "spi_port": 0, "gpio_dc": 1, "gpio_rst": 201},
+    },
+    # ROCK Pi S: PTT Pin 12 (GPIO2_A5), Squelch Pin 16 (GPIO2_B2) – beide gpiochip2; Display DC/RST auf gpiochip0
+    "rockpi-s": {
+        "title": "ROCK Pi S – SA818 an UART3 (Header 2)",
+        "radio": {"board": "rockpi-s", "ptt_mode": "gpio", "cos_mode": "gpio", "gpio_chip": "gpiochip2",
+                  "gpio_ptt_line": 5, "gpio_ptt_invert": True, "gpio_cos_line": 10, "gpio_cos_invert": True, "gpio_cos_pull": "up"},
+        "sa818": {"port": "/dev/ttyS3"},
+        "display": {"i2c_port": 1, "spi_port": 2, "gpio_chip": "gpiochip0", "gpio_dc": 17, "gpio_rst": 16},
+    },
 }
 
 
@@ -486,6 +529,26 @@ def board_preset(board: str) -> dict:
     if board in ("", "auto", None):
         board = detect_board()["board"]
     return BOARD_PRESETS.get(board, {})
+
+
+def board_key(model: str) -> str:
+    """Platinen-Schlüssel aus /proc/device-tree/model (gleiche Regeln wie detect_board() in install.sh)."""
+    m = model.lower()
+    if "raspberry" in m:
+        return "rpi"
+    if "tinker" in m or "rk3288" in m:
+        return "tinker"
+    if "rock pi s" in m or "rockpis" in m or "rock-pi-s" in m or "rk3308" in m:
+        return "rockpi-s"
+    if "nanopi neo2" in m or "nanopi-neo2" in m or "neo 2" in m or ("nanopi" in m and "h5" in m):
+        return "nanopi-neo2"
+    if "nanopi neo" in m or "nanopi-neo" in m:
+        return "nanopi-neo"
+    if "zero 3" in m or "zero3" in m or "zero 2" in m or "zero2" in m or "h616" in m or "h618" in m:
+        return "opi-zero3"
+    if "orange" in m or "xunlong" in m:
+        return "opi-zero"
+    return "other"
 
 
 def detect_board() -> dict:
@@ -497,8 +560,7 @@ def detect_board() -> dict:
         except OSError:
             continue
     m = model.lower()
-    key = "rpi" if "raspberry" in m else "tinker" if ("tinker" in m or "rk3288" in m) else "opi-zero3" if ("zero 3" in m or "zero3" in m or "zero 2" in m or "zero2" in m or "h616" in m or "h618" in m) \
-        else "opi-zero" if "orange" in m or "xunlong" in m else "other"
+    key = board_key(m)
     return {"model": model or os.uname().machine, "board": key}
 
 

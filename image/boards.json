@@ -673,8 +673,7 @@
         },
         {
           "pin": 7,
-          "name": "GPIO2_A4 · Display RST",
-          "use": "rst"
+          "name": "GPIO2_A4"
         },
         {
           "pin": 8,
@@ -690,17 +689,17 @@
         },
         {
           "pin": 11,
-          "name": "GPIO0_B7 · PTT (Vorgabe)",
-          "use": "ptt"
+          "name": "GPIO0_B7"
         },
         {
           "pin": 12,
-          "name": "GPIO2_A5"
+          "name": "GPIO2_A5 · PTT (Vorgabe)",
+          "use": "ptt"
         },
         {
           "pin": 13,
-          "name": "GPIO0_C0 · Squelch (Vorgabe)",
-          "use": "sql"
+          "name": "GPIO0_C0 · Display RST",
+          "use": "rst"
         },
         {
           "pin": 14,
@@ -713,7 +712,8 @@
         },
         {
           "pin": 16,
-          "name": "GPIO2_B2"
+          "name": "GPIO2_B2 · Squelch (Vorgabe)",
+          "use": "sql"
         },
         {
           "pin": 17,
