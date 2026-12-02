@@ -26,6 +26,7 @@ void main() {
       ..wifiSsid = 'Funkbude'
       ..wifiKey = 'geheim-geheim';
     app.passwordRepeat = app.settings.rootPassword;
+    app.outputDir = '/home/n8schicht/Downloads';
     if (p == pageBuild && env['N8_DONE'] == '1') app.demoDone();
   }
   runApp(const N8ImageBuilderApp());

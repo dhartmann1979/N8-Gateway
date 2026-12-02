@@ -162,7 +162,8 @@ class _Details extends StatelessWidget {
         'nanopi-neo' => 'Official DietPi image for the NanoPi NEO – no bootloader swap needed. Same chip as the Orange Pi Zero, but a 24-pin header '
             'and its own audio header. Debug console on the 4-pin header (UART0).',
         'nanopi-neo2' => 'Official DietPi image for the NEO2 or NEO2 Black (64-bit). Note: the audio header of the NEO2 is wired differently from the NEO.',
-        'rockpi-s' => 'The debug console is on UART0 (header 1, pins 8/10, 1,500,000 baud). The SA818 therefore goes to UART3 on header 2 (pins 39/40).',
+        'rockpi-s' => 'The debug console is on UART0 (header 1, pins 8/10, 1,500,000 baud). The SA818 therefore goes to UART3 on header 2 (pins 39/40). '
+            'On first boot the gateway enables I2C1 and SPI2 for displays with its own overlay.',
         _ => b.note ?? '',
       };
 }

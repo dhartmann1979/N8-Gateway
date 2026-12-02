@@ -247,10 +247,44 @@ hw_nanopi() {   # NanoPi NEO (H3) / NEO2 (H5): UART1 Pin 8/10, I2C0 Pin 3/5, SPI
   return 0
 }
 hw_rockpis() {   # ROCK Pi S (RK3308): SA818 an UART3 (Header 2, Pin 39/40), I2C1 Pin 3/5, SPI2 Pin 19/21/23/24 – Konsole bleibt UART0
-  local ov
-  ov="uart3 $(pick_overlay rk3308 i2c1 i2c1-m0) $(pick_overlay rk3308 spi2-spidev spi-spidev)"
-  hw_env_overlays rk3308 "$ov" || return 0
-  ok "ROCK Pi S: Overlays ${ov} in $HW_ENV eingetragen (SA818 an /dev/ttyS3)"
+  # DietPi bringt für den RK3308 nur UART-Overlays mit. I2C1 und SPI2 (mit spidev) schaltet ein eigenes User-Overlay ein,
+  # das hier aus dem Quelltext übersetzt wird (device-tree-compiler).
+  hw_env_overlays rk3308 "uart3" || return 0
+  local dir=/boot/overlay-user name=n8-rk3308-i2c1-spi2 cur
+  mkdir -p "$dir"
+  if [[ ! -f $dir/$name.dtbo ]]; then
+    command -v dtc >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq device-tree-compiler >/dev/null 2>&1 || true
+    cat > "$dir/$name.dts" <<'DTS'
+/dts-v1/;
+/plugin/;
+/ {
+	compatible = "radxa,rockpis", "rockchip,rk3308";
+	fragment@0 {
+		target = <&i2c1>;
+		__overlay__ { status = "okay"; };
+	};
+	fragment@1 {
+		target = <&spi2>;
+		__overlay__ {
+			status = "okay";
+			#address-cells = <1>;
+			#size-cells = <0>;
+			spidev@0 { compatible = "rockchip,spidev"; reg = <0>; spi-max-frequency = <10000000>; };
+		};
+	};
+};
+DTS
+    if command -v dtc >/dev/null && dtc -q -@ -I dts -O dtb -o "$dir/$name.dtbo" "$dir/$name.dts"; then REBOOT_NEEDED=1
+    else warn "ROCK Pi S: Overlay für I2C1/SPI2 nicht übersetzt (dtc fehlt) – Display später: sudo $APP_DIR/install.sh --hw"; fi
+  fi
+  if [[ -f $dir/$name.dtbo ]]; then
+    cur=$(sed -n 's/^user_overlays=//p' "$HW_ENV" | head -1)
+    if [[ " $cur " != *" $name "* ]]; then
+      if grep -q '^user_overlays=' "$HW_ENV"; then sed -i "s|^user_overlays=.*|user_overlays=${cur:+$cur }$name|" "$HW_ENV"; else echo "user_overlays=$name" >> "$HW_ENV"; fi
+      REBOOT_NEEDED=1
+    fi
+  fi
+  ok "ROCK Pi S: UART3 (SA818 an /dev/ttyS3) und User-Overlay $name (I2C1 Pin 3/5, SPI2 Pin 19/21/23/24) in $HW_ENV eingetragen"
   return 0
 }
 hw_rockchip() {   # ASUS Tinker Board / S (RK3288): UART1 Pin 8/10, I2C1 Pin 3/5, SPI2 Pin 19/21/23/24 – Konsole bleibt auf UART2

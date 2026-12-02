@@ -1,4 +1,5 @@
 // Seite 1: Willkommen – was man braucht, wie es abläuft, Sicherheitshinweise.
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../state.dart';
@@ -58,6 +59,49 @@ class WelcomePage extends StatelessWidget {
         ]),
       ),
       const SizedBox(height: 20),
+      Glass(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+              child: Text(
+                  t('${app.catalog.boards.length} Platinen · ${app.catalog.boards.where((b) => b.audio.analog).length} davon mit eingebautem Analog-Ton',
+                      '${app.catalog.boards.length} boards · ${app.catalog.boards.where((b) => b.audio.analog).length} with built-in analog audio'),
+                  style: h2),
+            ),
+            TextButton.icon(
+              onPressed: () => app.go(1),
+              icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+              label: Text(t('Platine wählen', 'Choose board')),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (final b in app.catalog.boards)
+                Container(
+                  width: 112,
+                  margin: const EdgeInsets.only(right: 10),
+                  padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: .22),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: b.audio.analog ? N8.ok.withValues(alpha: .45) : N8.glassBorder),
+                  ),
+                  child: Column(children: [
+                    SizedBox(height: 54, child: SvgPicture.asset('assets/boards/${b.picture}.svg')),
+                    const SizedBox(height: 6),
+                    Text(b.name.split(' / ').first, textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, height: 1.2)),
+                    const SizedBox(height: 4),
+                    Icon(b.audio.analog ? Icons.graphic_eq : Icons.usb, size: 15, color: b.audio.analog ? N8.ok : N8.accent),
+                  ]),
+                ),
+            ]),
+          ),
+        ]),
+      ),
+      const SizedBox(height: 18),
       LayoutBuilder(builder: (context, c) {
         final wide = c.maxWidth > 760;
         final a = Glass(

@@ -27,6 +27,7 @@ class BuildPage extends StatelessWidget {
       (t('Gerätename', 'Hostname'), '${s.hostname}.local'),
       (t('Netzwerk', 'Network'), '${s.wifi ? 'LAN + WLAN „${s.wifiSsid}“' : t('LAN', 'LAN')} · ${s.staticIp ? '${s.ip}/${s.prefix}' : 'DHCP'}'),
       ('SA818', '${b.uart}${s.preset.isNotEmpty ? ' · ${app.catalog.presets[s.preset]!.name}' : ''}'),
+      (t('Ton', 'Audio'), b.audio.connectorL(app.en)),
       (t('Weboberfläche', 'Web interface'), '${s.title} · Port ${s.port}'),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

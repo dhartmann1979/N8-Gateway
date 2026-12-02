@@ -594,9 +594,7 @@
       "env": {
         "overlay_prefix": "rk3308",
         "overlays": [
-          "uart3",
-          "i2c1",
-          "spi2-spidev"
+          "uart3"
         ]
       },
       "serial_console": 1,
@@ -643,7 +641,7 @@
           }
         ]
       },
-      "note": "Die Debug-Konsole liegt auf UART0 (Header 1, Pin 8/10, 1 500 000 Baud). Das SA818 kommt deshalb an UART3 auf Header 2 (Pin 39/40).",
+      "note": "Die Debug-Konsole liegt auf UART0 (Header 1, Pin 8/10, 1 500 000 Baud). Das SA818 kommt deshalb an UART3 auf Header 2 (Pin 39/40). I2C1 und SPI2 für Displays schaltet das Gateway beim ersten Start mit einem eigenen Overlay ein.",
       "pins": [
         {
           "pin": 1,
