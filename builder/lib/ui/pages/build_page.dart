@@ -100,7 +100,7 @@ class BuildPage extends StatelessWidget {
             Row(children: [
               GhostButton(label: t('Im Ordner zeigen', 'Show in folder'), icon: Icons.folder_open, onPressed: () => revealFile(app.result!)),
               const SizedBox(width: 12),
-              PillButton(label: t('Weiter: auf die SD-Karte', 'Next: write to SD card'), icon: Icons.sd_card, onPressed: () => app.go(5)),
+              PillButton(label: t('Weiter: auf die SD-Karte', 'Next: write to SD card'), icon: Icons.sd_card, onPressed: () => app.go(pageWrite)),
             ]),
           ],
           if (app.log.isNotEmpty) ...[

@@ -11,6 +11,9 @@ import '../core/net.dart';
 import '../core/settings.dart';
 import '../core/version.dart';
 
+/// Seitennummern des Assistenten (0-basiert)
+const pageWelcome = 0, pageBoard = 1, pageWiring = 2, pageNetwork = 3, pageSystem = 4, pageBuild = 5, pageWrite = 6, pageFirstboot = 7;
+
 enum BuildPhase { idle, running, done, failed, cancelled }
 
 class StepState {
@@ -33,6 +36,12 @@ class AppState extends ChangeNotifier {
   late final BuildSettings settings;
   bool en = false;
   int page = 0;
+
+  /// Reiter auf der Seite Verdrahtung (0 SA818, 1 Ton, 2 Display I2C, 3 Display SPI, 4 Stiftleiste)
+  int wiringTab = 0;
+
+  /// Filter auf der Seite Platine: all | analog | other
+  String boardFilter = 'all';
   String passwordRepeat = '';
   String outputDir = '';
   String localImage = '';
@@ -79,7 +88,7 @@ class AppState extends ChangeNotifier {
     final all = problems();
     final net = [t('Gerätename', 'Hostname'), t('WLAN', 'Wi-Fi'), t('Länder', 'Country'), t('Feste IP', 'Static IP'), 'Router', t('Netzmaske', 'Netmask'), 'DNS'];
     final sys = [t('System-Passwort', 'System password'), 'Port', t('Titel', 'Title'), t('Zweig', 'Branch'), t('Zeitzone', 'Time zone')];
-    final keys = page == 2 ? net : (page == 3 ? sys : <String>[]);
+    final keys = page == pageNetwork ? net : (page == pageSystem ? sys : <String>[]);
     return all.where((m) => keys.any((k) => m.startsWith(k))).toList();
   }
 

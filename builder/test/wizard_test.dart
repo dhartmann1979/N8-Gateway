@@ -6,7 +6,7 @@ import 'package:n8_image_builder/main.dart';
 import 'package:n8_image_builder/ui/state.dart';
 import 'package:n8_image_builder/ui/theme.dart';
 
-String stepLabel(int n) => 'SCHRITT $n / 7';
+String stepLabel(int n) => 'SCHRITT $n / 8';
 
 void main() {
   testWidgets('Weiter, Eingaben und Zurück aktualisieren die Seite', (tester) async {
@@ -31,15 +31,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.settings.boardId, 'rpi');
 
-    // 2 → 3: Netzwerk
+    // 2 → 3: Verdrahtung – Reiter umschalten zeichnet den Plan neu
     await tester.tap(find.text('Weiter'));
     await tester.pumpAndSettle();
     expect(find.text(stepLabel(3)), findsOneWidget);
+    expect(find.text('Funkmodul SA818'), findsWidgets);
+    await tester.tap(find.byKey(const ValueKey('wiring-tab-1')));
+    await tester.pumpAndSettle();
+    expect(app.wiringTab, 1);
+    expect(find.textContaining('USB-Soundkarte'), findsWidgets, reason: 'Raspberry Pi: Ton über USB-Soundkarte');
+    await tester.tap(find.byKey(const ValueKey('wiring-tab-4')));
+    await tester.pumpAndSettle();
+    expect(find.text('GPIO14 · UART TX → SA818 RXD'), findsOneWidget, reason: 'Stiftleiste zeigt die Belegung');
 
-    // 3 → 4: System (Standardwerte reichen)
+    // 3 → 4: Netzwerk
     await tester.tap(find.text('Weiter'));
     await tester.pumpAndSettle();
     expect(find.text(stepLabel(4)), findsOneWidget);
+
+    // 4 → 5: System (Standardwerte reichen)
+    await tester.tap(find.text('Weiter'));
+    await tester.pumpAndSettle();
+    expect(find.text(stepLabel(5)), findsOneWidget);
 
     // Ohne Passwort: Weiter gesperrt, Hinweis sichtbar
     PillButton next() => tester.widget<PillButton>(find.widgetWithText(PillButton, 'Weiter'));
@@ -52,24 +65,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(next().onPressed, isNotNull, reason: 'nach gültigem Passwort muss Weiter freigegeben sein');
 
-    // 4 → 5: Image bauen
+    // 5 → 6: Image bauen
     await tester.tap(find.text('Weiter'));
     await tester.pumpAndSettle();
-    expect(find.text(stepLabel(5)), findsOneWidget);
+    expect(find.text(stepLabel(6)), findsOneWidget);
 
     // Zurück
     await tester.tap(find.text('Zurück'));
     await tester.pumpAndSettle();
-    expect(find.text(stepLabel(4)), findsOneWidget);
+    expect(find.text(stepLabel(5)), findsOneWidget);
 
     // Seitenleiste: Klick auf „Netzwerk“
     await tester.tap(find.text('Netzwerk'));
     await tester.pumpAndSettle();
-    expect(find.text(stepLabel(3)), findsOneWidget);
+    expect(find.text(stepLabel(4)), findsOneWidget);
 
     // Sprache umschalten wirkt sofort
     await tester.tap(find.text('EN'));
     await tester.pumpAndSettle();
-    expect(find.text('STEP 3 / 7'), findsOneWidget);
+    expect(find.text('STEP 4 / 8'), findsOneWidget);
   });
 }

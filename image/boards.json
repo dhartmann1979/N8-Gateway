@@ -783,7 +783,8 @@
         },
         {
           "pin": 50,
-          "name": "MICP1"
+          "name": "MICP1",
+          "use": "af"
         },
         {
           "pin": 51,
@@ -791,7 +792,8 @@
         },
         {
           "pin": 52,
-          "name": "LINEOUT_L"
+          "name": "LINEOUT_L",
+          "use": "mic"
         }
       ]
     },

@@ -8,6 +8,7 @@ import 'pages/firstboot_page.dart';
 import 'pages/network_page.dart';
 import 'pages/system_page.dart';
 import 'pages/welcome_page.dart';
+import 'pages/wiring_page.dart';
 import 'pages/write_page.dart';
 import 'state.dart';
 import 'theme.dart';
@@ -21,6 +22,7 @@ class PageInfo {
 const pages = [
   PageInfo('Willkommen', 'Welcome', Icons.waving_hand_outlined, 'Was du brauchst und wie es abläuft', 'What you need and how it works'),
   PageInfo('Platine', 'Board', Icons.memory, 'Welcher Einplatinenrechner?', 'Which single-board computer?'),
+  PageInfo('Verdrahtung', 'Wiring', Icons.cable, 'SA818, Ton und Display richtig anschließen', 'Connect SA818, audio and display correctly'),
   PageInfo('Netzwerk', 'Network', Icons.lan_outlined, 'LAN, WLAN und Gerätename', 'LAN, Wi-Fi and hostname'),
   PageInfo('System', 'System', Icons.tune, 'Passwort, Sprache, Zeitzone', 'Password, language, time zone'),
   PageInfo('Image bauen', 'Build image', Icons.construction, 'DietPi laden und einrichten', 'Download and set up DietPi'),
@@ -33,11 +35,12 @@ class Wizard extends StatelessWidget {
 
   Widget _page(int i) => switch (i) {
         0 => const WelcomePage(),
-        1 => const BoardPage(),
-        2 => const NetworkPage(),
-        3 => const SystemPage(),
-        4 => const BuildPage(),
-        5 => const WritePage(),
+        pageBoard => const BoardPage(),
+        pageWiring => const WiringPage(),
+        pageNetwork => const NetworkPage(),
+        pageSystem => const SystemPage(),
+        pageBuild => const BuildPage(),
+        pageWrite => const WritePage(),
         _ => const FirstbootPage(),
       };
 
@@ -58,8 +61,8 @@ class Wizard extends StatelessWidget {
           Expanded(
             child: Column(children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(36, 30, 36, 6),
-                child: Row(children: [
+                padding: const EdgeInsets.fromLTRB(36, 26, 36, 6),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('${app.t('Schritt', 'Step')} ${p + 1} / ${pages.length}'.toUpperCase(),
@@ -70,15 +73,25 @@ class Wizard extends StatelessWidget {
                       Text(app.en ? info.subEn : info.subDe, style: const TextStyle(color: N8.muted, fontSize: 15)),
                     ]),
                   ),
+                  if (p > 0) const _BoardChip(),
                 ]),
               ),
               Expanded(
-                child: SingleChildScrollView(
-                  key: PageStorageKey('page$p'),
-                  padding: const EdgeInsets.fromLTRB(36, 18, 36, 24),
-                  child: Align(
-                    alignment: Alignment.topLeft,
-                    child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 980), child: _page(p)),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  switchInCurve: Curves.easeOutCubic,
+                  layoutBuilder: (cur, prev) => Stack(fit: StackFit.expand, children: [...prev, ?cur]),
+                  transitionBuilder: (child, a) => FadeTransition(
+                    opacity: a,
+                    child: SlideTransition(position: Tween(begin: const Offset(.015, 0), end: Offset.zero).animate(a), child: child),
+                  ),
+                  child: SingleChildScrollView(
+                    key: PageStorageKey('page$p'),
+                    padding: const EdgeInsets.fromLTRB(36, 18, 36, 24),
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1000), child: _page(p)),
+                    ),
                   ),
                 ),
               ),
@@ -90,15 +103,19 @@ class Wizard extends StatelessWidget {
                   const SizedBox(width: 16),
                   Expanded(
                     child: problems.isEmpty
-                        ? const SizedBox()
-                        : Text(problems.first, style: const TextStyle(color: N8.pink), maxLines: 2, overflow: TextOverflow.ellipsis),
+                        ? _Progress(p: p)
+                        : Row(children: [
+                            const Icon(Icons.error_outline, color: N8.pink, size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(problems.first, style: const TextStyle(color: N8.pink), maxLines: 2, overflow: TextOverflow.ellipsis)),
+                          ]),
                   ),
                   const SizedBox(width: 16),
                   if (p < pages.length - 1)
                     PillButton(
                       label: app.t('Weiter', 'Next'),
                       icon: Icons.arrow_forward_rounded,
-                      onPressed: problems.isNotEmpty || busy || (p == 4 && app.phase != BuildPhase.done) ? null : () => app.go(p + 1),
+                      onPressed: problems.isNotEmpty || busy || (p == pageBuild && app.phase != BuildPhase.done) ? null : () => app.go(p + 1),
                     ),
                 ]),
               ),
@@ -133,7 +150,7 @@ class _Sidebar extends StatelessWidget {
           child: GradientTitle('Image-Builder', style: TextStyle(fontFamily: 'Exo2', fontWeight: FontWeight.w700, fontSize: 26)),
         ),
         const SizedBox(height: 18),
-        for (var i = 0; i < pages.length; i++) _StepTile(i, enabled: !busy && (i <= app.page || _reachable(i))),
+        for (var i = 0; i < pages.length; i++) _StepTile(i, enabled: !busy && (i <= app.page || _reachable(i)), last: i == pages.length - 1),
         const Spacer(),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           SegmentedButton<bool>(
@@ -153,15 +170,15 @@ class _Sidebar extends StatelessWidget {
 
   bool _reachable(int i) {
     // Schritte bis zum Bau frei wählbar, solange die Eingaben stimmen; danach erst nach fertigem Image
-    if (i <= 4) return app.problems().isEmpty || i <= 3;
+    if (i <= pageBuild) return app.problems().isEmpty || i <= pageSystem;
     return app.phase == BuildPhase.done;
   }
 }
 
 class _StepTile extends StatelessWidget {
-  const _StepTile(this.i, {required this.enabled});
+  const _StepTile(this.i, {required this.enabled, this.last = false});
   final int i;
-  final bool enabled;
+  final bool enabled, last;
   @override
   Widget build(BuildContext context) {
     AppScope.watch(context);
@@ -169,7 +186,7 @@ class _StepTile extends StatelessWidget {
     final done = i < app.page;
     final info = pages[i];
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(bottom: 2),
       child: Material(
         color: sel ? N8.accent.withValues(alpha: .14) : Colors.transparent,
         borderRadius: BorderRadius.circular(12),
@@ -177,7 +194,7 @@ class _StepTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           onTap: enabled ? () => app.go(i) : null,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             child: Row(children: [
               Container(
                 width: 28,
@@ -197,13 +214,79 @@ class _StepTile extends StatelessWidget {
               Icon(info.icon, size: 18, color: sel ? N8.accent : N8.muted.withValues(alpha: enabled ? 1 : .5)),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(app.en ? info.en : info.de,
-                    style: TextStyle(
-                        fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
-                        color: sel ? N8.text : N8.muted.withValues(alpha: enabled ? 1 : .5))),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(app.en ? info.en : info.de,
+                      style: TextStyle(
+                          fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+                          color: sel ? N8.text : N8.muted.withValues(alpha: enabled ? 1 : .5))),
+                  if (sel)
+                    Text(app.en ? info.subEn : info.subDe,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: N8.muted)),
+                ]),
               ),
             ]),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Fortschrittsbalken unten in der Mitte (wenn kein Fehler angezeigt wird)
+class _Progress extends StatelessWidget {
+  const _Progress({required this.p});
+  final int p;
+  @override
+  Widget build(BuildContext context) {
+    final f = (p + 1) / pages.length;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 320),
+        child: Row(children: [
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: Stack(children: [
+                Container(height: 6, color: N8.glass),
+                FractionallySizedBox(
+                  widthFactor: f,
+                  child: Container(height: 6, decoration: const BoxDecoration(gradient: LinearGradient(colors: [N8.accent, N8.moon, N8.moon2]))),
+                ),
+              ]),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text('${(f * 100).round()} %', style: const TextStyle(color: N8.muted, fontSize: 12, fontWeight: FontWeight.w700)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Gewählte Platine oben rechts – mit Klick zurück zur Auswahl
+class _BoardChip extends StatelessWidget {
+  const _BoardChip();
+  @override
+  Widget build(BuildContext context) {
+    AppScope.watch(context);
+    final b = app.board;
+    return Material(
+      color: Colors.black.withValues(alpha: .25),
+      shape: const StadiumBorder(side: BorderSide(color: N8.glassBorder)),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: app.phase == BuildPhase.running ? null : () => app.go(pageBoard),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 6, 16, 6),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            CircleAvatar(radius: 15, backgroundColor: N8.accent.withValues(alpha: .15), child: const Icon(Icons.memory, size: 17, color: N8.accent)),
+            const SizedBox(width: 10),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(b.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              Text(app.variant.label == b.name ? b.soc.split('·').first.trim() : app.variant.label,
+                  style: const TextStyle(color: N8.muted, fontSize: 11)),
+            ]),
+          ]),
         ),
       ),
     );

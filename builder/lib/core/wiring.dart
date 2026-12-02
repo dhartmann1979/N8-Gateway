@@ -40,7 +40,7 @@ class WiringPlan {
 
 String _t(bool en, String de, String english) => en ? english : de;
 
-WireEnd _bp(Board b, PinInfo p) => WireEnd('Pin ${p.pin}', p.gpio);
+WireEnd _bp(Board b, PinInfo p, [String? role]) => WireEnd('Pin ${p.pin}', role == null ? p.gpio : '${p.gpio} · $role');
 
 WireEnd _named(Board b, String name, String label) {
   final n = b.firstPinNamed(name);
@@ -49,7 +49,8 @@ WireEnd _named(Board b, String name, String label) {
 
 PinInfo? _spi(Board b, String role) {
   for (final p in b.pins) {
-    if (p.use == 'spi' && p.name.toUpperCase().contains(role)) return p;
+    final n = p.name.toUpperCase();
+    if (p.use == 'spi' && (n.contains(role) || (role == 'CS' && RegExp(r'\bCE\d').hasMatch(n)))) return p;
   }
   return null;
 }
@@ -66,13 +67,13 @@ WiringPlan sa818Plan(Catalog c, Board b, {bool en = false}) {
   final tx = b.pinFor('uart', 0), rx = b.pinFor('uart', 1), ptt = b.pinFor('ptt'), sql = b.pinFor('sql');
   String d(String use, String fallback) => _devPin(c, use) ?? fallback;
   final wires = <Wire>[
-    if (tx != null) Wire(board: _bp(b, tx), device: WireEnd(d('rxd', '16'), 'RXD'), kind: 'uart', note: 'UART TX → RXD'),
-    if (rx != null) Wire(board: _bp(b, rx), device: WireEnd(d('txd', '17'), 'TXD'), kind: 'uart', toBoard: true, note: 'UART RX ← TXD'),
+    if (tx != null) Wire(board: _bp(b, tx, 'TX'), device: WireEnd(d('rxd', '16'), 'RXD'), kind: 'uart', note: 'UART TX → RXD'),
+    if (rx != null) Wire(board: _bp(b, rx, 'RX'), device: WireEnd(d('txd', '17'), 'TXD'), kind: 'uart', toBoard: true, note: 'UART RX ← TXD'),
     if (ptt != null)
-      Wire(board: _bp(b, ptt), device: WireEnd(d('ptt', '5'), 'PTT'), kind: 'ptt', note: _t(en, 'Senden: low = senden', 'Transmit: low = transmit')),
+      Wire(board: _bp(b, ptt, 'PTT'), device: WireEnd(d('ptt', '5'), 'PTT'), kind: 'ptt', note: _t(en, 'Senden: low = senden', 'Transmit: low = transmit')),
     if (sql != null)
       Wire(
-          board: _bp(b, sql),
+          board: _bp(b, sql, 'SQL'),
           device: WireEnd(d('sql', '1'), 'SQ'),
           kind: 'sql',
           toBoard: true,
@@ -169,8 +170,8 @@ WiringPlan i2cDisplayPlan(Catalog c, Board b, {bool en = false}) {
     wires: [
       Wire(board: _named(b, '3,3 V', '3,3 V'), device: const WireEnd('VCC', 'VCC'), kind: 'power'),
       Wire(board: _named(b, 'GND', 'GND'), device: const WireEnd('GND', 'GND'), kind: 'gnd'),
-      if (scl != null) Wire(board: _bp(b, scl), device: const WireEnd('SCL', 'SCL'), kind: 'i2c'),
-      if (sda != null) Wire(board: _bp(b, sda), device: const WireEnd('SDA', 'SDA'), kind: 'i2c'),
+      if (scl != null) Wire(board: _bp(b, scl, 'SCL'), device: const WireEnd('SCL', 'SCL'), kind: 'i2c'),
+      if (sda != null) Wire(board: _bp(b, sda, 'SDA'), device: const WireEnd('SDA', 'SDA'), kind: 'i2c'),
     ],
     notes: [
       _t(en, 'OLED mit 3,3 V versorgen. Zeichen-LCD (HD44780 + PCF8574) braucht 5 V – dann den Adapter nur mit Pegelwandler oder ohne Pull-ups auf 5 V betreiben.',
@@ -193,11 +194,11 @@ WiringPlan spiDisplayPlan(Catalog c, Board b, {bool en = false}) {
     wires: [
       Wire(board: _named(b, '3,3 V', '3,3 V'), device: const WireEnd('VCC', 'VCC'), kind: 'power'),
       Wire(board: _named(b, 'GND', 'GND'), device: const WireEnd('GND', 'GND'), kind: 'gnd'),
-      if (clk != null) Wire(board: _bp(b, clk), device: const WireEnd('SCL', 'SCK / SCL'), kind: 'spi'),
-      if (mosi != null) Wire(board: _bp(b, mosi), device: const WireEnd('SDA', 'MOSI / SDA / DIN'), kind: 'spi'),
-      if (cs != null) Wire(board: _bp(b, cs), device: const WireEnd('CS', 'CS'), kind: 'spi'),
-      if (dc != null) Wire(board: _bp(b, dc), device: const WireEnd('DC', 'DC / RS / A0'), kind: 'dc'),
-      if (rst != null) Wire(board: _bp(b, rst), device: const WireEnd('RES', 'RES / RST'), kind: 'rst'),
+      if (clk != null) Wire(board: _bp(b, clk, 'CLK'), device: const WireEnd('SCL', 'SCK / SCL'), kind: 'spi'),
+      if (mosi != null) Wire(board: _bp(b, mosi, 'MOSI'), device: const WireEnd('SDA', 'MOSI / SDA / DIN'), kind: 'spi'),
+      if (cs != null) Wire(board: _bp(b, cs, 'CS'), device: const WireEnd('CS', 'CS'), kind: 'spi'),
+      if (dc != null) Wire(board: _bp(b, dc, 'DC'), device: const WireEnd('DC', 'DC / RS / A0'), kind: 'dc'),
+      if (rst != null) Wire(board: _bp(b, rst, 'RST'), device: const WireEnd('RES', 'RES / RST'), kind: 'rst'),
       Wire(board: _named(b, '3,3 V', '3,3 V'), device: const WireEnd('BL', _blLabel), kind: 'power'),
     ],
     notes: [

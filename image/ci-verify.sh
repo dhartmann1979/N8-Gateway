@@ -52,7 +52,7 @@ else
   for o in $(jqb '.env.overlays[]'); do
     f=$(find "$BOOT/dtb/${opath:+$opath/}overlay" -name "$prefix-$o.dtbo" 2>/dev/null | head -1)
     if [[ -n $f ]]; then echo "ok  Overlay $prefix-$o"; else
-      echo "Vorhandene Overlays (Auszug):"; find "$BOOT/dtb" -name "*.dtbo" -path "*overlay*" -printf '  %P\n' 2>/dev/null | grep -iE "uart|i2c|spi" | sort | head -80
+      echo "Vorhandene Overlays in $BOOT/dtb/${opath:+$opath/}overlay:"; ls "$BOOT/dtb/${opath:+$opath/}overlay" 2>&1 | grep -E "^$prefix-" | tr '\n' ' ' || true; echo
       fail "Overlay $prefix-$o.dtbo fehlt"
     fi
   done
