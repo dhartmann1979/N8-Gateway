@@ -124,7 +124,7 @@ void main() {
 
   group('Katalog', () {
     test('alle Platinen vollständig', () {
-      expect(cat.boards.map((b) => b.id), containsAll(['opi-zero', 'opi-zero2', 'opi-zero3', 'rpi', 'tinker']));
+      expect(cat.boards.map((b) => b.id), containsAll(['opi-zero', 'nanopi-neo', 'nanopi-neo2', 'rockpi-s', 'opi-zero2', 'opi-zero3', 'rpi', 'tinker']));
       for (final b in cat.boards) {
         expect(b.variants, isNotEmpty, reason: b.id);
         expect(b.uart, startsWith('/dev/'), reason: b.id);
