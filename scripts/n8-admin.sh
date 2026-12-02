@@ -17,7 +17,7 @@
 #    n8-admin.sh crashes-clear          alle Befunde samt Protokollen löschen (bereinigen)
 #
 #  Projektdaten stehen in n8-admin.conf neben diesem Skript (Name, Dienste, Datenordner, Hooks: n8_layout, n8_version,
-#  n8_post_update, n8_sudo_extra, n8_restart, n8_check_extra, n8_fix_extra).
+#  n8_post_update, n8_sudo_extra, n8_restart, n8_check_extra, n8_fix_extra, n8_keepalive_extra).
 #  Aus dem Webinterface kommt der Aufruf per sudo aus der Sandbox des Dienstes (ProtectSystem: /etc schreibgeschützt);
 #  dann startet sich das Skript als kurzlebiger systemd-Dienst außerhalb der Sandbox neu.
 # =============================================================================
@@ -49,6 +49,9 @@ N8_RESTART_PATHS=(); N8_RESTART_WATCH=(); N8_RESTART_IGNORE="docs/ tests/ .githu
 # Keep-Alive: Prüfungen „Unit|Art|Ziel|Bezeichnung“ (Art: http = URL antwortet, tcp = host:port nimmt an, fn = Funktion aus der .conf,
 # health = Punkt aus /api/n8/health der Anwendung („URL#punkt“, z. B. Verbindung des Protokolls), unit = nur „läuft“), Dienste mit Verbindungen nach draußen (nach einem Internet-Ausfall neu starten), Gegenstellen fürs Internet
 N8_KA_CHECKS=(); N8_KA_NET_UNITS=(); N8_KA_NET_HOSTS="1.1.1.1:443 9.9.9.9:443 github.com:443"
+# N8_JOURNAL_NOISE  „unit|regulärer Ausdruck|Bezeichnung“ – harmlose Journal-Zeilen eines Dienstes (Gegenstelle legt auf,
+#                   Verbindung ohne Anmeldung …): im Befund nur gezählt, nicht zwischen den echten Fehlern aufgeführt
+N8_JOURNAL_NOISE=()
 N8_KA_FAILS=3        # so viele Minuten hintereinander krank → Neustart
 N8_KA_MAX_HOUR=4     # höchstens so viele Neustarts je Dienst und Stunde (gegen Neustart-Schleifen)
 # Absturz-Wächter: überwachte Dienste (leer = Hauptdienst + N8_UNITS + Dienste der Keep-Alive-Prüfungen, nur *.service),
@@ -57,7 +60,7 @@ N8_CRASH_UNITS=(); N8_CRASH_KEEP=300
 N8_WEB_UNIT=""      # Dienst des Webinterfaces – muss sudo dürfen (NoNewPrivileges=no); leer = N8_MAIN_UNIT
 N8_APP_GROUP=root   # Gruppe des Programmverzeichnisses (z. B. die des Dienstes, wenn „andere“ gar nichts lesen sollen)
 APP=""; SVC_USER=""; STATE_DIR=""
-n8_layout() { :; }; n8_post_update() { :; }; n8_sudo_extra() { :; }; n8_check_extra() { :; }; n8_fix_extra() { :; }; n8_restart() { n8_restart_changed; }
+n8_layout() { :; }; n8_post_update() { :; }; n8_sudo_extra() { :; }; n8_check_extra() { :; }; n8_fix_extra() { :; }; n8_keepalive_extra() { :; }; n8_restart() { n8_restart_changed; }
 # shellcheck source=/dev/null
 . "$CONF"
 unit_val() { sed -n "s/^$2=//p" "/etc/systemd/system/$1" 2>/dev/null | head -1; }
@@ -270,7 +273,9 @@ crash_record() {
   [[ "$u" =~ ^[A-Za-z0-9@._-]+$ ]] || ok_u=0
   (( ok_u )) || return 0
   mkdir -p "$STATE_DIR/crash"
-  N8C_DIR="$STATE_DIR" N8C_UNIT="$u" N8C_KIND="$2" N8C_REASON="$3" N8C_SOURCE="$4" N8C_RESTARTED="$5" N8C_JOURNAL="${6:-1}" \
+  local noise="" e
+  for e in "${N8_JOURNAL_NOISE[@]}"; do [[ "${e%%|*}" == "$u" ]] && noise+="${e#*|}"$'\n'; done
+  N8C_NOISE="$noise" N8C_DIR="$STATE_DIR" N8C_UNIT="$u" N8C_KIND="$2" N8C_REASON="$3" N8C_SOURCE="$4" N8C_RESTARTED="$5" N8C_JOURNAL="${6:-1}" \
   N8C_LABEL="$(crash_label "$u")" N8C_APP="$N8_NAME" N8C_RESULT="${SERVICE_RESULT:-}" N8C_CODE="${EXIT_CODE:-}" N8C_STATUS="${EXIT_STATUS:-}" \
   timeout 40 python3 - <<'PY' 2>&1 | logger -t "$N8_ID-crash" 2>/dev/null || true
 import json, os, re, secrets, stat, subprocess, time
@@ -370,7 +375,26 @@ if "Fatal Python error" in blk or "most recent call first" in blk:
         pass
 if E.get("N8C_JOURNAL") == "1":
     j = run("journalctl", "-u", unit, "-n", "200", "--no-pager", "-o", "short-iso")
-    extra.append("=== Journal des Dienstes (letzte 200 Zeilen) ===\n" + j)
+    # harmlose Zeilen (N8_JOURNAL_NOISE) nur zählen – damit die echten Fehler nicht zwischen hundert Abmeldungen untergehen
+    rules = []
+    for ln in (E.get("N8C_NOISE") or "").splitlines():
+        rx, _, lab = ln.rpartition("|")
+        try:
+            rules.append((re.compile(rx), lab or rx))
+        except re.error:
+            pass
+    keep, noise = [], {}
+    for ln in j.splitlines():
+        hit = next((lab for rx, lab in rules if rx.search(ln)), None)
+        if hit:
+            noise[hit] = noise.get(hit, 0) + 1
+        else:
+            keep.append(ln)
+    if noise:
+        extra.append("=== Journal des Dienstes (letzte 200 Zeilen, ohne harmlose Meldungen) ===\n" + ("\n".join(keep) or "(nur harmlose Meldungen)"))
+        extra.append("=== Ausgeblendet (harmlos) ===\n" + "\n".join(f"{n:4d}× {k}" for k, n in sorted(noise.items(), key=lambda kv: -kv[1])))
+    else:
+        extra.append("=== Journal des Dienstes (letzte 200 Zeilen) ===\n" + j)
     if E.get("N8C_RESULT") == "core-dump" and subprocess.run(["sh", "-c", "command -v coredumpctl"], capture_output=True).returncode == 0:
         extra.append("=== Coredump ===\n" + "\n".join(run("coredumpctl", "info", "-1", "--no-pager", "_SYSTEMD_UNIT=" + unit).splitlines()[:80]))
     if kind == "oom":
@@ -871,6 +895,19 @@ ka_conf() {   # ka_conf schlüssel vorgabe – nur erlaubte Zeichen, keine Shell
   echo "${v:-$2}"
 }
 ka_tcp() { local h="${1%:*}" p="${1##*:}"; timeout 4 bash -c "exec 3<>/dev/tcp/$h/$p" 2>/dev/null; }
+# ka_listen [HOST:]PORT – lauscht ein Dienst auf dem Port? Fragt nur den Kernel (ss bzw. /proc/net/tcp*), baut KEINE
+# Verbindung auf: Dienste wie der Java-FRN-Server werten eine Verbindung ohne Anmeldung als Protokollfehler
+# („Client behaviour not FRN protocol compliant (no input)“) und füllen damit jede Minute ihr Protokoll.
+ka_listen() {
+  local p="${1##*:}" hex
+  [[ "$p" =~ ^[0-9]{1,5}$ ]] || return 1
+  if command -v ss >/dev/null 2>&1; then ss -Hltn "sport = :$p" 2>/dev/null | grep -q . && return 0; fi
+  printf -v hex ':%04X' "$p"
+  local f; for f in /proc/net/tcp /proc/net/tcp6; do
+    [[ -r "$f" ]] && awk -v h="$hex" 'FNR > 1 && $4 == "0A" && toupper($2) ~ (h "$") { ok = 1 } END { exit !ok }' "$f" && return 0
+  done
+  return 1
+}
 # ka_local URL – Weiterleitung (z. B. http → https, wenn die Anwendung HTTPS selbst macht) auf denselben Weg bei 127.0.0.1 umbiegen:
 # so wird immer die Anwendung auf diesem Rechner gefragt, nie die öffentliche Adresse (Hairpin-NAT, Zertifikat, „nur lokal“).
 ka_local() {
@@ -941,6 +978,7 @@ do_keepalive() {
   local st="$KA_ST" now ent u kind tgt label act healthy why fails last hour n rows="" sep="" allok=1 restarted=0
   now=$(date +%s)
   [[ "$(ka_conf enabled 1)" == 0 ]] && { ka_write "$now" "aus" ""; return 0; }
+  n8_keepalive_extra || true   # projekteigene Nacharbeiten (z. B. eine halbe Umstellung zu Ende bringen)
   local pause; pause=$(ka_conf paused_until 0); [[ "$pause" =~ ^[0-9]+$ ]] || pause=0
   # --- Internet
   local net=1 down_since back=""
@@ -975,6 +1013,7 @@ do_keepalive() {
       case "$kind" in
         http) ka_http "$tgt" || { healthy=0; why="keine Antwort von $tgt"; } ;;
         tcp)  ka_tcp "$tgt" || { healthy=0; why="Port $tgt nimmt nichts an"; } ;;
+        listen) ka_listen "$tgt" || { healthy=0; why="auf Port ${tgt##*:} lauscht niemand"; } ;;
         health) why="$(ka_health "$tgt" 2>&1)"; case $? in 0) why="" ;; 2) healthy=3 ;; *) healthy=0 ;; esac ;;
         fn)   why="$("$tgt" 2>&1)"; [[ $? == 0 ]] && why="" || { healthy=0; why="$(tail -1 <<<"$why")"; why="${why:-Prüfung $tgt fehlgeschlagen}"; } ;;
       esac

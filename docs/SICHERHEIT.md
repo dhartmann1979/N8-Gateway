@@ -155,6 +155,40 @@ allem, was die Seite lädt (`/api/state`, `/api/events`, `/api/lastheard`, `/api
 
 Angemeldete Admins sehen alles; nach dem An- oder Abmelden baut die Seite die Live-Verbindung neu auf.
 
+## 🔒 Verbindungen zwischen den N8-Systemen (Stand 12/2026)
+
+![Verbindungen zwischen den N8-Systemen](screenshots/n8-verbindungen.png)
+
+Alles, was die N8-Systeme untereinander austauschen, läuft verschlüsselt. Ein Überblick:
+
+| Verbindung | Schutz |
+|---|---|
+| **Portal ↔ HBlink4 / Crosslink / Hotspot / Gateway** (Widgets, Live-Push, Link-Liste) | Ende-zu-Ende verschlüsselt und signiert mit dem Sync-Schlüssel des Widgets (scrypt, HMAC-SHA-256, Schutz gegen Wiederholung, höchstens 5 Minuten alt) – zusätzlich zu HTTPS. Der Schlüssel selbst wird nie übertragen. |
+| **Master ↔ Backup** (Abgleich, Übergabe, Standby) | Ende-zu-Ende verschlüsselt und signiert mit dem gemeinsamen Sync-Schlüssel – zusätzlich zu HTTPS. |
+| **Impressum & Datenschutz vom Portal** (N8 Legal) | über HTTPS mit Zertifikatsprüfung. |
+| **News-Ticker des Portals** (N8 Ticker) | über HTTPS mit Zertifikatsprüfung. |
+| **Master/Backup-Erkennung** (Crosslink, Gateway) | Abfrage beim FRN-Server über HTTPS mit Zertifikatsprüfung. Unverschlüsseltes `http://` nur noch, wenn der Server im Heimnetz oder auf demselben Rechner steht. |
+| **Updates** (N8 Admin-Kit, N8-Client, N8-WalkiTalki) | über HTTPS mit Zertifikatsprüfung von GitHub. |
+
+Bewusst **nicht** verschlüsselt ist nur, was ein fremdes Protokoll vorgibt: das **FRN-Protokoll** selbst (Java-FRN-Server und alle
+FRN-Clients) und das **HomeBrew/MMDVM-Protokoll** der DMR-Repeater und Hotspots. Daran lässt sich auf unserer Seite nichts ändern,
+ohne dass bestehende Geräte nicht mehr verbinden.
+
+## 🧹 Datenbank-Pflege einmal pro Woche (N8 DB-Wartung 1.1)
+
+Jedes N8-System mit SQLite pflegt seine Datenbank **jede Woche automatisch** – in der Nacht von Samstag auf Sonntag um 04:00:
+
+1. **Prüfen** (`PRAGMA quick_check`) – eine beschädigte Datenbank wird nie verkleinert, der Befund steht im Protokoll.
+2. **Verkleinern** – beim ersten Mal ein vollständiges `VACUUM` (nur mit genug freiem Platz) und Umstellung auf `auto_vacuum = INCREMENTAL`,
+   danach gibt `incremental_vacuum` jede Woche den freien Platz zurück.
+3. **Optimieren** – `ANALYZE` und `PRAGMA optimize`.
+4. **Aufräumen** – die `-wal`-Datei wird geleert (`wal_checkpoint(TRUNCATE)`).
+
+War das Gerät zur geplanten Zeit aus, holt es die Pflege nach spätestens 8 Tagen nach. Das Ergebnis (Größe vorher/nachher, Dauer, Fehler)
+steht in `dbmaint.json` im Datenordner und im Dienstprotokoll (`journalctl -u <Dienst> | grep "database maintenance"`).
+
+N8 Gateway: gepflegt wird die Datenbank im Datenordner – auch verschlüsselt mit N8 DB-Crypt, über die bestehende Verbindung.
+
 ## Reverse-Proxy davor (empfohlen)
 
 N8 Gateway bringt kein eigenes HTTPS mit. Soll das Dashboard aus dem Internet erreichbar sein, gehört ein **Reverse-Proxy** mit HTTPS davor –

@@ -2,6 +2,27 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.1.0] – 2026-12-02
+
+### 🔒 Sicherheit verbessert · 🧹 wöchentliche Datenbank-Pflege
+
+- **🧹 Datenbank einmal pro Woche pflegen** (N8 DB-Wartung 1.1, neu in diesem System): Prüfen, Verkleinern (`VACUUM` beim ersten Mal,
+  danach `incremental_vacuum`), `ANALYZE`/`PRAGMA optimize`, `-wal` leeren – in der Nacht von Samstag auf Sonntag um 04:00, verpasst
+  spätestens nach 8 Tagen. Ergebnis in `dbmaint.json` im Datenordner und im Dienstprotokoll.
+- **N8 Guard 1.1:** Auch Anfragen ohne Längenangabe (`Transfer-Encoding: chunked`) werden beim Eintreffen gezählt und über der
+  Grenze mit `413` abgewiesen – sie können den Speicher nicht mehr füllen.
+- **N8 Admin-Kit angeglichen:** `scripts/n8-admin.sh` und `n8_admin.py` sind wieder in allen N8-Systemen gleich. Die Root-Helfer
+  (Keep-Alive, Absturz-Wächter, Rechte) fassen den Datenordner nur noch mit den Rechten des Dienstes an und folgen keinem Symlink (aus
+  N8 Gateway 0.10.1). Dazu (Keep-Alive fragt
+  Ports nur beim Kernel ab, harmlose Journal-Zeilen werden im Absturzbericht nur gezählt, längere Zeit für „Berechtigungen korrigieren“,
+  Demo-Absturzprotokolle).
+- Doku: *Sicherheit* um „Verbindungen zwischen den N8-Systemen“ (mit Übersichtsbild) und „Datenbank-Pflege einmal pro Woche“ ergänzt.
+- Tests: `tests/test_n8_hardening.py` (DB-Pflege), `tests/test_n8_guard.py` (Anfragen ohne Längenangabe).
+- **Master/Backup-Erkennung:** Die Angabe, welcher FRN-Server Master und welcher Backup ist, wird nur noch über HTTPS mit
+  Zertifikatsprüfung geglaubt; unverschlüsseltes `http://` nur, wenn der Server im Heimnetz oder auf demselben Rechner steht. Eine
+  Umleitung von https auf http zählt als „kein Dashboard“.
+- Die Datenbank wird über die bestehende Verbindung gepflegt – auch verschlüsselt mit N8 DB-Crypt.
+
 ## [1.0.0] – 2026-12-02
 
 ### 🎉 Erste Hauptversion · 💾 Neuer Image-Builder mit Schaltplänen für jede Platine · 🎛️ 3 neue Platinen mit eingebautem Analog-Ton · 🎚️ Audio-Mischpult
