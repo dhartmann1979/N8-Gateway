@@ -2,6 +2,33 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.4.0] – 2026-12-03
+
+### 🍓 Gateway Image-Builder und n8image für ARM64: Raspberry Pi 4/5, Snapdragon- und andere ARM-Notebooks
+
+**Was neu ist**
+- Den **N8 Gateway Image-Builder** und das Kommandozeilen-Werkzeug **n8image** gibt es für Linux und Windows jetzt auch für
+  **ARM64**:
+
+  | Datei | Für |
+  |---|---|
+  | `n8-gateway-imagebuilder_1.4.0-1_arm64.deb` | Raspberry Pi OS (64 Bit), Debian, Ubuntu auf ARM64 |
+  | `n8-gateway-imagebuilder-1.4.0-1.aarch64.rpm` | Fedora, openSUSE auf ARM64 |
+  | `n8-gateway-imagebuilder-1.4.0-1-aarch64.pkg.tar.zst` | Arch Linux ARM, Manjaro ARM |
+  | `N8-Gateway-Image-Builder-Linux-arm64.tar.gz` | alle anderen ARM64-Distributionen |
+  | `N8-Gateway-Image-Builder-Windows-arm64.zip` | Windows 11 auf ARM |
+  | `n8image-Linux-arm64`, `n8image-Windows-arm64.exe` | Kommandozeile |
+
+- Die **N8-Paketquelle** führt die ARM64-Pakete mit – apt, dnf und pacman nehmen die passende Architektur selbst.
+  Anleitung: **[N8-Software → N8-Gateway](https://www.auf-der-nachtschicht.de/software/gateway)**.
+- Die Release-Seite listet die ARM64-Dateien in einer eigenen Zeile.
+- 32-Bit-Systeme (armhf) gibt es nicht – Flutter baut Desktop-Programme nur für 64 Bit.
+
+**Technik**
+- Workflow-Matrix um `ubuntu-22.04-arm` und `windows-11-arm` erweitert; Flutter kommt dort aus dem Git-Repository.
+- `linux/packaging/build-packages.sh` nimmt die Architektur als 5. Wert (`amd64`/`arm64`), `nfpm.yaml` hat `arch: ${N8_ARCH}`.
+- Prüfung im Workflow: Architektur des DEB-Pakets passt zur Matrix.
+
 ## [1.3.0] – 2026-12-03
 
 ### 📦 Image-Builder als DEB, RPM und Arch-Paket · Paketquelle · hochauflösende Icons für GNOME und KDE

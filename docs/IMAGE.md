@@ -40,7 +40,9 @@ und in der Taskleiste.
 | 🍎 macOS 12 oder neuer | [N8-Gateway-Image-Builder-macOS.zip](https://github.com/dhartmann1979/N8-Gateway/releases/latest/download/N8-Gateway-Image-Builder-macOS.zip) | entpacken, „N8 Gateway Image-Builder“ in *Programme* ziehen, **beim ersten Mal Rechtsklick → Öffnen** (die App ist nicht von Apple signiert) |
 | 🐧 Linux DEB / RPM / Arch | `n8-gateway-imagebuilder_…_amd64.deb`, `n8-gateway-imagebuilder-….x86_64.rpm`, `n8-gateway-imagebuilder-…-x86_64.pkg.tar.zst` | `sudo apt install ./….deb`, `sudo dnf install ./….rpm` oder `sudo pacman -U ….pkg.tar.zst`; danach Startmenü → N8 Gateway Image-Builder, im Terminal `n8-gateway-imagebuilder` bzw. `n8image`. Oder die Paketquelle einbinden (unten) |
 | 🐧 Linux (x64) | [N8-Gateway-Image-Builder-Linux-x64.tar.gz](https://github.com/dhartmann1979/N8-Gateway/releases/latest/download/N8-Gateway-Image-Builder-Linux-x64.tar.gz) | entpacken, `N8-Gateway-Image-Builder/N8-Gateway-Image-Builder` starten (braucht GTK 3). `./menue-eintrag.sh` legt einen Eintrag mit hochauflösenden Icons im Startmenü an |
-| ⌨️ Kommandozeile | `n8image-Windows-x64.exe`, `n8image-Linux-x64`, `n8image-macOS-arm64` | siehe [Abschnitt 7](#7-kommandozeile-n8image) |
+| 🍓 Linux ARM64 (Raspberry Pi 4/5 mit 64-Bit-System, ARM-Notebooks) | `n8-gateway-imagebuilder_…_arm64.deb`, `….aarch64.rpm`, `…-aarch64.pkg.tar.zst`, `N8-Gateway-Image-Builder-Linux-arm64.tar.gz` | wie bei x64, nur mit den ARM64-Dateien (`uname -m` zeigt `aarch64`) |
+| 🪟 Windows ARM64 | [N8-Gateway-Image-Builder-Windows-arm64.zip](https://github.com/dhartmann1979/N8-Gateway/releases/latest/download/N8-Gateway-Image-Builder-Windows-arm64.zip) | wie Windows x64 |
+| ⌨️ Kommandozeile | `n8image-Windows-x64.exe`, `n8image-Windows-arm64.exe`, `n8image-Linux-x64`, `n8image-Linux-arm64`, `n8image-macOS-arm64` | siehe [Abschnitt 7](#7-kommandozeile-n8image) |
 
 **Paketquelle einbinden** (Updates kommen dann mit den normalen System-Updates):
 
