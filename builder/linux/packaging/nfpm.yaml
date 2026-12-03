@@ -1,0 +1,41 @@
+# N8 Gateway Image-Builder – Linux-Pakete (DEB, RPM, Arch) aus dem fertigen Flutter-Bundle plus Kommandozeile n8image.
+# Aufruf über linux/packaging/build-packages.sh (lokal und in GitHub Actions).
+name: n8-gateway-imagebuilder
+arch: amd64
+platform: linux
+version: ${N8_VERSION}
+release: 1
+section: hamradio
+priority: optional
+maintainer: Die N8schicht <pakete@auf-der-nachtschicht.de>
+vendor: Die N8schicht
+homepage: https://github.com/dhartmann1979/N8-Gateway
+license: GPL-3.0-or-later
+description: |-
+  N8 Gateway Image-Builder: fertiges DietPi-Image für das N8 Gateway bauen.
+  Orange Pi, Raspberry Pi, NanoPi, Tinker Board u. a., mit Verdrahtungsplan je Platine.
+  Dazu das Kommandozeilen-Werkzeug n8image. Braucht keine Administratorrechte.
+depends: [gtk3]
+overrides:
+  deb:
+    depends: [libgtk-3-0 | libgtk-3-0t64]
+contents:
+  - src: ${N8_BUNDLE}
+    dst: /opt/n8-gateway-imagebuilder
+    type: tree
+  - src: /opt/n8-gateway-imagebuilder/N8-Gateway-Image-Builder
+    dst: /usr/bin/n8-gateway-imagebuilder
+    type: symlink
+  - src: ${N8_CLI}
+    dst: /usr/bin/n8image
+    file_info: { mode: 0755 }
+  - src: linux/packaging/de.n8schicht.n8_image_builder.desktop
+    dst: /usr/share/applications/de.n8schicht.n8_image_builder.desktop
+  - src: linux/packaging/icons/hicolor
+    dst: /usr/share/icons/hicolor
+    type: tree
+  - src: ../LICENSE
+    dst: /usr/share/licenses/n8-gateway-imagebuilder/LICENSE
+scripts:
+  postinstall: linux/packaging/refresh.sh
+  postremove: linux/packaging/refresh.sh

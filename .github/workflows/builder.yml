@@ -30,7 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, name: linux-x64 }
+          - { os: ubuntu-22.04, name: linux-x64 }     # glibc 2.35: läuft auch auf Debian 12, Ubuntu 22.04, Mint 21
           - { os: windows-latest, name: windows-x64 }
           - { os: macos-latest, name: macos }
     runs-on: ${{ matrix.os }}
@@ -62,10 +62,16 @@ jobs:
             Linux)
               cp -r build/linux/x64/release/bundle "N8-Gateway-Image-Builder"
               cp assets/logos/app-icon.png "N8-Gateway-Image-Builder/N8-Gateway-Image-Builder.png"
-              cp linux/N8-Gateway-Image-Builder.desktop linux/menue-eintrag.sh "N8-Gateway-Image-Builder/"
+              cp linux/packaging/de.n8schicht.n8_image_builder.desktop linux/packaging/menue-eintrag.sh "N8-Gateway-Image-Builder/"
+              mkdir -p "N8-Gateway-Image-Builder/icons" && cp -r linux/packaging/icons/hicolor "N8-Gateway-Image-Builder/icons/"
               chmod +x "N8-Gateway-Image-Builder/menue-eintrag.sh"
               tar -czf "../dist/N8-Gateway-Image-Builder-Linux-x64.tar.gz" "N8-Gateway-Image-Builder"
-              cp n8image "../dist/n8image-Linux-x64" ;;
+              cp n8image "../dist/n8image-Linux-x64"
+              # DEB, RPM und Arch-Paket (nfpm) – für die N8-Paketquelle und zum direkten Installieren
+              curl -sSfL -o /tmp/nfpm.deb "https://github.com/goreleaser/nfpm/releases/download/v2.43.0/nfpm_2.43.0_amd64.deb"
+              sudo dpkg -i /tmp/nfpm.deb
+              linux/packaging/build-packages.sh "N8-Gateway-Image-Builder" n8image "$V" ../dist
+              grep -q 'hicolor/512x512/apps/de.n8schicht.n8_image_builder.png' <(dpkg-deb -c ../dist/*.deb) ;;
             Windows)
               cp -r build/windows/x64/runner/Release "N8-Gateway-Image-Builder"
               7z a -bd "../dist/N8-Gateway-Image-Builder-Windows-x64.zip" "N8-Gateway-Image-Builder" >/dev/null
@@ -116,9 +122,14 @@ jobs:
             echo "| 🪟 **Windows** 10/11 | [N8-Gateway-Image-Builder-Windows-x64.zip](https://github.com/${{ github.repository }}/releases/download/$tag/N8-Gateway-Image-Builder-Windows-x64.zip) | entpacken, \`N8-Gateway-Image-Builder.exe\` starten (bei „Der Computer wurde geschützt“: *Weitere Informationen → Trotzdem ausführen*) |"
             echo "| 🍎 **macOS** 12+ | [N8-Gateway-Image-Builder-macOS.zip](https://github.com/${{ github.repository }}/releases/download/$tag/N8-Gateway-Image-Builder-macOS.zip) | entpacken, „N8 Gateway Image-Builder“ in *Programme* ziehen, beim ersten Mal **Rechtsklick → Öffnen** |"
             echo "| 🐧 **Linux** x64 | [N8-Gateway-Image-Builder-Linux-x64.tar.gz](https://github.com/${{ github.repository }}/releases/download/$tag/N8-Gateway-Image-Builder-Linux-x64.tar.gz) | entpacken, \`N8-Gateway-Image-Builder/N8-Gateway-Image-Builder\` starten; \`menue-eintrag.sh\` legt einen Eintrag im Startmenü an |"
+            echo "| 🐧 **Debian, Ubuntu, Mint** | [n8-gateway-imagebuilder_${V}-1_amd64.deb](https://github.com/${{ github.repository }}/releases/download/$tag/n8-gateway-imagebuilder_${V}-1_amd64.deb) | \`sudo apt install ./n8-gateway-imagebuilder_${V}-1_amd64.deb\` – Startmenü, Icons und \`n8image\` inklusive |"
+            echo "| 🐧 **Fedora, openSUSE** | [n8-gateway-imagebuilder-${V}-1.x86_64.rpm](https://github.com/${{ github.repository }}/releases/download/$tag/n8-gateway-imagebuilder-${V}-1.x86_64.rpm) | \`sudo dnf install ./n8-gateway-imagebuilder-${V}-1.x86_64.rpm\` |"
+            echo "| 🐧 **Arch, CachyOS, Manjaro** | [n8-gateway-imagebuilder-${V}-1-x86_64.pkg.tar.zst](https://github.com/${{ github.repository }}/releases/download/$tag/n8-gateway-imagebuilder-${V}-1-x86_64.pkg.tar.zst) | \`sudo pacman -U n8-gateway-imagebuilder-${V}-1-x86_64.pkg.tar.zst\` |"
             echo "| ⌨️ Kommandozeile | \`n8image-Windows-x64.exe\`, \`n8image-Linux-x64\`, \`n8image-macOS-arm64\` | \`n8image help\` |"
             echo
             echo "📖 Anleitung mit Bildern: [docs/IMAGE.md](https://github.com/${{ github.repository }}/blob/main/docs/IMAGE.md)"
+            echo
+            echo "📦 Updates mit dem System: **N8-Paketquelle** für apt, dnf und pacman – Anleitung je Distribution im [N8-Portal → N8-Software → N8-Gateway](https://www.auf-der-nachtschicht.de/software/gateway)"
             echo
             echo "---"
             echo

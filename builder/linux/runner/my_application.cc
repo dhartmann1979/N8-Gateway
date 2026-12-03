@@ -39,13 +39,29 @@ static void my_application_activate(GApplication* application) {
   // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
 
   gtk_window_set_title(window, "N8 Gateway Image-Builder");
-  {
-    // Programmsymbol aus den mitgelieferten Assets
+  // Fenster-Symbol (GNOME, KDE): zuerst das installierte Theme-Icon (hicolor, aus Paket oder menue-eintrag.sh), sonst
+  // alle Größen aus dem Programmordner, zuletzt das Logo aus den Flutter-Assets
+  gtk_window_set_default_icon_name(APPLICATION_ID);
+  gtk_window_set_icon_name(window, APPLICATION_ID);
+  if (!gtk_icon_theme_has_icon(gtk_icon_theme_get_default(), APPLICATION_ID)) {
     g_autofree gchar* exe = g_file_read_link("/proc/self/exe", nullptr);
     if (exe != nullptr) {
       g_autofree gchar* dir = g_path_get_dirname(exe);
-      g_autofree gchar* icon = g_build_filename(dir, "data", "flutter_assets", "assets", "logos", "app-icon.png", nullptr);
-      gtk_window_set_icon_from_file(window, icon, nullptr);
+      GList* icons = nullptr;
+      static const char* const sizes[] = {"16", "32", "48", "64", "128", "256", "512"};
+      for (const char* s : sizes) {
+        g_autofree gchar* sz = g_strdup_printf("%sx%s", s, s);
+        g_autofree gchar* p = g_build_filename(dir, "icons", "hicolor", sz, "apps", APPLICATION_ID ".png", nullptr);
+        GdkPixbuf* pb = gdk_pixbuf_new_from_file(p, nullptr);
+        if (pb != nullptr) icons = g_list_append(icons, pb);
+      }
+      if (icons == nullptr) {
+        g_autofree gchar* p = g_build_filename(dir, "data", "flutter_assets", "assets", "logos", "app-icon.png", nullptr);
+        GdkPixbuf* pb = gdk_pixbuf_new_from_file(p, nullptr);
+        if (pb != nullptr) icons = g_list_append(icons, pb);
+      }
+      gtk_window_set_icon_list(window, icons);
+      g_list_free_full(icons, g_object_unref);
     }
   }
 

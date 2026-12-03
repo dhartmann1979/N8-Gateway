@@ -38,8 +38,32 @@ und in der Taskleiste.
 |---|---|---|
 | 🪟 Windows 10/11 (64 Bit) | [N8-Gateway-Image-Builder-Windows-x64.zip](https://github.com/dhartmann1979/N8-Gateway/releases/latest/download/N8-Gateway-Image-Builder-Windows-x64.zip) | entpacken, `N8-Gateway-Image-Builder.exe` starten. Meldet Windows „Der Computer wurde geschützt“: *Weitere Informationen → Trotzdem ausführen* |
 | 🍎 macOS 12 oder neuer | [N8-Gateway-Image-Builder-macOS.zip](https://github.com/dhartmann1979/N8-Gateway/releases/latest/download/N8-Gateway-Image-Builder-macOS.zip) | entpacken, „N8 Gateway Image-Builder“ in *Programme* ziehen, **beim ersten Mal Rechtsklick → Öffnen** (die App ist nicht von Apple signiert) |
-| 🐧 Linux (x64) | [N8-Gateway-Image-Builder-Linux-x64.tar.gz](https://github.com/dhartmann1979/N8-Gateway/releases/latest/download/N8-Gateway-Image-Builder-Linux-x64.tar.gz) | entpacken, `N8-Gateway-Image-Builder/N8-Gateway-Image-Builder` starten (braucht GTK 3). `./menue-eintrag.sh` legt einen Eintrag mit Symbol im Startmenü an |
+| 🐧 Linux DEB / RPM / Arch | `n8-gateway-imagebuilder_…_amd64.deb`, `n8-gateway-imagebuilder-….x86_64.rpm`, `n8-gateway-imagebuilder-…-x86_64.pkg.tar.zst` | `sudo apt install ./….deb`, `sudo dnf install ./….rpm` oder `sudo pacman -U ….pkg.tar.zst`; danach Startmenü → N8 Gateway Image-Builder, im Terminal `n8-gateway-imagebuilder` bzw. `n8image`. Oder die Paketquelle einbinden (unten) |
+| 🐧 Linux (x64) | [N8-Gateway-Image-Builder-Linux-x64.tar.gz](https://github.com/dhartmann1979/N8-Gateway/releases/latest/download/N8-Gateway-Image-Builder-Linux-x64.tar.gz) | entpacken, `N8-Gateway-Image-Builder/N8-Gateway-Image-Builder` starten (braucht GTK 3). `./menue-eintrag.sh` legt einen Eintrag mit hochauflösenden Icons im Startmenü an |
 | ⌨️ Kommandozeile | `n8image-Windows-x64.exe`, `n8image-Linux-x64`, `n8image-macOS-arm64` | siehe [Abschnitt 7](#7-kommandozeile-n8image) |
+
+**Paketquelle einbinden** (Updates kommen dann mit den normalen System-Updates):
+
+```bash
+# Debian, Ubuntu, Mint
+curl -fsSL https://dhartmann1979.github.io/adn-frn-server/n8schicht.gpg | sudo tee /usr/share/keyrings/n8schicht.gpg >/dev/null
+echo "deb [signed-by=/usr/share/keyrings/n8schicht.gpg] https://dhartmann1979.github.io/adn-frn-server/deb stable main" | sudo tee /etc/apt/sources.list.d/n8schicht.list
+sudo apt update && sudo apt install n8-gateway-imagebuilder
+
+# Fedora, openSUSE
+sudo curl -fsSL -o /etc/yum.repos.d/n8schicht.repo https://dhartmann1979.github.io/adn-frn-server/n8schicht.repo
+sudo dnf install n8-gateway-imagebuilder            # openSUSE: sudo zypper addrepo https://dhartmann1979.github.io/adn-frn-server/n8schicht.repo && sudo zypper install n8-gateway-imagebuilder
+
+# Arch, CachyOS, Manjaro – Schlüssel holen, Fingerabdruck mit der Seite N8-Software vergleichen, dann:
+curl -fsSL https://dhartmann1979.github.io/adn-frn-server/n8schicht.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key <Fingerabdruck>
+printf '\n[n8schicht]\nServer = https://dhartmann1979.github.io/adn-frn-server/arch/$arch\n' | sudo tee -a /etc/pacman.conf
+sudo pacman -Sy n8-gateway-imagebuilder
+```
+
+Alle Schritte mit Bildern und Kopier-Knöpfen: **[N8-Software im Portal](https://www.auf-der-nachtschicht.de/software)**.
+
+Das Paket bringt hochauflösende Icons (16–512 px, HiDPI) für **GNOME und KDE** mit; Dock, Taskleiste und Alt+Tab zeigen beim Ausführen das N8-Logo.
 
 Administratorrechte braucht die App **nicht**.
 
