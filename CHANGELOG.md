@@ -2,6 +2,38 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.3.0] – 2026-12-03
+
+### 📦 Image-Builder als DEB, RPM und Arch-Paket · Paketquelle · hochauflösende Icons für GNOME und KDE
+
+**Was neu ist**
+- Den **N8 Gateway Image-Builder** gibt es für Linux jetzt zusätzlich als Paket **`n8-gateway-imagebuilder`**:
+
+  | Paket | Für |
+  |---|---|
+  | `n8-gateway-imagebuilder_1.3.0-1_amd64.deb` | Debian 12+, Ubuntu 22.04+, Linux Mint 21+ |
+  | `n8-gateway-imagebuilder-1.3.0-1.x86_64.rpm` | Fedora, openSUSE |
+  | `n8-gateway-imagebuilder-1.3.0-1-x86_64.pkg.tar.zst` | Arch, CachyOS, Manjaro |
+  | `N8-Gateway-Image-Builder-Linux-x64.tar.gz` | alle anderen, wie bisher |
+
+- Das Paket enthält die grafische App **und** das Kommandozeilen-Werkzeug: `/usr/bin/n8-gateway-imagebuilder` und `/usr/bin/n8image`.
+- Die Pakete liegen auch in der **signierten Paketquelle der N8schicht** (`https://dhartmann1979.github.io/adn-frn-server`, apt, dnf/zypper, pacman) –
+  zusammen mit dem N8-Client und dem Hotspot-Image-Builder. Anleitung je Distribution mit Bildern:
+  **[N8-Software → N8-Gateway](https://www.auf-der-nachtschicht.de/software/gateway)**.
+
+**🖼️ Hochauflösende Icons für GNOME und KDE**
+- Neues Icon-Set im hicolor-Schema: PNG in **16 bis 512 px**, jeweils auch in doppelter Auflösung (`@2`) für HiDPI.
+- Die App meldet sich mit der Kennung `de.n8schicht.n8_image_builder` (Startmenü-Datei, `StartupWMClass`, Fenster-Icon) –
+  **Dock, Taskleiste, Alt+Tab und die KDE-Fensterleiste zeigen damit beim Ausführen das N8-Logo**, unter X11 und Wayland.
+  Ohne installiertes Icon-Thema setzt die App das Fenster-Icon aus ihren eigenen Dateien.
+- `menue-eintrag.sh` aus dem tar.gz legt das Icon-Set für den eigenen Benutzer an, verlinkt `~/.local/bin/n8-gateway-imagebuilder`,
+  frischt die Caches auf und entfernt den alten Eintrag `N8-Gateway-Image-Builder.desktop`. `./menue-eintrag.sh --entfernen` räumt alles weg.
+
+**Technik**
+- Pakete mit nFPM 2.43 (`builder/linux/packaging/nfpm.yaml`, `build-packages.sh`), Icon-Set mit `builder/tool/linux_icons.py`.
+- Der Linux-Build läuft auf **Ubuntu 22.04** (glibc 2.35), damit der Image-Builder auch auf Debian 12 und Mint 21 startet.
+- Die Release-Seite listet DEB, RPM und Arch-Paket mit Link auf die Anleitung im Portal.
+
 ## [1.2.0] – 2026-12-02
 
 ### 🆘 Notzugang vom Portal
