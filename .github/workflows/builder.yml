@@ -71,7 +71,7 @@ jobs:
               curl -sSfL -o /tmp/nfpm.deb "https://github.com/goreleaser/nfpm/releases/download/v2.43.0/nfpm_2.43.0_amd64.deb"
               sudo dpkg -i /tmp/nfpm.deb
               linux/packaging/build-packages.sh "N8-Gateway-Image-Builder" n8image "$V" ../dist
-              dpkg-deb -c ../dist/*.deb | grep -q 'hicolor/512x512/apps/de.n8schicht.n8_image_builder.png' ;;
+              grep -q 'hicolor/512x512/apps/de.n8schicht.n8_image_builder.png' <(dpkg-deb -c ../dist/*.deb) ;;
             Windows)
               cp -r build/windows/x64/runner/Release "N8-Gateway-Image-Builder"
               7z a -bd "../dist/N8-Gateway-Image-Builder-Windows-x64.zip" "N8-Gateway-Image-Builder" >/dev/null
