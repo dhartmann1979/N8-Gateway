@@ -30,14 +30,28 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-22.04, name: linux-x64 }     # glibc 2.35: läuft auch auf Debian 12, Ubuntu 22.04, Mint 21
-          - { os: windows-latest, name: windows-x64 }
-          - { os: macos-latest, name: macos }
+          - { os: ubuntu-22.04, name: linux-x64, arch: x64, deb: amd64 }       # glibc 2.35: läuft auch auf Debian 12, Ubuntu 22.04, Mint 21
+          - { os: ubuntu-22.04-arm, name: linux-arm64, arch: arm64, deb: arm64 } # Raspberry Pi 4/5 (64 Bit), ARM-Notebooks
+          - { os: windows-latest, name: windows-x64, arch: x64 }
+          - { os: windows-11-arm, name: windows-arm64, arch: arm64 }            # Snapdragon-Notebooks
+          - { os: macos-latest, name: macos, arch: universal }                 # Intel und Apple Silicon
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
+        if: matrix.arch != 'arm64'
         with: { channel: stable, cache: true }
+      - name: Flutter für ARM64 (Linux, aus dem Git-Repository)
+        if: matrix.arch == 'arm64' && runner.os == 'Linux'
+        run: |
+          git clone --depth 1 -b stable https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Flutter für ARM64 (Windows, aus dem Git-Repository)
+        if: matrix.arch == 'arm64' && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          git clone --depth 1 -b stable https://github.com/flutter/flutter.git "$env:RUNNER_TEMP\flutter"
+          "$env:RUNNER_TEMP\flutter\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
       - name: Linux-Abhängigkeiten
         if: runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq clang cmake ninja-build pkg-config libgtk-3-dev >/dev/null
@@ -56,26 +70,27 @@ jobs:
         shell: bash
         run: |
           mkdir -p ../dist
-          V=$(cat ../VERSION)
+          V=$(cat ../VERSION); A="${{ matrix.arch }}"
           # Dateinamen ohne Versionsnummer: so funktionieren die festen Links „releases/latest/download/…“ in README und Doku
           case "${{ runner.os }}" in
             Linux)
-              cp -r build/linux/x64/release/bundle "N8-Gateway-Image-Builder"
+              cp -r build/linux/$A/release/bundle "N8-Gateway-Image-Builder"
               cp assets/logos/app-icon.png "N8-Gateway-Image-Builder/N8-Gateway-Image-Builder.png"
               cp linux/packaging/de.n8schicht.n8_image_builder.desktop linux/packaging/menue-eintrag.sh "N8-Gateway-Image-Builder/"
               mkdir -p "N8-Gateway-Image-Builder/icons" && cp -r linux/packaging/icons/hicolor "N8-Gateway-Image-Builder/icons/"
               chmod +x "N8-Gateway-Image-Builder/menue-eintrag.sh"
-              tar -czf "../dist/N8-Gateway-Image-Builder-Linux-x64.tar.gz" "N8-Gateway-Image-Builder"
-              cp n8image "../dist/n8image-Linux-x64"
+              tar -czf "../dist/N8-Gateway-Image-Builder-Linux-$A.tar.gz" "N8-Gateway-Image-Builder"
+              cp n8image "../dist/n8image-Linux-$A"
               # DEB, RPM und Arch-Paket (nfpm) – für die N8-Paketquelle und zum direkten Installieren
-              curl -sSfL -o /tmp/nfpm.deb "https://github.com/goreleaser/nfpm/releases/download/v2.43.0/nfpm_2.43.0_amd64.deb"
+              curl -sSfL -o /tmp/nfpm.deb "https://github.com/goreleaser/nfpm/releases/download/v2.43.0/nfpm_2.43.0_${{ matrix.deb }}.deb"
               sudo dpkg -i /tmp/nfpm.deb
-              linux/packaging/build-packages.sh "N8-Gateway-Image-Builder" n8image "$V" ../dist
-              grep -q 'hicolor/512x512/apps/de.n8schicht.n8_image_builder.png' <(dpkg-deb -c ../dist/*.deb) ;;
+              linux/packaging/build-packages.sh "N8-Gateway-Image-Builder" n8image "$V" ../dist ${{ matrix.deb }}
+              grep -q 'hicolor/512x512/apps/de.n8schicht.n8_image_builder.png' <(dpkg-deb -c ../dist/*.deb)
+              test "$(dpkg-deb -f ../dist/*.deb Architecture)" = "${{ matrix.deb }}" ;;
             Windows)
-              cp -r build/windows/x64/runner/Release "N8-Gateway-Image-Builder"
-              7z a -bd "../dist/N8-Gateway-Image-Builder-Windows-x64.zip" "N8-Gateway-Image-Builder" >/dev/null
-              cp n8image.exe "../dist/n8image-Windows-x64.exe" ;;
+              cp -r build/windows/$A/runner/Release "N8-Gateway-Image-Builder"
+              7z a -bd "../dist/N8-Gateway-Image-Builder-Windows-$A.zip" "N8-Gateway-Image-Builder" >/dev/null
+              cp n8image.exe "../dist/n8image-Windows-$A.exe" ;;
             macOS)
               ditto -c -k --keepParent "build/macos/Build/Products/Release/N8 Gateway Image-Builder.app" "../dist/N8-Gateway-Image-Builder-macOS.zip"
               cp n8image "../dist/n8image-macOS-$(uname -m)" ;;
@@ -125,7 +140,9 @@ jobs:
             echo "| 🐧 **Debian, Ubuntu, Mint** | [n8-gateway-imagebuilder_${V}-1_amd64.deb](https://github.com/${{ github.repository }}/releases/download/$tag/n8-gateway-imagebuilder_${V}-1_amd64.deb) | \`sudo apt install ./n8-gateway-imagebuilder_${V}-1_amd64.deb\` – Startmenü, Icons und \`n8image\` inklusive |"
             echo "| 🐧 **Fedora, openSUSE** | [n8-gateway-imagebuilder-${V}-1.x86_64.rpm](https://github.com/${{ github.repository }}/releases/download/$tag/n8-gateway-imagebuilder-${V}-1.x86_64.rpm) | \`sudo dnf install ./n8-gateway-imagebuilder-${V}-1.x86_64.rpm\` |"
             echo "| 🐧 **Arch, CachyOS, Manjaro** | [n8-gateway-imagebuilder-${V}-1-x86_64.pkg.tar.zst](https://github.com/${{ github.repository }}/releases/download/$tag/n8-gateway-imagebuilder-${V}-1-x86_64.pkg.tar.zst) | \`sudo pacman -U n8-gateway-imagebuilder-${V}-1-x86_64.pkg.tar.zst\` |"
-            echo "| ⌨️ Kommandozeile | \`n8image-Windows-x64.exe\`, \`n8image-Linux-x64\`, \`n8image-macOS-arm64\` | \`n8image help\` |"
+            echo "| 🍓 **Linux ARM64** (Raspberry Pi 4/5 mit 64-Bit-System, ARM-Notebooks) | [N8-Gateway-Image-Builder-Linux-arm64.tar.gz](https://github.com/${{ github.repository }}/releases/download/$tag/N8-Gateway-Image-Builder-Linux-arm64.tar.gz) · [DEB](https://github.com/${{ github.repository }}/releases/download/$tag/n8-gateway-imagebuilder_${V}-1_arm64.deb) · [RPM](https://github.com/${{ github.repository }}/releases/download/$tag/n8-gateway-imagebuilder-${V}-1.aarch64.rpm) · [Arch](https://github.com/${{ github.repository }}/releases/download/$tag/n8-gateway-imagebuilder-${V}-1-aarch64.pkg.tar.zst) | wie bei x64, nur mit den ARM64-Dateien |"
+            echo "| 🪟 **Windows 11 ARM64** (Snapdragon) | [N8-Gateway-Image-Builder-Windows-arm64.zip](https://github.com/${{ github.repository }}/releases/download/$tag/N8-Gateway-Image-Builder-Windows-arm64.zip) | wie bei Windows x64 |"
+            echo "| ⌨️ Kommandozeile | \`n8image-Windows-x64.exe\`, \`n8image-Windows-arm64.exe\`, \`n8image-Linux-x64\`, \`n8image-Linux-arm64\`, \`n8image-macOS-arm64\` | \`n8image help\` |"
             echo
             echo "📖 Anleitung mit Bildern: [docs/IMAGE.md](https://github.com/${{ github.repository }}/blob/main/docs/IMAGE.md)"
             echo

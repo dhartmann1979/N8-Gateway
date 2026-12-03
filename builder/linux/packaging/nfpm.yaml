@@ -1,7 +1,7 @@
 # N8 Gateway Image-Builder – Linux-Pakete (DEB, RPM, Arch) aus dem fertigen Flutter-Bundle plus Kommandozeile n8image.
 # Aufruf über linux/packaging/build-packages.sh (lokal und in GitHub Actions).
 name: n8-gateway-imagebuilder
-arch: amd64
+arch: ${N8_ARCH}
 platform: linux
 version: ${N8_VERSION}
 release: 1
