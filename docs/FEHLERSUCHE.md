@@ -70,6 +70,31 @@ Logzeilen; gespeichert in `/tmp/n8gateway-diagnose.txt`, ohne Passwörter.
 | Wächter lädt ständig neu | höchstens 3× pro Stunde; Router aus? Nur beobachten: `WATCH=0` in `/etc/default/n8g-wlan` |
 | Ping-Aussetzer / Audio stockt über WLAN | `cat /sys/module/xradio_wlan/parameters/power_save` muss `N` sein (Stromsparen aus); sonst `install.sh --wlan` und Neustart |
 
+## Webinterface nach dem ersten Start eines Images nicht erreichbar
+
+Die Ersteinrichtung läuft beim ersten Start **im Hintergrund** (DietPi-Update, Pakete, Python) – auf einem Orange Pi
+Zero dauert das 20–40 Minuten, auf einem Raspberry Pi 4/5 etwa 10 Minuten. Danach startet die Platine bei Bedarf
+einmal neu. Erst dann antwortet das Webinterface. Kommt es danach nicht, per SSH anmelden (Benutzer `root`, Passwort
+aus der App) – die Anmeldemeldung zeigt schon den Stand. Dann der Reihe nach:
+
+```bash
+cat /var/lib/n8gateway/firstboot.json            # Kurzstatus: {"ok": true, …} = fertig
+tail -n 60 /var/lib/n8gateway/firstboot.log      # Protokoll der Ersteinrichtung – Fehler stehen kurz vor dem Ende
+systemctl status n8gateway                       # läuft der Dienst? (active (running))
+journalctl -u n8gateway -n 50 --no-pager         # Meldungen des Gateways
+systemctl status n8gateway-firstboot             # gibt es nur, wenn ein Versuch fehlschlug – wiederholt beim Start
+ss -ltnp | grep python                           # auf welchem Port lauscht das Webinterface?
+sudo /opt/n8gateway/install.sh --diagnose        # alles zusammen als Bericht (ohne Passwörter)
+```
+
+| Befund | Ursache / Lösung |
+|---|---|
+| Protokoll endet mit `Failed building wheel for spidev` bzw. `No such file or directory: '…-gcc'` | Fehler bis 1.4.0: DietPi installiert keinen Compiler. Ab **1.5.0** behoben – einfach `sudo bash /boot/Automation_Custom_Script.sh` (holt den aktuellen Installer) |
+| `firstboot.json` fehlt, `firstboot.log` fehlt | DietPi ist mit seiner Ersteinrichtung noch nicht fertig: `tail -f /var/lib/dietpi/logs/dietpi-firstrun-setup.log` |
+| „Quelle … ließ sich nicht laden (kein Internet?)“ | Netz/DNS prüfen (`ping -c3 github.com`). Der Dienst `n8gateway-firstboot` versucht es bei jedem Start erneut (bis zu 5-mal), von Hand: `sudo bash /boot/Automation_Custom_Script.sh` |
+| „Webinterface antwortet nicht“, Dienst `activating`/`failed` | `journalctl -u n8gateway -n 80` – letzte Zeilen zeigen den Python-Fehler; `sudo /opt/n8gateway/install.sh --fix-perms`, danach `sudo systemctl restart n8gateway` |
+| Dienst läuft, Browser erreicht nichts | richtige Adresse? `hostname -I` zeigt die IP, `ss -ltnp` den Port (Standard 80, ist 80 belegt → 8080). `.local`-Namen kennt nicht jedes Gerät – IP nehmen |
+
 ## FRN, Dienst, Updates
 
 | Symptom | Ursache / Lösung |

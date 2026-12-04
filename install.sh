@@ -340,8 +340,9 @@ setup_network() {
       ok "Netzwerk steht – IP $(net_ip || true), Internet erreichbar"
       return 0
     fi
-    # ohne Terminal (Update, automatisierte Installation) nicht endlos fragen
-    if ! { : </dev/tty; } 2>/dev/null; then warn "kein Internet und kein Terminal für Rückfragen – weiter"; return 0; fi
+    # ohne Terminal bzw. unbeaufsichtigt (Update, erster Start eines Images – dort hängt zwar tty1 dran, aber niemand
+    # sitzt davor) nicht fragen, sonst wartet die Ersteinrichtung ewig auf eine Eingabe
+    if (( AUTO )) || ! { : </dev/tty; } 2>/dev/null; then warn "kein Internet erkannt und niemand für Rückfragen da – weiter"; return 0; fi
     if net_ok; then warn "IP $(net_ip) vorhanden, aber kein Internet (DNS/Gateway prüfen)"
     else warn "Kein Netzwerk – noch keine IP-Adresse bzw. kein Standard-Gateway"; fi
     echo "     ${M}1)${R} Netzwerk jetzt einrichten (LAN/WLAN)$(command -v dietpi-config >/dev/null && echo ' – dietpi-config' || { command -v nmtui >/dev/null && echo ' – nmtui'; })"
@@ -711,11 +712,16 @@ else setup_network; fi
 step 2 "Systempakete installieren"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq || warn "apt-get update fehlgeschlagen (kein Internet?)"
-apt-get install -y -qq python3 python3-venv python3-pip python3-dev libgsm1 sqlite3 curl git ca-certificates iproute2 sudo \
-  espeak-ng alsa-utils i2c-tools gpiod libjpeg-dev zlib1g-dev libfreetype6-dev fonts-dejavu-core >/dev/null \
+# build-essential, meson, ninja-build, python3-dev: DietPi installiert keine „Empfohlenen“ Pakete – ohne Compiler scheitert pip an spidev (gibt es nur als
+# Quelltext) und das Webinterface kommt nie online. armhf (Orange Pi Zero, NanoPi NEO, Tinker, RPi 32 Bit): numpy und
+# Pillow gibt es auf PyPI nicht fertig – die kommen aus Debian (venv mit --system-site-packages), sonst Stunden Kompilieren.
+SYS_PY=""
+[[ "$ARCH" == armhf || "$ARCH" == armel ]] && SYS_PY="python3-numpy python3-pil"
+apt-get install -y -qq python3 python3-venv python3-pip python3-dev build-essential meson ninja-build libgsm1 sqlite3 curl git ca-certificates iproute2 sudo \
+  espeak-ng alsa-utils i2c-tools gpiod libjpeg-dev zlib1g-dev libfreetype6-dev fonts-dejavu-core $SYS_PY >/dev/null \
   || fail "Pakete ließen sich nicht installieren – Netzwerk prüfen und den Installer erneut starten"
 apt-get install -y -qq libsqlcipher-dev >/dev/null 2>&1 || true      # nur falls sqlcipher3-binary für diese Plattform fehlt
-ok "python3, libgsm (FRN), sqlite3, espeak-ng (Ansage), alsa-utils (CM108), i2c-tools und gpiod (Hardware)"
+ok "python3, Build-Werkzeuge (build-essential, meson, ninja), libgsm (FRN), sqlite3, espeak-ng (Ansage), alsa-utils (CM108), i2c-tools und gpiod (Hardware)${SYS_PY:+, numpy/Pillow aus Debian ($ARCH)}"
 [[ "$MODE" == "update" ]] && fix_perms
 # Neustart nur, wenn sich für den Dienst etwas geändert hat – sonst bleibt FRN beim Update einfach verbunden
 prog_sum() {
@@ -758,9 +764,15 @@ setup_wlan     # nur Orange Pi Zero / Zero LTS (XR819) – baut bzw. aktualisier
 
 # ---------------------------------------------------------------- 5 Python-Umgebung
 step 5 "Python-Umgebung (venv) – auf kleinen Platinen dauert das einige Minuten"
-[[ -d "$APP_DIR/venv" ]] || python3 -m venv "$APP_DIR/venv"
-"$APP_DIR/venv/bin/pip" install -q --upgrade pip
-"$APP_DIR/venv/bin/pip" install -q --prefer-binary -r "$APP_DIR/requirements.txt"
+[[ -x "$APP_DIR/venv/bin/pip" ]] || { rm -rf "$APP_DIR/venv"; python3 -m venv ${SYS_PY:+--system-site-packages} "$APP_DIR/venv"; }
+# armhf: auch eine vorhandene venv (z. B. von einem abgebrochenen ersten Versuch) darf numpy/Pillow aus Debian nehmen
+[[ -n "$SYS_PY" && -f "$APP_DIR/venv/pyvenv.cfg" ]] && sed -i 's/^include-system-site-packages = false/include-system-site-packages = true/' "$APP_DIR/venv/pyvenv.cfg"
+"$APP_DIR/venv/bin/pip" install -q --upgrade pip || warn "pip ließ sich nicht aktualisieren – weiter mit der vorhandenen Version"
+pip_req() { "$APP_DIR/venv/bin/pip" install -q --prefer-binary -r "$APP_DIR/requirements.txt"; }
+if ! pip_req; then
+  warn "Python-Pakete: erster Versuch fehlgeschlagen – neuer Versuch in 15 s"; sleep 15
+  pip_req || fail "Python-Pakete ließen sich nicht installieren (Meldung oben). Netzwerk prüfen und erneut starten: sudo $SRC_DIR/install.sh"
+fi
 # N8 DB-Crypt: SQLCipher – fertiges Rad, sonst gegen die System-Bibliothek bauen
 "$APP_DIR/venv/bin/pip" install -q --prefer-binary sqlcipher3-binary 2>/dev/null \
   || "$APP_DIR/venv/bin/pip" install -q sqlcipher3 2>/dev/null \
@@ -888,8 +900,9 @@ fi
 PORT=$(cli show general | grep -oP '"web_port": \K[0-9]+' || echo 80)
 # Echte Prüfung: antwortet die Weboberfläche (nicht nur „Port offen“)?
 web_ok() { curl -fsS -m 3 -o /dev/null "http://127.0.0.1:$PORT/api/info" 2>/dev/null; }
-WEB_OK=0
-for i in $(seq 1 60); do web_ok && { WEB_OK=1; break; }; sleep 1; done
+WEB_OK=0; WAIT=60
+(( AUTO )) && WAIT=240      # erster Start auf kleinen Platinen (Orange Pi Zero): Python braucht dort deutlich länger
+for i in $(seq 1 $WAIT); do web_ok && { WEB_OK=1; break; }; sleep 1; done
 if (( WEB_OK )); then
   ok "Dienst n8gateway läuft – Webinterface antwortet auf Port $PORT"
 else
@@ -899,6 +912,8 @@ else
   info "Ausführliche Prüfung: sudo $APP_DIR/install.sh --diagnose"
   # Beim Update meldet der Installer das an update.sh – das stellt dann die vorige Version wieder her
   [[ "${N8G_UPDATE:-0}" == "1" ]] && exit 3
+  # Unbeaufsichtigt: Rückgabe 4 – die Ersteinrichtung meldet das und versucht es beim nächsten Start erneut
+  if (( AUTO )); then (( REBOOT_NEEDED )) && { mkdir -p /var/lib/n8gateway; touch /var/lib/n8gateway/reboot.request; }; exit 4; fi
 fi
 IP=$(net_ip)
 URL="http://${IP:-<ip>}$([[ "$PORT" == 80 ]] || echo ":$PORT")/"

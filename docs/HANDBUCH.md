@@ -1,7 +1,12 @@
 # 📗 Handbuch – N8 Gateway
 
 Anmelden über **🔐 Anmelden** oben rechts – Standard **n8schicht / n8schicht**. Solange das Standard-Passwort gilt, ist
-nichts anderes änderbar, bis unter *👥 Benutzer & Zugang* ein eigenes gesetzt ist. Angemeldet zeigt die Kopfleiste
+nichts anderes änderbar, bis unter *👥 Benutzer & Zugang* ein eigenes gesetzt ist. Bis dahin zeigt das
+Login-Fenster die Werks-Zugangsdaten (**Benutzername** und **Passwort** `n8schicht`) in einem gelben Kasten an und
+trägt den Benutzernamen schon ein – nach der Passwortänderung verschwindet der Hinweis.
+
+<p align="center"><img src="screenshots/anmeldung-erster-login.png" alt="Login-Fenster beim ersten Login mit den Standard-Zugangsdaten" width="40%"></p>
+ Angemeldet zeigt die Kopfleiste
 **Avatar + Name ▾** mit ⚙️ Adminbereich, 🔑 eigenem Passwort und ⏻ Abmelden.
 
 Links steht das **Baum-Menü** wie in allen N8-Systemen:

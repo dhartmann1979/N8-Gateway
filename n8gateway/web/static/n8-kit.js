@@ -365,7 +365,8 @@
 
     // ------------------------------------------------------------ login window (1.6) – the same in every N8 system
     // opts: title, subtitle, logo, remember (text or false), closable (default true), setup (true → repeat password, minLength),
-    //       submit({username, password, password2, remember}) → Promise (throw Error(message) on failure), user (prefill)
+    //       submit({username, password, password2, remember}) → Promise (throw Error(message) on failure), user (prefill),
+    //       hint {title, rows: [[label, value]…], text} → highlighted box above the fields (e.g. factory login on first start)
     function loginOpen(opts) {
         opts = opts || {};
         loginClose();
@@ -377,6 +378,7 @@
             ${opts.logo ? `<img class="n8-login-logo" src="${esc(opts.logo)}" alt="">` : ''}
             <h2 id="n8LoginT">${esc(opts.title || 'Anmelden')}</h2>
             ${opts.subtitle ? `<p class="n8-login-sub">${esc(opts.subtitle)}</p>` : ''}
+            ${opts.hint ? `<div class="n8-login-hint" role="note">${opts.hint.title ? `<b>${esc(opts.hint.title)}</b>` : ''}${(opts.hint.rows || []).map(r => `<div class="n8-login-hint-row"><span>${esc(r[0])}</span><code>${esc(r[1])}</code></div>`).join('')}${opts.hint.text ? `<small>${esc(opts.hint.text)}</small>` : ''}</div>` : ''}
             <label class="n8-field"><span>${esc(opts.userLabel || 'Benutzername')}</span>
                 <span class="n8-inp"><span class="n8-inp-ic" aria-hidden="true">👤</span><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${esc(opts.user || '')}"></span></label>
             <label class="n8-field"><span>${esc('Passwort')}</span>

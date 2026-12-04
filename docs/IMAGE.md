@@ -325,6 +325,19 @@ nimmt deshalb das offizielle Image einer **eng verwandten Platine mit demselben 
 Protokoll: **`/var/lib/n8gateway/firstboot.log`**, Kurzstatus beim Anmelden per SSH (`/etc/motd`) und in
 `/var/lib/n8gateway/firstboot.json`. Erneut ausführen: `sudo bash /boot/Automation_Custom_Script.sh`.
 
+**Geht etwas schief** (kein Internet, Paketquelle gestört, Webinterface antwortet nicht), richtet die Ersteinrichtung
+den Dienst **`n8gateway-firstboot`** ein: er wiederholt sie bei jedem Start, höchstens 5-mal, und entfernt sich nach
+Erfolg selbst. Die Anmeldemeldung nennt dann Fehler, Versuch und die Befehle zum Prüfen. Ausführlich:
+[Fehlersuche → Webinterface nach dem ersten Start](FEHLERSUCHE.md#webinterface-nach-dem-ersten-start-eines-images-nicht-erreichbar).
+
+Prüfen auf dem Gerät (per SSH):
+
+```bash
+cat /var/lib/n8gateway/firstboot.json      # {"ok": true, …} = fertig
+systemctl status n8gateway                 # Dienst läuft?
+journalctl -u n8gateway -n 50 --no-pager   # Meldungen des Gateways
+```
+
 ## 7. Kommandozeile `n8image`
 
 Gleicher Kern wie die App – praktisch für Skripte oder ohne grafische Oberfläche:
@@ -351,6 +364,7 @@ Ohne `--password` bzw. `N8_PASSWORD` fragt das Werkzeug verdeckt nach. Downloads
 | Download bricht ab | erneut auf **Image bauen** – der Download wird fortgesetzt |
 | „Prüfsumme stimmt nicht“ | Datei wurde gelöscht, einfach erneut bauen (Netz/Proxy prüfen) |
 | Gateway nach 30 min nicht erreichbar | im Router nach dem Gerätenamen suchen; per SSH `cat /var/lib/n8gateway/firstboot.log` |
+| Gerät bootet, Webinterface kommt nicht | bis 1.4.0: fehlender Compiler unter DietPi (pip scheiterte an `spidev`). Mit 1.5.0 behoben – auf dem Gerät `sudo bash /boot/Automation_Custom_Script.sh`, neues Image nicht nötig. Siehe [Fehlersuche](FEHLERSUCHE.md#webinterface-nach-dem-ersten-start-eines-images-nicht-erreichbar) |
 | `.local`-Name geht nicht | IP aus dem Router nehmen (manche Android-Geräte kennen mDNS nicht) |
 | macOS: „App kann nicht geöffnet werden“ | Rechtsklick → Öffnen, oder *Systemeinstellungen → Datenschutz & Sicherheit → Trotzdem öffnen* |
 | Orange Pi Zero bootet nicht | Karte neu schreiben; Rückmeldung mit Foto der seriellen Ausgabe (Debug-UART, 115200 Baud) als Issue |

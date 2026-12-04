@@ -9,7 +9,8 @@ Type=notify
 NotifyAccess=main
 # systemd-Watchdog: meldet sich das Gateway 60 s nicht (Event-Loop hängt), wird sie neu gestartet
 WatchdogSec=60
-TimeoutStartSec=90
+# Erster Start auf kleinen Platinen (Orange Pi Zero, RPi 1/Zero): Python lädt dort spürbar länger
+TimeoutStartSec=300
 User=n8gateway
 Group=n8gateway
 # Funk-Hardware: SA818/Serial (dialout), CM108 (audio), GPIO, I2C-/SPI-Display – die Gruppen

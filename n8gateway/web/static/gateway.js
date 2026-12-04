@@ -527,6 +527,10 @@ function openLogin(mode = 'login') {
     title: setup ? 'Superadmin anlegen' : (document.querySelector('header h1')?.textContent || 'N8 Gateway'),
     subtitle: setup ? 'Erster Start: lege das Superadmin-Konto an (Passwort min. 8 Zeichen).' : 'Adminbereich des N8 Gateway.',
     setup, minLength: setup ? 8 : 0,
+    // Erster Login: Werks-Zugangsdaten anzeigen, bis das Standard-Passwort geändert ist (der Server meldet das in /api/me)
+    hint: !setup && S.me?.factory_login ? { title: 'Erster Login – Standard-Zugangsdaten', rows: [['Benutzername', 'n8schicht'], ['Passwort', 'n8schicht']],
+      text: 'Nach der Anmeldung musst du das Passwort ändern – dann verschwindet dieser Hinweis.' } : null,
+    user: !setup && S.me?.factory_login ? 'n8schicht' : '',
     submit: async ({ username, password }) => {
       if (setup) await api('/api/setup', { method: 'POST', body: { username, password } });
       else await api('/api/login', { method: 'POST', body: { username, password } });

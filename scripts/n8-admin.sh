@@ -86,7 +86,7 @@ as_svc() {
     else runuser -u "$SVC_USER" -- "$@"; fi
   else "$@"; fi
 }
-svc_own() { id "$SVC_USER" &>/dev/null || return 0; chown -h "$SVC_USER:$SVC_USER" "$@" 2>/dev/null; return 0; }   # svc_own DATEI …
+svc_own() { id "$SVC_USER" &>/dev/null || return 0; chown -h "$SVC_USER:$SVC_USER" "$@" 2>/dev/null || true; }   # svc_own DATEI …
 svc_put() { as_svc tee "$1" >/dev/null; }              # svc_put DATEI < inhalt
 svc_add() { as_svc tee -a "$1" >/dev/null; }           # svc_add DATEI < zeile
 
@@ -264,7 +264,7 @@ setup_crashwatch() {
   svc_own "$STATE_DIR" "$STATE_DIR/crash" "$STATE_DIR/crashwatch.json"
   as_svc mkdir -p "$STATE_DIR/crash" 2>/dev/null || mkdir -p "$STATE_DIR/crash"
   printf '{"version": 1, "time": %s, "units": [%s]}\n' "$(date +%s)" "$js" | svc_put "$STATE_DIR/crashwatch.json"
-  as_svc chmod 644 "$STATE_DIR/crashwatch.json" 2>/dev/null; as_svc chmod 750 "$STATE_DIR/crash" 2>/dev/null; svc_own "$STATE_DIR/crash"
+  as_svc chmod 644 "$STATE_DIR/crashwatch.json" 2>/dev/null || true; as_svc chmod 750 "$STATE_DIR/crash" 2>/dev/null || true; svc_own "$STATE_DIR/crash"
   ok "Absturz-Wächter eingerichtet ($n Dienste: $(crash_units | tr '\n' ' '))"
 }
 # crash_record UNIT ART URSACHE QUELLE NEUGESTARTET [mit-Journal 0/1] – Befund schreiben (JSON sicher über python3)

@@ -313,7 +313,9 @@ def create_app(bridge) -> FastAPI:  # noqa: ANN001, C901
     async def me(request: Request) -> dict:
         u = current_user(request)
         return {"user": u, "role": db.user_role(u) if u else None, "setup_required": not db.has_users(), "version": __version__,
-                "default_password": bool(u) and db.default_password_active()}
+                "default_password": bool(u) and db.default_password_active(),
+                # Erster Login: solange n8schicht/n8schicht gilt, zeigt das Login-Fenster die Werks-Zugangsdaten an
+                "factory_login": not u and db.has_users() and default_pw_active()}
 
     def _client_ip(request: Request) -> str:
         # X-Forwarded-For is only believed from a proxy on this machine (uvicorn forwarded_allow_ips=127.0.0.1)

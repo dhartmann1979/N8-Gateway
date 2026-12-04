@@ -67,6 +67,12 @@ html[data-theme-mode=light] .n8-lang-code { background: rgba(0, 0, 0, .06); }
 .n8-login-x:hover { background: rgba(255, 255, 255, .08); color: var(--text, #fff); }
 .n8-login-logo { width: 72px; height: 72px; object-fit: contain; align-self: center; border-radius: 18px; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, .4)); }
 .n8-login h2 { margin: 2px 0 0; text-align: center; font-size: 21px; font-weight: 750; letter-spacing: -.02em; }
+.n8-login-hint { margin: 0 0 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255, 200, 80, .45);
+  background: rgba(255, 200, 80, .12); font-size: 13px; line-height: 1.45; }
+.n8-login-hint b { display: block; margin-bottom: 4px; }
+.n8-login-hint-row { display: flex; justify-content: space-between; gap: 10px; }
+.n8-login-hint-row code { font-weight: 700; user-select: all; }
+.n8-login-hint small { display: block; margin-top: 4px; opacity: .8; }
 .n8-login-sub { margin: -6px 0 6px; text-align: center; font-size: 13px; color: var(--text-dim, rgba(235, 240, 250, .7)); line-height: 1.45; }
 .n8-field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 650; color: var(--text-dim, rgba(235, 240, 250, .75)); }
 .n8-inp { position: relative; display: flex; align-items: center; }

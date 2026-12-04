@@ -47,7 +47,8 @@ Der Installer prüft zuerst das **Netzwerk** (bei Bedarf mit dietpi-config), sch
 
 <p align="center"><img src="../../screenshots/anmeldung.png" alt="Anmelden und Passwort setzen" width="60%"></p>
 
-Oben rechts **🔐 Anmelden** mit **n8schicht / n8schicht**. Das Webinterface verlangt sofort ein eigenes Passwort (mindestens 8 Zeichen).
+Oben rechts **🔐 Anmelden** mit **n8schicht / n8schicht** – beim ersten Login stehen Benutzername und Passwort
+auch direkt im Login-Fenster. Das Webinterface verlangt sofort ein eigenes Passwort (mindestens 8 Zeichen).
 Bis dahin ist im Adminbereich nichts anderes möglich – auch keine anderen Konten. Weitere Admins legst du danach unter
 *👥 Benutzer & Zugang* an; unter *🔑 Sitzungen* siehst du alle Anmeldungen und kannst jede sofort beenden.
 

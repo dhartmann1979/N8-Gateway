@@ -17,6 +17,7 @@ N8Kit.i18n.add({
         'sendet': 'transmitting', 'empfängt': 'receiving', 'sendet:': 'transmitting:', 'empfängt:': 'receiving:', 'bereit': 'ready', 'unbekannt': 'unknown', 'fehlt': 'missing', 'nicht': 'not',
         'Noch kein Superadmin angelegt – jetzt einrichten, um das Adminportal zu nutzen.': 'No superadmin yet – set one up now to use the admin portal.', 'Superadmin anlegen': 'Create superadmin',
         'Einstellungen gespeichert. Für FRN/DMR/Zello/Vocoder ist ein Neustart der Bridge nötig.': 'Settings saved. FRN/DMR/Zello/vocoder need a restart of the bridge.', 'Jetzt neu starten': 'Restart now',
+        'Erster Login – Standard-Zugangsdaten': 'First login – default credentials', 'Nach der Anmeldung musst du das Passwort ändern – dann verschwindet dieser Hinweis.': 'After logging in you must change the password – then this note disappears.',
         'Standard-Login': 'Default login', 'ist noch aktiv – bitte unter Admin → Benutzer ein eigenes Passwort setzen.': 'is still active – please set your own password under Admin → Users.', 'Passwort ändern': 'Change password',
 
         // Statistik, Netze

@@ -2,6 +2,88 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.5.0] – 2026-12-04
+
+### 🚀 Webinterface kommt nach dem ersten Start eines Images zuverlässig online · 🔑 Login-Hinweis beim ersten Login
+
+**Das Problem**
+- Ein mit dem **N8 Gateway Image-Builder** gebautes Image bootete einwandfrei, aber das **Webinterface kam nie
+  online** – der Setup-Abschluss im Browser war nicht möglich.
+- **Ursache** (im DietPi-ähnlichen Testsystem nachgestellt): DietPi installiert keine „empfohlenen“ Pakete und damit
+  **keinen C-Compiler**. Das Python-Modul `spidev` (SPI-Displays) gibt es nur als Quelltext – `pip` konnte es nicht
+  bauen, `install.sh` brach in Schritt 5 ab, und der Dienst `n8gateway` wurde **nie angelegt**. Betroffen waren alle
+  Platinen. Auf dem Orange Pi Zero (armhf) fehlten zusätzlich fertige Pakete für numpy und Pillow.
+
+**Was behoben ist**
+- **Installer:** installiert vor den Python-Paketen jetzt `build-essential`, `meson`, `ninja-build` und `python3-dev`
+  (Hinweis von Daniel) – damit baut `pip` alle Module, auch ohne „empfohlene“ Pakete.
+- **armhf (Orange Pi Zero, NanoPi NEO, Tinker Board, Raspberry Pi 32 Bit):** numpy und Pillow kommen fertig aus Debian
+  (`python3-numpy`, `python3-pil`, Python-Umgebung mit `--system-site-packages`) – sonst hätte der erste Start
+  stundenlang kompiliert. Eine venv aus einem abgebrochenen Versuch wird dafür umgestellt. Mindestversion Pillow 9.4
+  (Debian Bookworm).
+- **pip** wird bei einem Fehler nach 15 s ein zweites Mal versucht; scheitert es endgültig, nennt der Installer
+  den Grund statt still abzubrechen.
+- **Kein Hänger ohne Internet:** Unbeaufsichtigt (`--auto`) fragt der Installer nie mehr nach dem Netzwerk. Vorher hätte
+  er an `tty1` – wo DietPi die Ersteinrichtung startet, aber niemand sitzt – ewig auf eine Eingabe gewartet.
+- **Ersteinrichtung mit Wiederholung:** Schlägt der erste Start fehl (kein Internet, Paketquelle gestört, Webinterface
+  antwortet nicht), richtet `Automation_Custom_Script.sh` den Dienst **`n8gateway-firstboot`** ein. Er wiederholt die
+  Ersteinrichtung bei jedem Start – höchstens 5-mal – und entfernt sich nach Erfolg selbst. Ein nötiger Neustart
+  (UART/I2C/SPI, WLAN-Treiber) passiert auch nach einem Fehler.
+- **Ehrlicher Status:** Antwortet das Webinterface nach der Installation nicht (bis zu 4 Minuten Wartezeit auf kleinen
+  Platinen), meldet die Ersteinrichtung einen Fehler statt „fertig“. Die **Anmeldemeldung** per SSH zeigt Adresse mit
+  Port, Login und die Befehle zum Prüfen (`systemctl status n8gateway`, `journalctl -u n8gateway -n 50`).
+- **Keep-Alive bei Neuinstallation:** `n8-admin.sh setup-keepalive` brach bei einer frischen Installation ab, weil
+  `crashwatch.json` noch fehlte (`set -e` + `chown`). Keep-Alive und Absturz-Wächter werden jetzt gleich beim ersten
+  Start eingerichtet.
+- **Rechte:** Die Ersteinrichtung setzt `umask 022` – Quelle und Programm sind nur für root beschreibbar, die
+  Rechteprüfung meldet „alles in Ordnung“.
+- **Dienst:** `TimeoutStartSec` von 90 auf 300 s – Python lädt auf einem Orange Pi Zero beim ersten Start spürbar
+  länger.
+- **Hardware reißt das Webinterface nicht mehr mit:** Wirft der Start der Funk-Hardware (SA818, Soundkarte, GPIO,
+  Display) einen Fehler oder hängt er länger als 2 Minuten, läuft das Webinterface trotzdem – mit Meldung im
+  Ereignis-Log. So kommt man immer an die Einstellungen, um sie zu korrigieren.
+
+**Schon gebautes Image? Kein neues nötig.** Die Ersteinrichtung holt den Installer immer frisch von GitHub. Auf dem
+Gerät per SSH einmal:
+
+```bash
+sudo bash /boot/Automation_Custom_Script.sh
+```
+
+**🔑 Login-Hinweis beim ersten Login (Wunsch von Daniel)**
+- Solange das Standard-Passwort gilt, zeigt das **Login-Fenster** einen gelben Kasten mit den Werks-Zugangsdaten:
+  **Benutzername `n8schicht`, Passwort `n8schicht`**. Der Benutzername ist schon eingetragen.
+- Nach der Passwortänderung verschwindet der Hinweis. Die Übersetzung (EN) ist dabei.
+- `GET /api/me` liefert dafür `factory_login` (nur `true`, solange niemand angemeldet ist und `n8schicht` noch das
+  Werks-Passwort hat).
+
+**Diagnose auf dem Gerät**
+
+```bash
+cat /var/lib/n8gateway/firstboot.json            # {"ok": true, …} = fertig
+tail -n 60 /var/lib/n8gateway/firstboot.log      # Protokoll der Ersteinrichtung
+systemctl status n8gateway                       # Dienst läuft?
+journalctl -u n8gateway -n 50 --no-pager         # Meldungen des Gateways
+sudo /opt/n8gateway/install.sh --diagnose        # alles zusammen als Bericht
+```
+
+**Doku**
+- [Fehlersuche](docs/FEHLERSUCHE.md#webinterface-nach-dem-ersten-start-eines-images-nicht-erreichbar): neuer Abschnitt
+  „Webinterface nach dem ersten Start eines Images nicht erreichbar“ mit Befehlen und Befund-Tabelle.
+- [Image-Builder](docs/IMAGE.md): Wiederholungsdienst, Prüfbefehle, neue Zeile in der Fehlersuche.
+- [Handbuch](docs/HANDBUCH.md) und [Anleitung](docs/anleitung/de/README.md): Login-Hinweis, neuer Screenshot
+  `docs/screenshots/anmeldung-erster-login.png`.
+
+**Technik / Tests**
+- `tests/test_firstboot_web.py` (14 Tests): Build-Werkzeuge, armhf-Pakete, kein Terminal-Hänger (mit echtem Terminal
+  über `script`), `svc_own` unter `set -e`, Start-Timeout, Hardwarefehler beim Start, Wiederholungsdienst (anlegen,
+  zählen, nach 5 Versuchen aufhören, nach Erfolg entfernen), eingebettetes Skript im Image-Builder aktuell,
+  `factory_login` bis zur Passwortänderung.
+- Probelauf der kompletten Ersteinrichtung in einem systemd-Container **ohne empfohlene Pakete** (wie DietPi) und mit
+  Terminal an der Konsole: vorher Abbruch bei `spidev`, jetzt Dienst und Keep-Alive aktiv, Webinterface antwortet,
+  Rechteprüfung „alles in Ordnung“. Der Fehlerpfad (Quelle nicht erreichbar) richtet den Wiederholungsdienst ein.
+- `builder/lib/core/embedded.dart` neu erzeugt (Ersteinrichtungs-Skript im Image-Builder).
+
 ## [1.4.0] – 2026-12-03
 
 ### 🍓 Gateway Image-Builder und n8image für ARM64: Raspberry Pi 4/5, Snapdragon- und andere ARM-Notebooks

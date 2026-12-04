@@ -241,7 +241,14 @@ def main() -> None:
         bridge.crash = CrashWatch(os.path.dirname(os.path.abspath(db.path)), app="N8 Gateway", unit="n8gateway.service",
                                   services=SERVICES)
         bridge.crash.install()
-        await bridge.start()
+        try:
+            # Funk-Hardware (SA818, Soundkarte, GPIO, Display) darf das Webinterface nie mitreißen – sonst kommt man an die
+            # Einstellungen nicht mehr heran, um sie zu korrigieren. Fehler stehen im Ereignis-Log und im Journal.
+            await asyncio.wait_for(bridge.start(), 120)
+        except Exception as exc:  # noqa: BLE001
+            log.exception("Start der Funk-Hardware fehlgeschlagen – Webinterface läuft trotzdem")
+            bridge.router.event("warn", f"Start fehlgeschlagen: {type(exc).__name__}: {exc}"[:300] if str(exc) else
+                                f"Start fehlgeschlagen: {type(exc).__name__} (Zeitüberschreitung?)")
         bridge.start_background()
         from . import n8_dbmaint          # 🧹 Datenbank 1× pro Woche prüfen, verkleinern, optimieren (So 04:00)
         bridge.dbmaint = n8_dbmaint.Weekly(lambda: [(db.path, db.conn, db.lock)],
