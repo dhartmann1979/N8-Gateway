@@ -2,6 +2,26 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.5.2] – 2026-12-04
+
+### 💬 Installer: Fragen sind wieder sichtbar – kein scheinbarer Hänger bei Schritt 3/8
+
+**Das Problem**
+- Bei der Installation von Hand blieb `install.sh` bei **Schritt 3/8** stehen, bis man Enter drückte.
+- **Ursache:** Die Fragen des Installers wurden mit `read -p … 2>/dev/null` gestellt. `read -p` schreibt die
+  Aufforderung aber nach stderr – die war nach `/dev/null` umgeleitet. Die Frage „UART (SA818), I2C (OLED) und SPI (LCD)
+  jetzt einschalten? [J/n]“ war also **unsichtbar**, der Installer wartete auf eine Antwort, die niemand sehen konnte.
+  Das betraf alle Fragen (Port, Titel, Passwort, DB-Crypt, Reboot-Erlaubnis, Netzwerk-Menü).
+
+**Was behoben ist**
+- Neue Hilfsfunktion `tty_read`: Die Aufforderung geht ausdrücklich ans Terminal (`/dev/tty`), gelesen wird von dort.
+  Ohne Terminal gilt wie bisher die Vorgabe.
+- Unbeaufsichtigt (`--auto`, Image-Builder) ändert sich nichts – dort wird weiterhin nichts gefragt.
+
+**Tests**
+- `tests/test_firstboot_web.py`: Fragen werden über ein echtes Pseudo-Terminal (`script`) gestellt – die Aufforderung
+  „… [J/n]:“ muss in der Ausgabe stehen, Enter übernimmt die Vorgabe, eine Eingabe wird übernommen.
+
 ## [1.5.1] – 2026-12-04
 
 ### 🧮 numpy und Pillow nie mehr aus dem Quelltext – kein Abbruch durch Speichermangel

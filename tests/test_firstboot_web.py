@@ -230,3 +230,19 @@ def test_login_fenster_zeigt_benutzer_und_passwort():
     assert "S.me?.factory_login" in js and "['Benutzername', 'n8schicht'], ['Passwort', 'n8schicht']" in js
     kit = (ROOT / "n8gateway" / "web" / "static" / "n8-kit.js").read_text()
     assert "n8-login-hint" in kit and "esc(r[1])" in kit
+
+
+# ------------------------------------------------------------ 1.5.2: Fragen sind im Terminal sichtbar
+def test_fragen_sind_sichtbar(tmp_path):
+    """Früher: read -p … 2>/dev/null – die Aufforderung landete im Nichts, der Installer schien bei 3/8 zu hängen."""
+    assert "2>/dev/null </dev/tty" not in INST and "read -r -p" not in INST
+    fs = "".join(func(INST, n) for n in ("tty_read", "ask_yn", "ask"))
+    script = ('B=""; D=""; R=""\nAUTO=0\n' + fs + 'ask_yn "UART jetzt einschalten?" j && echo ERG=JA\n'
+              'ask TITLE "Name" "N8 Gateway"; echo "T=$TITLE"\n')
+    # über ein echtes Terminal: Skript als Datei, Eingaben über die Tastatur des Pseudo-Terminals
+    f = tmp_path / "t.sh"
+    f.write_text(script)
+    r = subprocess.run(["script", "-qec", f"bash {f}", "/dev/null"], input="\nFunkbude\n", capture_output=True, text=True, timeout=10)
+    out = r.stdout
+    assert "UART jetzt einschalten? [J/n]:" in out, out
+    assert "ERG=JA" in out and "Name [N8 Gateway]:" in out and "T=Funkbude" in out, out

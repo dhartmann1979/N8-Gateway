@@ -55,17 +55,29 @@ warn()  { echo "  ${Y}⚠${R} $*"; }
 fail()  { echo "  ${E}✖ $*${R}"; exit 1; }
 
 auto_answer() { echo "  ${B}?${R} $1 ${D}→ $2 (automatisch)${R}"; }
+# tty_read VAR "Eingabeaufforderung" [-s] – liest vom Terminal. Die Aufforderung geht ausdrücklich ans Terminal:
+# „read -p“ schreibt sie nach stderr, und die war hier früher nach /dev/null umgeleitet – die Frage war unsichtbar und
+# der Installer schien bei Schritt 3/8 zu hängen, bis man Enter drückte.
+tty_read() {
+  local __v="$1" __p="$2" __s="${3:-}" __a=""
+  if { : </dev/tty; } 2>/dev/null; then
+    printf '%s' "$__p" >/dev/tty
+    IFS= read -r $__s __a </dev/tty || true
+    [[ -n "$__s" ]] && echo >/dev/tty
+  fi
+  printf -v "$__v" '%s' "$__a"
+}
 ask() {        # ask VAR "Frage" "Vorgabe"
   local __v="$1" q="$2" def="${3:-}" a
   if (( AUTO )); then auto_answer "$q" "${def:-leer}"; printf -v "$__v" '%s' "$def"; return 0; fi
-  read -r -p "  ${B}?${R} $q ${D}[${def}]${R}: " a 2>/dev/null </dev/tty || true
+  tty_read a "  ${B}?${R} $q ${D}[${def}]${R}: "
   printf -v "$__v" '%s' "${a:-$def}"
 }
 ask_secret() { # ask_secret VAR "Frage" (leer erlaubt, wenn $3=optional)
   local __v="$1" q="$2" opt="${3:-}" a
   if (( AUTO )); then printf -v "$__v" '%s' ""; return 0; fi
   while true; do
-    read -r -s -p "  ${B}?${R} $q: " a 2>/dev/null </dev/tty || true; echo
+    tty_read a "  ${B}?${R} $q: " -s
     [[ -n "$a" || "$opt" == "optional" ]] && break
     warn "Bitte einen Wert eingeben."
   done
@@ -75,14 +87,14 @@ ask_yn() {     # ask_yn "Frage" j|n  -> Rückgabe 0 = ja
   local q="$1" def="${2:-j}" a hint="J/n"
   if (( AUTO )); then auto_answer "$q" "$([[ "$def" == n ]] && echo nein || echo ja)"; [[ "$def" =~ ^[jJyY] ]]; return; fi
   [[ "$def" == "n" ]] && hint="j/N"
-  read -r -p "  ${B}?${R} $q ${D}[$hint]${R}: " a 2>/dev/null </dev/tty || true
+  tty_read a "  ${B}?${R} $q ${D}[$hint]${R}: "
   a="${a:-$def}"; [[ "$a" =~ ^[jJyY] ]]
 }
 ask_choice() { # ask_choice VAR "Frage" "Vorgabe" opt1 opt2 ...
   local __v="$1" q="$2" def="$3"; shift 3
   if (( AUTO )); then auto_answer "$q" "$def"; printf -v "$__v" '%s' "$def"; return 0; fi
   local i=1 o; for o in "$@"; do echo "     ${M}$i)${R} $o"; i=$((i+1)); done
-  local a; read -r -p "  ${B}?${R} $q ${D}[$def]${R}: " a 2>/dev/null </dev/tty || true
+  local a; tty_read a "  ${B}?${R} $q ${D}[$def]${R}: "
   printf -v "$__v" '%s' "${a:-$def}"
 }
 # ---------------------------------------------------------------- Berechtigungen
@@ -366,7 +378,7 @@ setup_network() {
     echo "     ${M}1)${R} Netzwerk jetzt einrichten (LAN/WLAN)$(command -v dietpi-config >/dev/null && echo ' – dietpi-config' || { command -v nmtui >/dev/null && echo ' – nmtui'; })"
     echo "     ${M}2)${R} Erneut prüfen"
     echo "     ${M}3)${R} Trotzdem weiter (Pakete müssen schon da sein)"
-    read -r -p "  ${B}?${R} Auswahl ${D}[1]${R}: " a 2>/dev/null </dev/tty || true
+    tty_read a "  ${B}?${R} Auswahl ${D}[1]${R}: "
     case "${a:-1}" in
       1) if command -v dietpi-config >/dev/null; then dietpi-config 8 </dev/tty >/dev/tty || true
          elif command -v nmtui >/dev/null; then nmtui </dev/tty >/dev/tty || true
