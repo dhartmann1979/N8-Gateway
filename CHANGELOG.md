@@ -2,6 +2,41 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.5.1] – 2026-12-04
+
+### 🧮 numpy und Pillow nie mehr aus dem Quelltext – kein Abbruch durch Speichermangel
+
+**Das Problem**
+- Bei der Installation von Hand (`sudo ./install.sh`) baute `pip` **numpy aus dem Quelltext**. Auf der Platine reichte
+  der Arbeitsspeicher nicht – der Kernel beendete den Compiler (`cc: fatal error: Getötet signal terminated program
+  cc1`, `metadata-generation-failed` bei numpy). 1.5.0 nahm numpy/Pillow nur auf armhf aus Debian, auf ARM64 und
+  anderen Platinen versuchte pip es weiter selbst.
+
+**Was behoben ist**
+- **numpy und Pillow kommen jetzt auf jeder Platine fertig aus Debian** (`python3-numpy`, `python3-pil`). Die
+  Python-Umgebung wird immer mit `--system-site-packages` angelegt; eine vorhandene venv (älterer Installer,
+  abgebrochener Versuch) wird umgestellt.
+- `pip` darf numpy und Pillow **nie aus dem Quelltext bauen** (`--only-binary=numpy,pillow`) – passt etwas nicht,
+  kommt sofort eine klare Meldung statt eines Abbruchs nach einer Stunde.
+- **Wenig Arbeitsspeicher:** Hat die Platine unter 2 GB RAM und weniger als 512 MB Auslagerung, schaltet der Installer
+  für die Python-Pakete vorübergehend **1 GB Swap** ein (`/var/tmp/n8gateway-install.swap`) und entfernt ihn danach
+  wieder – auch bei einem Abbruch.
+- **Raspberry Pi 1 / Zero (ARMv6):** fertige Pakete von piwheels.org, PyPI hat dafür keine.
+
+**Gerät mit dem Fehler reparieren** – im Quellordner, aus dem installiert wurde:
+
+```bash
+cd /pfad/zu/N8-Gateway && git pull && sudo ./install.sh
+```
+
+Bei einem Image vom Image-Builder genügt `sudo bash /boot/Automation_Custom_Script.sh`.
+
+**Tests**
+- `tests/test_firstboot_web.py`: numpy/Pillow immer aus Debian, `--only-binary`, piwheels für ARMv6, Swap nur bei
+  wenig RAM und ohne vorhandenen Swap (wird danach wieder entfernt).
+- Probelauf `install.sh --auto` im systemd-Container ohne empfohlene Pakete: numpy und Pillow aus
+  `/usr/lib/python3/dist-packages`, Dienst aktiv, kein Swap-Rest.
+
 ## [1.5.0] – 2026-12-04
 
 ### 🚀 Webinterface kommt nach dem ersten Start eines Images zuverlässig online · 🔑 Login-Hinweis beim ersten Login

@@ -90,6 +90,7 @@ sudo /opt/n8gateway/install.sh --diagnose        # alles zusammen als Bericht (o
 | Befund | Ursache / Lösung |
 |---|---|
 | Protokoll endet mit `Failed building wheel for spidev` bzw. `No such file or directory: '…-gcc'` | Fehler bis 1.4.0: DietPi installiert keinen Compiler. Ab **1.5.0** behoben – einfach `sudo bash /boot/Automation_Custom_Script.sh` (holt den aktuellen Installer) |
+| `cc: fatal error: Getötet … cc1`, `metadata-generation-failed` bei **numpy** | Speichermangel beim Bauen von numpy – bis 1.5.0. Ab **1.5.1** kommen numpy/Pillow aus Debian: `git pull && sudo ./install.sh` im Quellordner bzw. `sudo bash /boot/Automation_Custom_Script.sh` |
 | `firstboot.json` fehlt, `firstboot.log` fehlt | DietPi ist mit seiner Ersteinrichtung noch nicht fertig: `tail -f /var/lib/dietpi/logs/dietpi-firstrun-setup.log` |
 | „Quelle … ließ sich nicht laden (kein Internet?)“ | Netz/DNS prüfen (`ping -c3 github.com`). Der Dienst `n8gateway-firstboot` versucht es bei jedem Start erneut (bis zu 5-mal), von Hand: `sudo bash /boot/Automation_Custom_Script.sh` |
 | „Webinterface antwortet nicht“, Dienst `activating`/`failed` | `journalctl -u n8gateway -n 80` – letzte Zeilen zeigen den Python-Fehler; `sudo /opt/n8gateway/install.sh --fix-perms`, danach `sudo systemctl restart n8gateway` |

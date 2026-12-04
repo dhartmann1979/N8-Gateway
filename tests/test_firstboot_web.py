@@ -43,19 +43,48 @@ def test_compiler_wird_installiert():
     assert re.search(r"apt-get install[^\n]*\bpython3-dev build-essential meson ninja-build\b", step2), "Build-Werkzeuge fehlen – spidev & Co. bauen sonst nicht"
 
 
-def test_armhf_numpy_pillow_aus_debian():
+def test_numpy_pillow_immer_aus_debian():
+    # 1.5.1: auf JEDER Platine – numpy aus dem Quelltext wurde auf einem Gerät mit wenig RAM vom Kernel beendet (OOM)
     assert 'SYS_PY="python3-numpy python3-pil"' in INST
-    assert '[[ "$ARCH" == armhf || "$ARCH" == armel ]]' in INST
-    assert "--system-site-packages" in INST
-    # auch eine venv aus einem abgebrochenen Versuch bekommt die Debian-Pakete
+    assert '[[ "$ARCH" == armhf' not in INST
+    assert 'python3 -m venv --system-site-packages "$APP_DIR/venv"' in INST
+    # auch eine venv aus einem älteren Installer bekommt die Debian-Pakete
     assert "include-system-site-packages = true" in INST
+    # nie aus dem Quelltext bauen
+    assert "--only-binary=numpy,pillow" in INST
     # Debian Bookworm hat Pillow 9.4 – mehr verlangt das Programm nicht
     req = (ROOT / "requirements.txt").read_text()
-    assert re.search(r"^pillow>=9\.4$", req, re.M)
+    assert re.search(r"^pillow>=9\.4$", req, re.M) and re.search(r"^numpy>=1\.24$", req, re.M)
+
+
+def test_armv6_nimmt_piwheels():
+    assert 'armv6l ]] && PIP_EXTRA=(--extra-index-url https://www.piwheels.org/simple)' in INST
+
+
+def test_swap_nur_bei_wenig_ram(tmp_path):
+    fs = func(INST, "setup_swap") + func(INST, "drop_swap")
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    for c in ("fallocate", "mkswap", "swapon", "swapoff"):
+        (stub / c).write_text(f'#!/bin/bash\necho "{c} $*" >> {tmp_path}/cmd.log\n[[ {c} == fallocate ]] && : > "${{@: -1}}"\nexit 0\n')
+        (stub / c).chmod(0o755)
+
+    def go(mem: int, swap: int) -> str:
+        mi = tmp_path / "meminfo"
+        mi.write_text(f"MemTotal: {mem * 1024} kB\nSwapTotal: {swap * 1024} kB\n")
+        (tmp_path / "cmd.log").unlink(missing_ok=True)
+        script = (f'PATH="{stub}:$PATH"\ninfo(){{ echo "INFO $*"; }}\nwarn(){{ echo "WARN $*"; }}\nN8G_SWAP="{tmp_path}/s.swap"\n'
+                  + fs.replace("/proc/meminfo", str(mi)) + "setup_swap\nls s.swap 2>/dev/null && echo DA\ndrop_swap\nls s.swap 2>/dev/null || echo WEG\n")
+        r = run(script, tmp_path)
+        return r.stdout + (tmp_path / "cmd.log").read_text() if (tmp_path / "cmd.log").exists() else r.stdout
+    out = go(480, 0)
+    assert "swapon" in out and "DA" in out and "swapoff" in out and "WEG" in out
+    assert "swapon" not in go(4000, 0)        # genug RAM
+    assert "swapon" not in go(480, 1024)      # Swap schon da (DietPi legt meist welchen an)
 
 
 def test_pip_fehler_bricht_mit_klarer_meldung_ab():
-    assert "pip_req || fail" in INST and "Python-Pakete ließen sich nicht installieren" in INST
+    assert "pip_req || { drop_swap; fail" in INST and "Python-Pakete ließen sich nicht installieren" in INST
 
 
 # ------------------------------------------------------------ kein Hänger ohne Internet

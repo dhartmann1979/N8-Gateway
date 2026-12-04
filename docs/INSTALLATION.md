@@ -7,6 +7,10 @@ N8 Gateway wird in **zwei Teilen** eingerichtet:
 2. **Im Webinterface** – alles Weitere: Funkmodul, Band, Kanal, PTT/Squelch, FRN-Zugang, Display. Ein
    **Einrichtungsassistent** öffnet sich nach dem ersten Login von selbst.
 
+> 🧮 **Python-Pakete:** numpy und Pillow kommen fertig aus Debian (`python3-numpy`, `python3-pil`), der Rest von PyPI –
+> nichts Großes wird auf der Platine kompiliert. Bei wenig Arbeitsspeicher schaltet der Installer für diesen Schritt
+> vorübergehend 1 GB Auslagerung ein. Dafür installiert er `build-essential`, `meson`, `ninja-build` und `python3-dev`.
+
 > 💾 **Ohne Shell:** Der [N8 Gateway Image-Builder](IMAGE.md) baut ein fertiges Image, das beim ersten Start genau diesen
 > Installer unbeaufsichtigt ausführt (`install.sh --auto`). Diese Seite beschreibt den Weg von Hand.
 

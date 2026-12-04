@@ -329,6 +329,24 @@ setup_wlan() {
   return 0
 }
 
+# ---------------------------------------------------------------- Auslagerung während der Installation
+# Platinen mit wenig RAM (Orange Pi Zero 256/512 MB, RPi Zero/3): ohne Swap beendet der Kernel den Compiler.
+# Fehlt Swap, legt der Installer vorübergehend 1 GB an und entfernt ihn nach den Python-Paketen wieder.
+N8G_SWAP=/var/tmp/n8gateway-install.swap
+setup_swap() {
+  local mem swap
+  mem=$(awk '/^MemTotal:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 0)
+  swap=$(awk '/^SwapTotal:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 0)
+  (( mem > 0 && mem < 2000 && swap < 512 )) || return 0
+  { fallocate -l 1G "$N8G_SWAP" 2>/dev/null || dd if=/dev/zero of="$N8G_SWAP" bs=1M count=1024 status=none; } \
+    && chmod 600 "$N8G_SWAP" && mkswap -q "$N8G_SWAP" >/dev/null 2>&1 && swapon "$N8G_SWAP" 2>/dev/null \
+    && info "wenig Arbeitsspeicher (${mem} MB, Swap ${swap} MB) – 1 GB Auslagerung für die Installation eingeschaltet" \
+    || { rm -f "$N8G_SWAP"; warn "Auslagerung ließ sich nicht einschalten – weiter ohne"; }
+  return 0
+}
+drop_swap() { [[ -f "$N8G_SWAP" ]] || return 0; swapoff "$N8G_SWAP" 2>/dev/null || true; rm -f "$N8G_SWAP"; return 0; }
+trap 'drop_swap' EXIT
+
 # ---------------------------------------------------------------- Netzwerk (kommt zuerst – ohne Netz kein Webinterface)
 net_ip()  { hostname -I 2>/dev/null | tr ' ' '\n' | grep -E '^[0-9]+\.' | grep -v '^127\.' | head -1; }
 net_ok()  { [[ -n "$(net_ip)" ]] && ip route 2>/dev/null | grep -q '^default'; }
@@ -713,15 +731,16 @@ step 2 "Systempakete installieren"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq || warn "apt-get update fehlgeschlagen (kein Internet?)"
 # build-essential, meson, ninja-build, python3-dev: DietPi installiert keine „Empfohlenen“ Pakete – ohne Compiler scheitert pip an spidev (gibt es nur als
-# Quelltext) und das Webinterface kommt nie online. armhf (Orange Pi Zero, NanoPi NEO, Tinker, RPi 32 Bit): numpy und
-# Pillow gibt es auf PyPI nicht fertig – die kommen aus Debian (venv mit --system-site-packages), sonst Stunden Kompilieren.
-SYS_PY=""
-[[ "$ARCH" == armhf || "$ARCH" == armel ]] && SYS_PY="python3-numpy python3-pil"
+# Quelltext) und das Webinterface kommt nie online.
+# numpy und Pillow kommen auf JEDER Platine fertig aus Debian (venv mit --system-site-packages): auf armhf gibt es sie auf
+# PyPI nicht fertig, und auch sonst darf pip sie nie aus dem Quelltext bauen – numpy kompiliert stundenlang, und auf
+# Platinen mit 512 MB–1 GB RAM beendet der Kernel den Compiler (OOM: „cc1 … Getötet“).
+SYS_PY="python3-numpy python3-pil"
 apt-get install -y -qq python3 python3-venv python3-pip python3-dev build-essential meson ninja-build libgsm1 sqlite3 curl git ca-certificates iproute2 sudo \
   espeak-ng alsa-utils i2c-tools gpiod libjpeg-dev zlib1g-dev libfreetype6-dev fonts-dejavu-core $SYS_PY >/dev/null \
   || fail "Pakete ließen sich nicht installieren – Netzwerk prüfen und den Installer erneut starten"
 apt-get install -y -qq libsqlcipher-dev >/dev/null 2>&1 || true      # nur falls sqlcipher3-binary für diese Plattform fehlt
-ok "python3, Build-Werkzeuge (build-essential, meson, ninja), libgsm (FRN), sqlite3, espeak-ng (Ansage), alsa-utils (CM108), i2c-tools und gpiod (Hardware)${SYS_PY:+, numpy/Pillow aus Debian ($ARCH)}"
+ok "python3, Build-Werkzeuge (build-essential, meson, ninja), numpy/Pillow aus Debian, libgsm (FRN), sqlite3, espeak-ng (Ansage), alsa-utils (CM108), i2c-tools und gpiod (Hardware)"
 [[ "$MODE" == "update" ]] && fix_perms
 # Neustart nur, wenn sich für den Dienst etwas geändert hat – sonst bleibt FRN beim Update einfach verbunden
 prog_sum() {
@@ -764,19 +783,25 @@ setup_wlan     # nur Orange Pi Zero / Zero LTS (XR819) – baut bzw. aktualisier
 
 # ---------------------------------------------------------------- 5 Python-Umgebung
 step 5 "Python-Umgebung (venv) – auf kleinen Platinen dauert das einige Minuten"
-[[ -x "$APP_DIR/venv/bin/pip" ]] || { rm -rf "$APP_DIR/venv"; python3 -m venv ${SYS_PY:+--system-site-packages} "$APP_DIR/venv"; }
-# armhf: auch eine vorhandene venv (z. B. von einem abgebrochenen ersten Versuch) darf numpy/Pillow aus Debian nehmen
-[[ -n "$SYS_PY" && -f "$APP_DIR/venv/pyvenv.cfg" ]] && sed -i 's/^include-system-site-packages = false/include-system-site-packages = true/' "$APP_DIR/venv/pyvenv.cfg"
+[[ -x "$APP_DIR/venv/bin/pip" ]] || { rm -rf "$APP_DIR/venv"; python3 -m venv --system-site-packages "$APP_DIR/venv"; }
+# auch eine vorhandene venv (älterer Installer, abgebrochener Versuch) nimmt numpy/Pillow aus Debian
+[[ -f "$APP_DIR/venv/pyvenv.cfg" ]] && sed -i 's/^include-system-site-packages = false/include-system-site-packages = true/' "$APP_DIR/venv/pyvenv.cfg"
+# Raspberry Pi 1 / Zero (ARMv6): PyPI hat dafür keine fertigen Pakete – piwheels hat sie
+PIP_EXTRA=()
+[[ "$(uname -m)" == armv6l ]] && PIP_EXTRA=(--extra-index-url https://www.piwheels.org/simple)
+setup_swap      # wenig RAM: vorübergehend Auslagerung, damit kleine Quelltext-Pakete (spidev) sicher bauen
 "$APP_DIR/venv/bin/pip" install -q --upgrade pip || warn "pip ließ sich nicht aktualisieren – weiter mit der vorhandenen Version"
-pip_req() { "$APP_DIR/venv/bin/pip" install -q --prefer-binary -r "$APP_DIR/requirements.txt"; }
+# numpy/Pillow nie aus dem Quelltext: passt die Debian-Version nicht, lieber eine klare Meldung als ein OOM nach einer Stunde
+pip_req() { "$APP_DIR/venv/bin/pip" install -q --prefer-binary --only-binary=numpy,pillow "${PIP_EXTRA[@]}" -r "$APP_DIR/requirements.txt"; }
 if ! pip_req; then
   warn "Python-Pakete: erster Versuch fehlgeschlagen – neuer Versuch in 15 s"; sleep 15
-  pip_req || fail "Python-Pakete ließen sich nicht installieren (Meldung oben). Netzwerk prüfen und erneut starten: sudo $SRC_DIR/install.sh"
+  pip_req || { drop_swap; fail "Python-Pakete ließen sich nicht installieren (Meldung oben). Netzwerk prüfen und erneut starten: sudo $SRC_DIR/install.sh"; }
 fi
 # N8 DB-Crypt: SQLCipher – fertiges Rad, sonst gegen die System-Bibliothek bauen
 "$APP_DIR/venv/bin/pip" install -q --prefer-binary sqlcipher3-binary 2>/dev/null \
   || "$APP_DIR/venv/bin/pip" install -q sqlcipher3 2>/dev/null \
   || warn "SQLCipher nicht installierbar – Datenbank-Verschlüsselung (DB-Crypt) steht nicht zur Verfügung"
+drop_swap
 "$APP_DIR/venv/bin/python" -m compileall -q "$APP_DIR/n8gateway" >/dev/null || true
 fix_perms
 runuser -u "$SVC_USER" -- "$APP_DIR/venv/bin/python" -c "import sys; sys.path.insert(0, '$APP_DIR'); from n8gateway.audio import gsm; gsm.GsmEncoder()" \
