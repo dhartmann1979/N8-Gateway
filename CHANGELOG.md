@@ -2,6 +2,43 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.5.3] – 2026-12-05
+
+### 🧩 Installer: alle C-Erweiterungen auf armhf/ARM64 ohne Recommends geprüft – cffi und SQLCipher bauen wieder
+
+**Das Problem**
+- Auf einer armv7-Platine (Python 3.13, DietPi) brach `pip` beim Bauen von **cffi** ab:
+  `fatal error: ffi.h: Datei oder Verzeichnis nicht gefunden`. cffi wird von `cryptography` gebraucht und hat für
+  armv7 **kein fertiges Paket auf PyPI** – pip baut es also selbst und braucht dafür die Header von libffi.
+  DietPi installiert keine „Recommends“, darum fehlte `libffi-dev`.
+- Beim kompletten Probelauf kam noch ein zweiter Fehler ans Licht: **SQLCipher** (N8 DB-Crypt) ließ sich auf armhf
+  nicht installieren. `sqlcipher3` ab 0.6 baut OpenSSL und SQLCipher über Conan komplett selbst – das scheitert auf der
+  Platine, die Datenbank-Verschlüsselung stand dann nicht zur Verfügung.
+
+**Was behoben ist**
+- Schritt 2 installiert zusätzlich **`libffi-dev`, `libssl-dev` und `pkg-config`** – die Header, die C-Erweiterungen
+  brauchen, wenn es kein fertiges Rad gibt. Dazu **`python3-cffi`** aus Debian (reicht für ältere cryptography;
+  neuere verlangen cffi ≥ 2, das baut pip jetzt fehlerfrei in rund einer Minute).
+- SQLCipher: zuerst das fertige Rad (`sqlcipher3-binary` auf x86_64, `sqlcipher3` auf ARM64), sonst
+  **`sqlcipher3` 0.5.x gegen `libsqlcipher-dev` aus Debian** – baut auf armhf ohne Conan und ohne OpenSSL-Eigenbau.
+- Geprüft: Welche Pakete haben für armv7/aarch64 **kein** fertiges Rad? armv7: cffi, numpy, Pillow, spidev,
+  SQLCipher. aarch64: nur spidev. numpy/Pillow kommen aus Debian (seit 1.5.1), spidev/cffi baut pip mit den Headern,
+  SQLCipher wie oben.
+
+**Geprüft auf armhf**
+- Kompletter `install.sh --auto` in einem armv7-Container (Ubuntu 24.04, **ohne Recommends**, wie DietPi):
+  läuft durch, danach laden `numpy`, `PIL`, `cffi`, `cryptography`, `spidev`, `uvicorn`, `fastapi`, `luma.oled`,
+  `pydantic_core`, `aiohttp` und `sqlcipher3` aus der Gateway-Umgebung.
+
+**Reparatur auf einem Gerät, das abgebrochen ist**
+- `cd` in den geklonten Ordner, `git pull`, dann `sudo ./install.sh` – oder bei einem Image
+  `sudo bash /boot/Automation_Custom_Script.sh`. Läuft das Gateway schon, holt **System → Update** den Fix
+  (das Update ruft den Installer auf und baut SQLCipher nach).
+
+**Tests**
+- `tests/test_firstboot_web.py`: libffi-dev/libssl-dev/pkg-config in der Paketliste, python3-cffi aus Debian,
+  Reihenfolge SQLCipher (erst fertiges Rad, dann 0.5.x gegen die System-Bibliothek).
+
 ## [1.5.2] – 2026-12-04
 
 ### 💬 Installer: Fragen sind wieder sichtbar – kein scheinbarer Hänger bei Schritt 3/8

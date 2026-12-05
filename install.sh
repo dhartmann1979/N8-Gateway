@@ -747,12 +747,15 @@ apt-get update -qq || warn "apt-get update fehlgeschlagen (kein Internet?)"
 # numpy und Pillow kommen auf JEDER Platine fertig aus Debian (venv mit --system-site-packages): auf armhf gibt es sie auf
 # PyPI nicht fertig, und auch sonst darf pip sie nie aus dem Quelltext bauen – numpy kompiliert stundenlang, und auf
 # Platinen mit 512 MB–1 GB RAM beendet der Kernel den Compiler (OOM: „cc1 … Getötet“).
-SYS_PY="python3-numpy python3-pil"
-apt-get install -y -qq python3 python3-venv python3-pip python3-dev build-essential meson ninja-build libgsm1 sqlite3 curl git ca-certificates iproute2 sudo \
+# cffi (für cryptography) hat auf armhf kein fertiges Paket auf PyPI. python3-cffi aus Debian reicht für ältere
+# cryptography-Versionen; neuere verlangen cffi>=2 – das baut pip dann selbst (klein, wenig RAM), braucht aber
+# ffi.h (libffi-dev). libssl-dev/pkg-config als Rückfallebene für weitere C-Erweiterungen.
+SYS_PY="python3-numpy python3-pil python3-cffi"
+apt-get install -y -qq python3 python3-venv python3-pip python3-dev build-essential meson ninja-build pkg-config libffi-dev libssl-dev libgsm1 sqlite3 curl git ca-certificates iproute2 sudo \
   espeak-ng alsa-utils i2c-tools gpiod libjpeg-dev zlib1g-dev libfreetype6-dev fonts-dejavu-core $SYS_PY >/dev/null \
   || fail "Pakete ließen sich nicht installieren – Netzwerk prüfen und den Installer erneut starten"
 apt-get install -y -qq libsqlcipher-dev >/dev/null 2>&1 || true      # nur falls sqlcipher3-binary für diese Plattform fehlt
-ok "python3, Build-Werkzeuge (build-essential, meson, ninja), numpy/Pillow aus Debian, libgsm (FRN), sqlite3, espeak-ng (Ansage), alsa-utils (CM108), i2c-tools und gpiod (Hardware)"
+ok "python3, Build-Werkzeuge (build-essential, meson, ninja), numpy/Pillow aus Debian, Header für cffi/OpenSSL, libgsm (FRN), sqlite3, espeak-ng (Ansage), alsa-utils (CM108), i2c-tools und gpiod (Hardware)"
 [[ "$MODE" == "update" ]] && fix_perms
 # Neustart nur, wenn sich für den Dienst etwas geändert hat – sonst bleibt FRN beim Update einfach verbunden
 prog_sum() {
@@ -809,9 +812,12 @@ if ! pip_req; then
   warn "Python-Pakete: erster Versuch fehlgeschlagen – neuer Versuch in 15 s"; sleep 15
   pip_req || { drop_swap; fail "Python-Pakete ließen sich nicht installieren (Meldung oben). Netzwerk prüfen und erneut starten: sudo $SRC_DIR/install.sh"; }
 fi
-# N8 DB-Crypt: SQLCipher – fertiges Rad, sonst gegen die System-Bibliothek bauen
+# N8 DB-Crypt: SQLCipher – fertiges Rad (x86_64: sqlcipher3-binary, ARM64: sqlcipher3), sonst gegen die System-Bibliothek
+# libsqlcipher bauen. sqlcipher3 ab 0.6 baut OpenSSL+SQLCipher per Conan selbst (auf armhf scheitert das) – 0.5.x
+# nimmt libsqlcipher-dev aus Debian und ist auf der Platine in einer Minute fertig.
 "$APP_DIR/venv/bin/pip" install -q --prefer-binary sqlcipher3-binary 2>/dev/null \
-  || "$APP_DIR/venv/bin/pip" install -q sqlcipher3 2>/dev/null \
+  || "$APP_DIR/venv/bin/pip" install -q --only-binary=sqlcipher3 sqlcipher3 2>/dev/null \
+  || "$APP_DIR/venv/bin/pip" install -q "sqlcipher3<0.6" 2>/dev/null \
   || warn "SQLCipher nicht installierbar – Datenbank-Verschlüsselung (DB-Crypt) steht nicht zur Verfügung"
 drop_swap
 "$APP_DIR/venv/bin/python" -m compileall -q "$APP_DIR/n8gateway" >/dev/null || true

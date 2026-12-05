@@ -45,7 +45,7 @@ def test_compiler_wird_installiert():
 
 def test_numpy_pillow_immer_aus_debian():
     # 1.5.1: auf JEDER Platine – numpy aus dem Quelltext wurde auf einem Gerät mit wenig RAM vom Kernel beendet (OOM)
-    assert 'SYS_PY="python3-numpy python3-pil"' in INST
+    assert 'SYS_PY="python3-numpy python3-pil python3-cffi"' in INST
     assert '[[ "$ARCH" == armhf' not in INST
     assert 'python3 -m venv --system-site-packages "$APP_DIR/venv"' in INST
     # auch eine venv aus einem älteren Installer bekommt die Debian-Pakete
@@ -55,6 +55,24 @@ def test_numpy_pillow_immer_aus_debian():
     # Debian Bookworm hat Pillow 9.4 – mehr verlangt das Programm nicht
     req = (ROOT / "requirements.txt").read_text()
     assert re.search(r"^pillow>=9\.4$", req, re.M) and re.search(r"^numpy>=1\.24$", req, re.M)
+
+
+def test_cffi_aus_debian_und_header_vorhanden():
+    # 1.5.3: armv7l + Python 3.13 – pip baute cffi und brach mit „ffi.h: Datei oder Verzeichnis nicht gefunden“ ab
+    assert "python3-cffi" in INST
+    apt = next(l for l in INST.splitlines() if l.startswith("apt-get install -y -qq python3 "))
+    # Rückfallebene, falls pip doch etwas bauen muss: Header für libffi, OpenSSL und pkg-config
+    for pkg in ("libffi-dev", "libssl-dev", "pkg-config", "python3-dev", "build-essential"):
+        assert pkg in apt, pkg
+
+
+def test_sqlcipher_auf_armhf_gegen_systembibliothek():
+    # 1.5.3: sqlcipher3 ab 0.6 baut OpenSSL/SQLCipher per Conan – auf armhf scheitert das, DB-Crypt fehlte dann
+    assert "libsqlcipher-dev" in INST
+    assert '--only-binary=sqlcipher3 sqlcipher3' in INST
+    assert '"sqlcipher3<0.6"' in INST
+    i_bin, i_src = INST.index("--only-binary=sqlcipher3"), INST.index('"sqlcipher3<0.6"')
+    assert i_bin < i_src   # erst fertiges Rad, dann erst bauen
 
 
 def test_armv6_nimmt_piwheels():
