@@ -53,6 +53,10 @@ Arriba a la derecha **🔐 Iniciar sesión** con **n8schicht / n8schicht**. La i
 
 Mientras no se confirme una antena, la página muestra el **cartel de aviso** rojo y la pasarela no transmite. Conecta primero la antena o la carga ficticia y luego confirma. Al lado, **🧭 Iniciar configuración** abre el asistente.
 
+Tras confirmar, el cartel se reduce a una **barra amarilla estrecha** («¡Nunca transmitir sin antena! ✅ Antena confirmada»). Si se retira la confirmación en 📡 SA818, vuelve enseguida el cartel grande.
+
+<p align="center"><img src="../../screenshots/antenne-leiste-bestaetigt.png" alt="✅" width="90%"></p>
+
 ## 4. Asistente de configuración
 
 <p align="center"><img src="../../screenshots/assistent-2.png" alt="Asistente de configuración" width="60%"></p>

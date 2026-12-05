@@ -57,6 +57,10 @@ Until then nothing else is possible in the admin area – not even other account
 
 Until an antenna is confirmed, the page shows the red **warning sign** and the gateway does not transmit. Connect the antenna or dummy load first, then confirm. Next to it, **🧭 Start setup** opens the wizard.
 
+Once confirmed, the sign shrinks to a **slim yellow bar** (“Never transmit without an antenna! ✅ Antenna confirmed”) on 📡 SA818, 📻 Radio & interface and 🧭 Setup. If you withdraw the confirmation under 📡 SA818, the big sign is back at once.
+
+<p align="center"><img src="../../screenshots/antenne-leiste-bestaetigt.png" alt="✅" width="90%"></p>
+
 ## 4. Setup wizard
 
 <p align="center"><img src="../../screenshots/assistent-2.png" alt="Setup wizard" width="60%"></p>

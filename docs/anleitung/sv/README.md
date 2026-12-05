@@ -53,6 +53,10 @@ Uppe till höger **🔐 Logga in** med **n8schicht / n8schicht**. Webbgränssnit
 
 Så länge ingen antenn är bekräftad visar sidan den röda **varningsskylten** och gatewayen sänder inte. Anslut först antenn eller konstlast, bekräfta sedan. Bredvid öppnar **🧭 Starta inställning** guiden.
 
+Efter bekräftelsen krymper skylten till en **smal gul list** (”Sänd aldrig utan antenn! ✅ Antenn bekräftad”). Tar du tillbaka bekräftelsen under 📡 SA818 kommer den stora skylten tillbaka direkt.
+
+<p align="center"><img src="../../screenshots/antenne-leiste-bestaetigt.png" alt="✅" width="90%"></p>
+
 ## 4. Inställningsguide
 
 <p align="center"><img src="../../screenshots/assistent-2.png" alt="Inställningsguide" width="60%"></p>

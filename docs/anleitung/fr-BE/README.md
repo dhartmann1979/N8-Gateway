@@ -53,6 +53,10 @@ En haut à droite **🔐 Connexion** avec **n8schicht / n8schicht**. L’interfa
 
 Tant qu’aucune antenne n’est confirmée, la page affiche le **panneau d’avertissement** rouge et la passerelle n’émet pas. Branchez d’abord l’antenne ou la charge, puis confirmez. À côté, **🧭 Lancer la configuration** ouvre l’assistant.
 
+Une fois confirmé, le panneau devient une **fine barre jaune** (« Ne jamais émettre sans antenne ! ✅ Antenne confirmée »). Si la confirmation est retirée sous 📡 SA818, le grand panneau revient aussitôt.
+
+<p align="center"><img src="../../screenshots/antenne-leiste-bestaetigt.png" alt="✅" width="90%"></p>
+
 ## 4. Assistant de configuration
 
 <p align="center"><img src="../../screenshots/assistent-2.png" alt="Assistant de configuration" width="60%"></p>

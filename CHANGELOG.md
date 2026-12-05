@@ -2,6 +2,42 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.7.2] – 2026-12-05
+
+### ⚠️ Antennen-Warnung nach dem Bestätigen nur noch als schmale Leiste
+
+**Das Problem**
+- Auch wenn längst bestätigt war, dass Antenne oder Dummy-Load angeschlossen sind, stand auf den Seiten
+  **📡 SA818 Funkmodul**, **📻 Funkgerät & Interface** (Abschnitt *Test*) und **🧭 Einrichtung** weiter die große
+  gelb-schwarze Warntafel „NIE OHNE ANTENNE SENDEN!“ mit dem langen Erklärtext – auf der SA818-Seite gleich oben über
+  allem anderen. Nach der Bestätigung war das zu groß.
+
+**Jetzt**
+- **Vor der Bestätigung bleibt alles wie bisher** (Sicherheitsvorgabe): große Tafel mit Warnschild, Erklärtext und
+  **✅ Antenne ist angeschlossen** oben auf jeder Seite; PTT-Test, Kennung und „Jetzt ins Modul schreiben“ fragen nach.
+- **Nach der Bestätigung** wird daraus eine **schmale, einzeilige Leiste**: dezent gelber Rand links, kleines ⚠️,
+  „**Nie ohne Antenne senden!** ✅ Antenne bestätigt“ – etwa ein Drittel der bisherigen Höhe (49 statt 145 Pixel auf der
+  SA818-Seite, 32 Pixel auf Funkgerät & Einrichtung).
+- Auf der SA818-Seite steht der Schalter **„Antenne bzw. Dummy-Load ist angeschlossen (gespeichert)“** mit in derselben
+  Zeile. **Schalter aus** → sofort wieder die große Tafel (auf der Seite und oben), **Schalter an** → wieder die Leiste –
+  ohne die Seite neu zu laden, ungespeicherte Eingaben bleiben stehen.
+- Maßgeblich ist nur die **gespeicherte** Bestätigung (`sa818.antenna_ack`). Ein einmaliges „Ja“ in der Rückfrage vor
+  einem PTT-Test macht die Tafel nicht klein.
+- Der **Einrichtungsassistent** zeigt die Tafel weiterhin immer groß – dort wird die Antenne ja gerade erst bestätigt.
+- Helles Design: eigene, gut lesbare Farben für die Leiste (dunkles Ocker statt Gelb auf Weiß).
+- Übersetzt in alle 9 Sprachen („Antenne bestätigt“ / „Antenna confirmed“ / …). Für Screenreader ist die Leiste ein
+  Hinweis (`role="note"`), die große Tafel bleibt ein Alarm (`role="alert"`).
+
+**Doku**
+- Handbuch (Abschnitt *Nie ohne Antenne senden*) mit Vorher/Nachher-Screenshots, Anleitung in allen Sprachen um die
+  Leiste ergänzt; Screenshots *SA818 Funkmodul* (DE/EN) und *Funkgerät & Interface* neu.
+
+**Technik**
+- `antennaPanel(extra, wizard)` erzeugt die Tafel mit Lang- und Kurztext; `.antenna-warn.slim` blendet um.
+  `antennaSync()` schaltet alle Tafeln (`data-ant`) beim Bestätigen oder Zurücknehmen um, `antennaAcked()` liest die
+  gespeicherte Bestätigung.
+- Neue Tests `tests/test_antenna_slim.py`.
+
 ## [1.7.1] – 2026-12-05
 
 ### 🔊 Orange-Pi-Codec: Aufnahme läuft – 48 kHz an der Karte, 8 kHz im Gateway

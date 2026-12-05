@@ -1297,16 +1297,27 @@ async function renderLeds() {
   }, 1000);
 }
 
-function antennaPanel(extra = '') {
-  return `<div class="antenna-warn big" role="alert"><div class="aw-sign">⚠️</div><div class="grow"><b>Nie ohne Antenne senden!</b>
-    <span>Ein SA818/SA868 oder Funkgerät ohne Antenne oder Dummy-Load kann beim Senden in Sekunden die Endstufe zerstören.
-    Vor dem ersten Einschalten Antenne (oder 50-Ω-Dummy-Load) anschließen – auch beim PTT-Test und beim Programmieren.</span>${extra}</div></div>`;
+// Warntafel: groß, bis die Antenne bestätigt ist – danach nur noch eine schmale Leiste (data-ant, antennaSync()).
+// Im Einrichtungsassistenten bleibt sie immer groß (wizard = true).
+function antennaPanel(extra = '', wizard = false) {
+  const slim = !wizard && antennaAcked();
+  return `<div class="antenna-warn big${slim ? ' slim' : ''}" role="${slim ? 'note' : 'alert'}" ${wizard ? '' : 'data-ant'}><div class="aw-sign">⚠️</div><div class="grow"><b>Nie ohne Antenne senden!</b>
+    <span class="aw-long">Ein SA818/SA868 oder Funkgerät ohne Antenne oder Dummy-Load kann beim Senden in Sekunden die Endstufe zerstören.
+    Vor dem ersten Einschalten Antenne (oder 50-Ω-Dummy-Load) anschließen – auch beim PTT-Test und beim Programmieren.</span>
+    <span class="aw-short">✅ Antenne bestätigt</span>${extra}</div></div>`;
+}
+// gespeicherte Bestätigung (nicht die nur für diese Sitzung aus ensureAntenna)
+function antennaAcked() { return S.cfg?.sa818 ? !!S.cfg.sa818.antenna_ack : !!S.cfgLite?.antenna_ack; }
+function antennaSync() {
+  const slim = antennaAcked();
+  document.querySelectorAll('[data-ant]').forEach((el) => { el.classList.toggle('slim', slim); el.setAttribute('role', slim ? 'note' : 'alert'); });
 }
 function antennaOk() { return !!S.cfg?.sa818?.antenna_ack || !!S.antAck; }
 function antennaCheck() {
   const sa = S.state?.ports?.radio?.sa818;
   const need = !!S.me?.user && !!sa && !(S.cfgLite?.antenna_ack ?? S.cfg?.sa818?.antenna_ack);
   $('#antennaBanner').hidden = !need;
+  antennaSync();
 }
 $('#antennaAckBtn').addEventListener('click', async () => {
   if (!confirm('⚠️ ' + ANT_TEXT + '\n\nIst eine Antenne oder ein Dummy-Load angeschlossen?')) return;
@@ -1479,7 +1490,7 @@ async function renderSa818() {
       <span id="sa_${side}_tone_box">${c[side + '_tone_type'] === 'none' ? '' : toneSel('sa_' + side + '_tone', m, c[side + '_tone_type'], c[side + '_tone'])}</span></div></div>`;
   const ok = st.ok === true, bad = st.ok === false;
   $('#adminBody').innerHTML = `<h2 class="section-header">📡 SA818 Funkmodul</h2>
-    ${antennaPanel(`<div style="margin-top:8px"><label class="switch"><input type="checkbox" id="sa_ack" ${c.antenna_ack ? 'checked' : ''}><span></span>Antenne bzw. Dummy-Load ist angeschlossen (gespeichert)</label></div>`)}
+    ${antennaPanel(`<div class="aw-extra"><label class="switch"><input type="checkbox" id="sa_ack" ${c.antenna_ack ? 'checked' : ''}><span></span>Antenne bzw. Dummy-Load ist angeschlossen (gespeichert)</label></div>`)}
     <div class="sa-head ${ok ? 'ok' : bad ? 'bad' : ''}">
       <div class="sa-chip">SA818</div>
       <div class="grow"><b>${c.enabled ? (ok ? '✅ Modul geprüft' : bad ? '⚠️ Modul antwortet nicht richtig' : '⏳ noch nicht geprüft') : '○ Steuerung aus'}</b>
@@ -1543,7 +1554,7 @@ async function renderSa818() {
     r.oninput = () => { t.value = Number(r.value).toFixed(5); if (k === 'tx_freq' && $('#saSame').checked) { $('#sa_rx_freq').value = t.value; $('#sa_rx_freq_r').value = t.value; } };
     t.onchange = () => { const f = Number(t.value.replace(',', '.')); if (f) { const q = Math.round(f / 0.00625) * 0.00625; t.value = q.toFixed(5); r.value = q; } if (k === 'tx_freq' && $('#saSame').checked) { $('#sa_rx_freq').value = t.value; $('#sa_rx_freq_r').value = t.value; } };
   }
-  $('#sa_ack').onchange = async (e) => { await api('/api/admin/sa818/antenna', { method: 'POST', body: { ack: e.target.checked } }); S.cfg.sa818.antenna_ack = e.target.checked; antennaCheck(); };
+  $('#sa_ack').onchange = async (e) => { await api('/api/admin/sa818/antenna', { method: 'POST', body: { ack: e.target.checked } }); S.cfg.sa818.antenna_ack = e.target.checked; S.cfgLite = { ...(S.cfgLite || {}), antenna_ack: e.target.checked }; antennaCheck(); };
   $('#saScan').onclick = async (e) => {
     e.target.disabled = true; $('#saScanNote').textContent = '🔎 Suche an allen seriellen Schnittstellen …';
     try { SA.scan = await api('/api/admin/sa818/scan', { method: 'POST' }); if (SA.scan.found) { Object.assign(S.cfg.sa818, read(), { port: SA.scan.found.port, baud: SA.scan.found.baud, firmware: SA.scan.found.version }); toast(`✅ SA818 an ${SA.scan.found.port} gefunden`); }
@@ -1866,7 +1877,7 @@ function drawWizard() {
   const steps = `<ol class="wiz-steps">${WIZ_STEPS.map((t, i) => `<li class="${i === WIZ.step ? 'cur' : i < WIZ.step ? 'done' : ''}">${esc(t)}</li>`).join('')}</ol>`;
   let b = '';
   if (WIZ.step === 0) b = `<h2>🧭 N8 Gateway einrichten</h2><p>Der Shell-Installer hat das System vorbereitet, das Netzwerk steht. Jetzt in wenigen Schritten: <b>Funkmodul und Band</b>, <b>Kanal</b>, <b>Anschluss</b> und <b>FRN-Zugang</b>. Alles lässt sich später im Adminbereich fein einstellen.</p>
-    <div class="kv-strip">🖥️ ${esc(d.board?.model || '')}</div>${antennaPanel()}`;
+    <div class="kv-strip">🖥️ ${esc(d.board?.model || '')}</div>${antennaPanel('', true)}`;
   if (WIZ.step === 1) b = `<h2>📡 Welches Funkmodul?</h2>
     <label class="switch"><input type="checkbox" id="wzUseSa" ${v.useSa ? 'checked' : ''}><span></span>SA818/SA868-Modul direkt steuern (AT-Befehle über UART)</label>
     <div class="wiz-cards ${v.useSa ? '' : 'off'}">
@@ -1894,7 +1905,7 @@ function drawWizard() {
       ['Betrieb', v.useSa ? (afu ? 'Amateurfunk · ' + esc(sa.tx_freq) + ' MHz' : esc(d.channel_lists[band].title) + ' · K' + sa.channel) : '–'],
       ['Ton', sa.tx_tone_type === 'ctcss' ? 'CTCSS ' + esc(sa.tx_tone) : 'kein'], ['PTT / Squelch', esc(v.radio.ptt_mode) + ' / ' + esc(v.radio.cos_mode)],
       ['FRN', esc(v.frn.callsign) + ' @ ' + esc(v.frn.server) + ' · ' + esc(v.frn.net)]])}
-    ${antennaPanel(`<div style="margin-top:8px"><label class="switch"><input type="checkbox" id="wzAck" ${v.ack ? 'checked' : ''}><span></span><b>Antenne bzw. Dummy-Load ist angeschlossen</b></label></div>`)}`;
+    ${antennaPanel(`<div class="aw-extra"><label class="switch"><input type="checkbox" id="wzAck" ${v.ack ? 'checked' : ''}><span></span><b>Antenne bzw. Dummy-Load ist angeschlossen</b></label></div>`, true)}`;
   $('#wizBox').innerHTML = `<div class="wiz-head"><img src="/static/n8gateway-icon.svg" alt=""><b>N8 Gateway</b><button class="btn secondary" id="wzClose">✕</button></div>${steps}<div class="wiz-body">${b}</div>
     <div class="form-actions">${WIZ.step ? '<button class="btn secondary" id="wzPrev">Zurück</button>' : ''}<button class="btn" id="wzNext">${WIZ.step === 5 ? '✅ Speichern und starten' : 'Weiter'}</button></div>`;
   $('#wzClose').onclick = () => $('#wizModal').classList.remove('open');

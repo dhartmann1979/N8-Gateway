@@ -76,6 +76,14 @@ Deshalb gilt im ganzen Gateway:
   Bestätigung nach (der Server antwortet mit *428 – erst bestätigen*).
 - Die Bestätigung wird gespeichert (`sa818.antenna_ack`) und lässt sich unter 📡 SA818 jederzeit zurücknehmen –
   z. B. wenn die Antenne abgeschraubt wird.
+- **Nach der Bestätigung** (ab 1.7.2) verschwindet die Tafel oben, und auf den Seiten 📡 SA818, 📻 Funkgerät & Interface
+  und 🧭 Einrichtung bleibt nur eine **schmale gelbe Leiste**: „⚠️ Nie ohne Antenne senden! ✅ Antenne bestätigt“ – auf
+  der SA818-Seite mit dem Schalter zum Zurücknehmen in derselben Zeile. Schalter aus → sofort wieder die große Tafel.
+  Im Einrichtungsassistenten bleibt die Tafel immer groß.
+
+| Noch nicht bestätigt | Bestätigt |
+|---|---|
+| ![Große Warntafel](screenshots/antenne-tafel-offen.png) | ![Schmale Leiste](screenshots/antenne-leiste-bestaetigt.png) |
 
 ![Warntafel und Einrichtung](screenshots/banner-antenne-assistent.png)
 

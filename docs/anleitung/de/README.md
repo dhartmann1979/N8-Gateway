@@ -59,6 +59,10 @@ Bis dahin ist im Adminbereich nichts anderes möglich – auch keine anderen Kon
 
 Solange keine Antenne bestätigt ist, zeigt die Seite die rote **Warntafel** und das Gateway sendet nicht. Erst Antenne bzw. Dummy-Load anschließen, dann bestätigen. Daneben startet **🧭 Einrichtung starten** den Assistenten.
 
+Nach dem Bestätigen schrumpft die Tafel auf den Seiten 📡 SA818, 📻 Funkgerät & Interface und 🧭 Einrichtung zu einer **schmalen gelben Leiste** („Nie ohne Antenne senden! ✅ Antenne bestätigt“). Wird die Bestätigung unter 📡 SA818 zurückgenommen, ist sofort wieder die große Tafel da.
+
+<p align="center"><img src="../../screenshots/antenne-leiste-bestaetigt.png" alt="✅" width="90%"></p>
+
 ## 4. Einrichtungsassistent
 
 <p align="center"><img src="../../screenshots/assistent-2.png" alt="Einrichtungsassistent" width="60%"></p>

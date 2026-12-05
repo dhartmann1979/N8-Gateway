@@ -53,6 +53,10 @@ In alto a destra **🔐 Accedi** con **n8schicht / n8schicht**. L’interfaccia 
 
 Finché nessuna antenna è confermata, la pagina mostra il **cartello di avviso** rosso e il gateway non trasmette. Collega prima l’antenna o il carico fittizio, poi conferma. Accanto, **🧭 Avvia configurazione** apre la procedura guidata.
 
+Dopo la conferma il cartello diventa una **sottile barra gialla** («Mai trasmettere senza antenna! ✅ Antenna confermata»). Se la conferma viene ritirata in 📡 SA818, torna subito il cartello grande.
+
+<p align="center"><img src="../../screenshots/antenne-leiste-bestaetigt.png" alt="✅" width="90%"></p>
+
 ## 4. Procedura guidata
 
 <p align="center"><img src="../../screenshots/assistent-2.png" alt="Procedura guidata" width="60%"></p>

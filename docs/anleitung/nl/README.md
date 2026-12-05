@@ -53,6 +53,10 @@ Rechtsboven **🔐 Inloggen** met **n8schicht / n8schicht**. De webinterface vra
 
 Zolang er geen antenne is bevestigd, toont de pagina het rode **waarschuwingsbord** en zendt de gateway niet. Sluit eerst antenne of dummyload aan en bevestig dan. Ernaast opent **🧭 Instelling starten** de assistent.
 
+Na het bevestigen krimpt het bord tot een **smalle gele balk** („Nooit zenden zonder antenne! ✅ Antenne bevestigd”). Trek je de bevestiging in onder 📡 SA818, dan is het grote bord meteen terug.
+
+<p align="center"><img src="../../screenshots/antenne-leiste-bestaetigt.png" alt="✅" width="90%"></p>
+
 ## 4. Installatieassistent
 
 <p align="center"><img src="../../screenshots/assistent-2.png" alt="Installatieassistent" width="60%"></p>

@@ -53,6 +53,10 @@ Jobb fent **🔐 Bejelentkezés**: **n8schicht / n8schicht**. A webfelület azon
 
 Amíg nincs antenna nyugtázva, az oldal a piros **figyelmeztető táblát** mutatja, és az átjáró nem ad. Előbb csatlakoztasd az antennát vagy a műterhelést, aztán nyugtázd. Mellette a **🧭 Beállítás indítása** nyitja a varázslót.
 
+Nyugtázás után a tábla **keskeny sárga sávvá** zsugorodik („Soha ne adj antenna nélkül! ✅ Antenna megerősítve”). Ha a 📡 SA818 alatt visszavonod a nyugtázást, azonnal visszajön a nagy tábla.
+
+<p align="center"><img src="../../screenshots/antenne-leiste-bestaetigt.png" alt="✅" width="90%"></p>
+
 ## 4. Beállító varázsló
 
 <p align="center"><img src="../../screenshots/assistent-2.png" alt="Beállító varázsló" width="60%"></p>
