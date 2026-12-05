@@ -94,8 +94,9 @@ void main() {
     expect(mtype(img, off, 'dietpi-wifi.txt'), contains("aWIFI_SSID[0]='Hausnetz'"));
     final env = mtype(img, off, 'dietpiEnv.txt');
     expect(getKeyValue(env, 'fdtfile'), 'sun8i-h2-plus-orangepi-zero.dtb');
-    expect(getKeyValue(env, 'overlays'), 'usbhost1 usbhost2 uart1 i2c0 spi-spidev');
+    expect(getKeyValue(env, 'overlays'), 'usbhost1 usbhost2 uart1 i2c0 spi-spidev analog-codec');
     expect(getKeyValue(env, 'param_spidev_spi_bus'), '1');
+    expect(getKeyValue(dt, 'CONFIG_SOUNDCARD'), 'h3-analogue');   // analoger Ton wie dietpi-config
     final sc = mtype(img, off, 'Automation_Custom_Script.sh');
     expect(sc, contains("N8G_PRESET='voltnode'"));
     expect(sc, contains("N8G_BOARD='opi-zero'"));

@@ -24,6 +24,7 @@ Logzeilen; gespeichert in `/tmp/n8gateway-diagnose.txt`, ohne Passwörter.
 | Symptom | Ursache / Lösung |
 |---|---|
 | „Keine CM108/CM119-Soundkarte gefunden“ | USB-Soundkarte steckt nicht oder ist kein C-Media-Chip; `aplay -l`, `lsusb`. Mit Vorführmodus geht es ohne |
+| Orange Pi Zero / NanoPi NEO: `aplay -l` → „keine Soundkarten gefunden“, Audio-Seite: „Cannot get card index for Codec“ | Der analoge Codec ist im Device-Tree aus. Bis 1.6.0 fehlte das Overlay `analog-codec`. Ab **1.6.1** trägt es der Installer ein (auch beim Update): `overlays=… uart1 i2c0 spi-spidev analog-codec` in `/boot/dietpiEnv.txt`, danach **neu starten**. Von Hand: `dietpi-config` → Audio Options → Soundkarte `h3-analogue`. Danach heißt die Karte `Codec` (`plughw:CARD=Codec,DEV=0`) |
 | PTT über GPIO tut nichts | falsche **Leitungsnummer** (Raspberry Pi: BCM, Orange Pi: (Bank − A) × 32 + Nummer – Tabelle im Webinterface), Pin gehört zu UART/I2C/SPI, `gpio`-Gruppe fehlt (`--fix-perms`) |
 | CM108-PTT tut nichts | GPIO der Soundkarte (meist 3), `plugdev`-Rechte auf `/dev/hidraw*` (udev-Regel, `--fix-perms`) |
 | Gateway sendet dauernd | Squelch-Logik vertauscht (*invertieren*) oder VOX-Schwelle zu niedrig; *Sende-Höchstdauer* begrenzt das |

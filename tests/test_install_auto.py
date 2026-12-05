@@ -113,3 +113,68 @@ def test_ersteinrichtungsskript_passt_zum_installer():
     assert "# >>> N8-CONFIG" in s and "# <<< N8-CONFIG" in s
     r = subprocess.run(["bash", "-n", str(ROOT / "image" / "firstboot" / "Automation_Custom_Script.sh")], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+# ------------------------------------------------------------ 1.6.1: analoger Ton (Overlay analog-codec)
+def _codec_env(tmp_path, overlays="usbhost1 usbhost2 uart1 i2c0 spi-spidev", dtbo=("sun8i-h3-analog-codec",)):
+    boot = tmp_path / "boot"
+    boot.mkdir()
+    env = boot / "dietpiEnv.txt"
+    env.write_text(f"overlay_prefix=sun8i-h3\noverlays={overlays}\nfdtfile=sun8i-h2-plus-orangepi-zero.dtb\n")
+    (boot / "dietpi.txt").write_text("AUTO_SETUP_AUTOMATED=1\nCONFIG_SOUNDCARD=none\n")
+    d = tmp_path / "overlay"
+    d.mkdir()
+    for n in dtbo:
+        (d / f"{n}.dtbo").write_bytes(b"")
+    f = (func("cfg_line") + func("hw_env_overlays") + func("hw_codec")).replace("/boot/", f"{boot}/") \
+        .replace("/etc/modules", f"{tmp_path}/modules")
+    return env, f + f'\noverlay_dir() {{ echo "{d}"; }}\nmodprobe(){{ :; }}\n'
+
+
+def test_codec_overlay_orange_pi_zero(tmp_path):
+    # Daniels Gerät: dietpiEnv.txt ohne analog-codec → aplay -l „keine Soundkarten gefunden“
+    env, f = _codec_env(tmp_path)
+    out = bash(f + "BOARD=opi-zero; REBOOT_NEEDED=0; hw_codec; echo R=$REBOOT_NEEDED; REBOOT_NEEDED=0; hw_codec; echo R2=$REBOOT_NEEDED", tmp_path)
+    assert "overlays=usbhost1 usbhost2 uart1 i2c0 spi-spidev analog-codec\n" in env.read_text()
+    assert "R=1" in out and "R2=0" in out and "Soundkarte „Codec“" in out
+    # wie dietpi-config → Soundkarte h3-analogue
+    assert "CONFIG_SOUNDCARD=h3-analogue\n" in (tmp_path / "boot" / "dietpi.txt").read_text()
+
+
+def test_codec_laesst_gewaehlte_soundkarte(tmp_path):
+    env, f = _codec_env(tmp_path)
+    (tmp_path / "boot" / "dietpi.txt").write_text("CONFIG_SOUNDCARD=usb-dac\n")
+    bash(f + "BOARD=opi-zero; REBOOT_NEEDED=0; hw_codec", tmp_path)
+    assert "analog-codec" in env.read_text()
+    assert (tmp_path / "boot" / "dietpi.txt").read_text() == "CONFIG_SOUNDCARD=usb-dac\n"
+
+
+def test_symlinks_bleiben_erhalten(tmp_path):
+    # DietPi: /boot/dietpiEnv.txt kann ein Link sein – sed -i würde ihn durch eine Datei ersetzen
+    real = tmp_path / "real.txt"
+    real.write_text("overlay_prefix=sun8i-h3\noverlays=uart1\n")
+    env, f = _codec_env(tmp_path)
+    env.unlink()
+    env.symlink_to(real)
+    bash(f + "BOARD=opi-zero; REBOOT_NEEDED=0; hw_codec", tmp_path)
+    assert env.is_symlink() and "overlays=uart1 analog-codec" in real.read_text()
+
+
+def test_codec_overlay_nur_wenn_im_kernel(tmp_path):
+    # fehlt die .dtbo, verwirft U-Boot sonst ALLE Overlays (UART/I2C/SPI wären weg)
+    env, f = _codec_env(tmp_path, dtbo=())
+    bash(f + "BOARD=opi-zero; REBOOT_NEEDED=0; hw_codec", tmp_path)
+    assert "analog-codec" not in env.read_text()
+
+
+def test_codec_in_einrichtung_und_update():
+    assert "hw_codec" in func("hw_sunxi") and "hw_codec" in func("hw_nanopi")
+    # bestehende Geräte bekommen das Overlay beim Update
+    assert 'case "$BOARD" in opi-zero|nanopi-neo|nanopi-neo2) hw_codec ;; esac' in INST
+
+
+def test_codec_im_image_katalog():
+    import json
+    boards = {b["id"]: b for b in json.loads((ROOT / "image" / "boards.json").read_text())["boards"]}
+    for bid in ("opi-zero", "nanopi-neo"):
+        assert "analog-codec" in boards[bid]["env"]["overlays"], bid

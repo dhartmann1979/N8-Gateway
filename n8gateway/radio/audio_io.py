@@ -77,6 +77,37 @@ def set_mixer(dev: str, capture_pct: int | None, playback_pct: int | None) -> li
     return done
 
 
+def resolve_dev(dev: str, cards: list[dict]) -> tuple[str, str]:
+    """Gewählte Karte fehlt? → passende vorhandene nehmen (gleiche Art, sonst die einzige brauchbare).
+
+    Rückgabe (Gerät, Hinweis). Ohne /proc/asound (Tests, Simulation) oder ohne festen Kartennamen bleibt alles, wie es ist.
+    Die Einstellung selbst wird nicht geändert – steckt die Karte wieder, wird sie beim nächsten Start wieder genommen."""
+    want = card_of(dev)
+    if not want or not cards or any(c["card"] == want for c in cards):
+        return dev, ""
+    from .mixer import card_kind
+    kind = card_kind(want)
+    usable = [c for c in cards if card_kind(c["card"], c.get("name", "")) != "hdmi"]
+    same = [c for c in usable if card_kind(c["card"], c.get("name", "")) == kind]
+    pick = same[0] if same else (usable[0] if len(usable) == 1 else None)
+    if not pick:
+        return dev, ""
+    m = re.search(r"DEV=(\d+)", dev)
+    new = f"plughw:CARD={pick['card']},DEV={m.group(1) if m else 0}"
+    return new, f"Soundkarte „{want}“ nicht vorhanden – nehme „{pick['card']}“ ({pick.get('name', '')})"
+
+
+def no_card_hint(cards: list[dict], board: str = "") -> str:
+    """Hilfetext, wenn es gar keine Soundkarte gibt."""
+    if cards:
+        return ""
+    if board in ("opi-zero", "nanopi-neo", "nanopi-neo2"):
+        return ("Keine Soundkarte gefunden (aplay -l ist leer). Beim Orange Pi Zero / NanoPi NEO muss der analoge Codec per "
+                "Overlay „analog-codec“ eingeschaltet sein: sudo /opt/n8gateway/install.sh --hw (oder Update einspielen), "
+                "danach neu starten.")
+    return "Keine Soundkarte gefunden (aplay -l ist leer) – USB-Soundkarte (CM108) einstecken bzw. den Codec einschalten."
+
+
 CHANNELS = ("mix", "left", "right")       # Aufnahme-Kanal: Mono-Mix (beide gemittelt), nur links, nur rechts
 
 

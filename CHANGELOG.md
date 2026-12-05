@@ -2,6 +2,45 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.6.1] – 2026-12-05
+
+### 🔊 Orange Pi Zero / NanoPi NEO: analoger Ton wird eingeschaltet – Soundkarte „Codec“ ist wieder da
+
+**Das Problem**
+- Auf dem Orange Pi Zero (Image und Installation von Hand) gab es **keine Soundkarte**: `aplay -l` meldete
+  „keine Soundkarten gefunden“, die Audio-Seite „Cannot get card index for Codec … Kein passendes Gerät gefunden
+  (plughw:CARD=Codec,DEV=0)“.
+- **Ursache:** Im Device-Tree des Orange Pi Zero (und des NanoPi NEO) ist der analoge Codec **aus**. Er wird erst mit dem
+  Overlay **`analog-codec`** eingeschaltet – das trugen weder der Installer noch der Image-Builder ein. Die Vorbelegung
+  (VoltNode) zeigte also auf eine Karte, die es gar nicht gab.
+
+**Was behoben ist**
+- **Installer** (`hw_sunxi`, `hw_nanopi`): trägt `analog-codec` in `/boot/dietpiEnv.txt` ein – genau wie
+  *dietpi-config → Audio Options → Soundkarte „h3-analogue“*. Ergebnis:
+  `overlays=usbhost1 usbhost2 uart1 i2c0 spi-spidev analog-codec`. Dazu `CONFIG_SOUNDCARD=h3-analogue` in
+  `/boot/dietpi.txt` (nur wenn dort noch keine andere Soundkarte gewählt ist).
+- **Update:** Bestehende Geräte bekommen das Overlay beim Update automatisch. Danach **einmal neu starten**.
+- **Image-Builder:** Orange Pi Zero und NanoPi NEO bekommen `analog-codec` in `dietpiEnv.txt` und
+  `CONFIG_SOUNDCARD=h3-analogue` in `dietpi.txt` – neue Images haben den Ton sofort. Neuer Katalog-Eintrag
+  `dietpi_txt` je Platine in `image/boards.json`.
+- **Sicher:** Das Overlay wird nur eingetragen, wenn es die `.dtbo`-Datei im Kernel gibt – ein unbekanntes Overlay
+  würde U-Boot sonst **alle** Overlays verwerfen lassen (UART/I2C/SPI wären weg). NanoPi NEO2 (H5) bekommt es nur
+  vom Installer, wenn `sun50i-h5-analog-codec.dtbo` vorhanden ist.
+- Konfigurationsdateien werden mit `sed --follow-symlinks` geändert – ein Link `/boot/dietpiEnv.txt` bleibt ein Link.
+- **Gateway:** Fehlt die eingestellte Karte, nimmt der Funk-Port eine passende vorhandene (gleiche Art, sonst die
+  einzige brauchbare – HDMI nie) und meldet das. Gibt es gar keine Soundkarte, steht im Protokoll ein klarer Hinweis
+  auf das Overlay statt der ALSA-Meldung.
+
+**Sofort-Hilfe ohne Update**
+- `dietpi-config` → Audio Options → Soundkarte `h3-analogue` → neu starten. Danach heißt die Karte `Codec`.
+
+**Tests**
+- `tests/test_install_auto.py`: Overlay wird an eine echte `dietpiEnv.txt` vom Orange Pi Zero angehängt, zweiter Lauf ändert nichts,
+  ohne `.dtbo` wird nichts eingetragen, `CONFIG_SOUNDCARD` wird gesetzt, eine gewählte `usb-dac` bleibt, Symlink bleibt,
+  Update trägt nach, Image-Katalog enthält das Overlay.
+- `tests/test_sound.py`: Ersatzkarte bei fehlendem „Codec“, HDMI nie, Hinweis ohne Soundkarte.
+- `builder/test/customize_test.dart`: fertiges Orange-Pi-Zero-Image enthält `analog-codec` und `CONFIG_SOUNDCARD=h3-analogue`.
+
 ## [1.6.0] – 2026-12-05
 
 ### 💾 Image-Builder: SD-Karte direkt aus der App schreiben – mit Prüfung

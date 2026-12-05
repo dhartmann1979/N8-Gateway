@@ -181,7 +181,7 @@ cfg_line() {   # cfg_line DATEI "schluessel=wert"  – setzt/ersetzt eine Zeile 
   local f="$1" kv="$2" k="${2%%=*}"
   if grep -Eq "^[#[:space:]]*${k}=" "$f"; then
     grep -qx "$kv" "$f" && return 1
-    sed -i -E "s|^[#[:space:]]*${k}=.*|${kv}|" "$f"
+    sed --follow-symlinks -i -E "s|^[#[:space:]]*${k}=.*|${kv}|" "$f"
   else echo "$kv" >> "$f"; fi
   return 0
 }
@@ -196,7 +196,7 @@ hw_rpi() {
   cfg_line "$cfg" "enable_uart=1" && REBOOT_NEEDED=1 || true
   if [[ -f $cmd ]] && grep -Eq 'console=(serial0|ttyAMA0|ttyS0),[0-9]+' "$cmd"; then
     cp -n "$cmd" "$cmd.n8g-orig" 2>/dev/null || true
-    sed -i -E 's/console=(serial0|ttyAMA0|ttyS0),[0-9]+ ?//' "$cmd"; REBOOT_NEEDED=1
+    sed --follow-symlinks -i -E 's/console=(serial0|ttyAMA0|ttyS0),[0-9]+ ?//' "$cmd"; REBOOT_NEEDED=1
     ok "Serielle Konsole von der UART genommen (dort hängt das SA818)"
   fi
   systemctl disable --now serial-getty@ttyS0.service serial-getty@ttyAMA0.service >/dev/null 2>&1 || true
@@ -223,18 +223,43 @@ hw_env_overlays() {   # hw_env_overlays PREFIX "overlay …" [param=wert …] �
   cp -n "$env" "$env.n8g-orig" 2>/dev/null || true
   cur=$(sed -n 's/^overlay_prefix=//p' "$env" | head -1)
   if [[ " $cur " != *" $prefix "* ]]; then
-    if grep -q '^overlay_prefix=' "$env"; then sed -i "s|^overlay_prefix=.*|overlay_prefix=${cur:+$cur }$prefix|" "$env"; else echo "overlay_prefix=$prefix" >> "$env"; fi
+    if grep -q '^overlay_prefix=' "$env"; then sed --follow-symlinks -i "s|^overlay_prefix=.*|overlay_prefix=${cur:+$cur }$prefix|" "$env"; else echo "overlay_prefix=$prefix" >> "$env"; fi
     REBOOT_NEEDED=1
   fi
   cur=$(sed -n 's/^overlays=//p' "$env" | head -1)
   for o in $overlays; do
     [[ " $cur " == *" $o "* ]] || { cur="${cur:+$cur }$o"; REBOOT_NEEDED=1; }
   done
-  if grep -q '^overlays=' "$env"; then sed -i "s|^overlays=.*|overlays=$cur|" "$env"; else echo "overlays=$cur" >> "$env"; fi
+  if grep -q '^overlays=' "$env"; then sed --follow-symlinks -i "s|^overlays=.*|overlays=$cur|" "$env"; else echo "overlays=$cur" >> "$env"; fi
   for kv in "$@"; do cfg_line "$env" "$kv" && REBOOT_NEEDED=1 || true; done
   grep -qx i2c-dev /etc/modules 2>/dev/null || echo i2c-dev >> /etc/modules
   modprobe i2c-dev 2>/dev/null || true
   HW_ENV=$env
+}
+# 🔊 Analoger Ton des H2+/H3/H5 (Codec: LINEOUT/MIC1 an der Stiftleiste bzw. Erweiterungsplatine). Im Device-Tree des
+# Orange Pi Zero und des NanoPi NEO ist der Codec aus – ohne das Overlay „analog-codec“ gibt es keine Soundkarte
+# (aplay -l: „keine Soundkarten gefunden“). Dann heißt die Karte „Codec“ (H3 Audio Codec) → plughw:CARD=Codec,DEV=0.
+# Ein Overlay, das es im Kernel nicht gibt, lässt U-Boot ALLE Overlays verwerfen – darum nur eintragen, wenn die
+# .dtbo-Datei da ist (bzw. beim H3, wo es sie im Armbian-/DietPi-Kernel immer gibt).
+hw_codec() {
+  local prefix=sun8i-h3 dir
+  [[ "$BOARD" == nanopi-neo2 ]] && prefix=sun50i-h5
+  dir=$(overlay_dir)
+  if [[ -n $dir && ! -e "$dir/$prefix-analog-codec.dtbo" ]] || [[ -z $dir && $prefix != sun8i-h3 ]]; then
+    info "Analoger Ton: Overlay $prefix-analog-codec gibt es in diesem Kernel nicht – übersprungen"
+    return 0
+  fi
+  local env=""; for f in /boot/dietpiEnv.txt /boot/armbianEnv.txt /boot/orangepiEnv.txt; do [[ -f $f ]] && { env=$f; break; }; done
+  if [[ -n $env ]] && sed -n 's/^overlays=//p' "$env" | grep -qw analog-codec; then return 0; fi
+  hw_env_overlays "$prefix" "analog-codec" || return 0
+  # wie dietpi-config → Audio-Optionen → Soundkarte „h3-analogue“: auch in dietpi.txt eintragen, damit DietPi-Werkzeuge
+  # den Ton nicht wieder abschalten. Eine andere, bewusst gewählte Soundkarte (z. B. usb-dac) bleibt unangetastet.
+  local cur_sc
+  if [[ -f /boot/dietpi.txt ]]; then
+    cur_sc=$(sed -n 's/^[[:blank:]]*CONFIG_SOUNDCARD=//p' /boot/dietpi.txt | head -1)
+    [[ -z $cur_sc || $cur_sc == none || $cur_sc == default ]] && cfg_line /boot/dietpi.txt "CONFIG_SOUNDCARD=h3-analogue" || true
+  fi
+  ok "Analoger Ton: Overlay analog-codec in $HW_ENV eingetragen (Soundkarte „Codec“, LINEOUT/MIC1) – wirkt nach dem Neustart"
 }
 hw_sunxi() {
   local overlays
@@ -248,6 +273,7 @@ hw_sunxi() {
     overlays="uart1 i2c0 spi-spidev"
     hw_env_overlays sun8i-h3 "$overlays" "param_spidev_spi_bus=1" || return 0
     ok "Orange Pi Zero: Overlays ${overlays} in $HW_ENV eingetragen (UART1 Pin 8/10, I2C0 Pin 3/5, SPI1 Pin 19/21/23/24)"
+    hw_codec
   fi
   return 0
 }
@@ -256,6 +282,7 @@ hw_nanopi() {   # NanoPi NEO (H3) / NEO2 (H5): UART1 Pin 8/10, I2C0 Pin 3/5, SPI
   [[ "$BOARD" == nanopi-neo2 ]] && prefix=sun50i-h5
   hw_env_overlays "$prefix" "uart1 i2c0 spi-spidev" "param_spidev_spi_bus=0" || return 0
   ok "NanoPi NEO${BOARD#nanopi-neo}: Overlays uart1 i2c0 spi-spidev in $HW_ENV eingetragen (UART1 Pin 8/10, I2C0 Pin 3/5, SPI0 Pin 19/21/23/24)"
+  hw_codec
   return 0
 }
 hw_rockpis() {   # ROCK Pi S (RK3308): SA818 an UART3 (Header 2, Pin 39/40), I2C1 Pin 3/5, SPI2 Pin 19/21/23/24 – Konsole bleibt UART0
@@ -771,6 +798,8 @@ PROG_BEFORE=""
 # ---------------------------------------------------------------- 3 Schnittstellen
 step 3 "Schnittstellen für Funkmodul und Display (UART, I2C, SPI)"
 if [[ "$MODE" == "update" ]]; then detect_board; ok "Platine: $BOARD_MODEL – Schnittstellen bleiben wie eingerichtet (neu: sudo $APP_DIR/install.sh --hw)"
+  # 1.6.1: Geräte bis 1.6.0 hatten kein analog-codec-Overlay → keine Soundkarte. Wird beim Update nachgetragen.
+  case "$BOARD" in opi-zero|nanopi-neo|nanopi-neo2) hw_codec ;; esac
 elif ask_yn "UART (SA818), I2C (OLED) und SPI (LCD) jetzt einschalten?" j; then setup_hw
 else detect_board; info "übersprungen – später: sudo $APP_DIR/install.sh --hw"; fi
 
@@ -980,7 +1009,7 @@ echo "    Hilfe:       sudo $APP_DIR/install.sh --diagnose"
 echo "    Doku:        https://github.com/dhartmann1979/N8-Gateway"
 if (( REBOOT_NEEDED )); then
   echo
-  warn "UART/I2C/SPI bzw. der WLAN-Treiber wurden eingerichtet – damit das wirkt, ist ein ${B}Neustart${R} nötig."
+  warn "UART/I2C/SPI, der analoge Ton bzw. der WLAN-Treiber wurden eingerichtet – damit das wirkt, ist ein ${B}Neustart${R} nötig."
   if (( AUTO )); then
     mkdir -p /var/lib/n8gateway; touch /var/lib/n8gateway/reboot.request   # Ersteinrichtung startet selbst neu, wenn DietPi fertig ist
   elif [[ "${N8G_UPDATE:-0}" != "1" ]] && ask_yn "Jetzt neu starten?" j; then reboot; fi

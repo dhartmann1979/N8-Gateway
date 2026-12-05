@@ -32,13 +32,17 @@
         "offset": 8192,
         "hold": "linux-u-boot-nanopineo-current"
       },
+      "dietpi_txt": {
+        "CONFIG_SOUNDCARD": "h3-analogue"
+      },
       "env": {
         "fdtfile": "sun8i-h2-plus-orangepi-zero.dtb",
         "overlay_prefix": "sun8i-h3",
         "overlays": [
           "uart1",
           "i2c0",
-          "spi-spidev"
+          "spi-spidev",
+          "analog-codec"
         ],
         "params": {
           "param_spidev_spi_bus": "1"
@@ -232,12 +236,16 @@
         }
       ],
       "config": "setup",
+      "dietpi_txt": {
+        "CONFIG_SOUNDCARD": "h3-analogue"
+      },
       "env": {
         "overlay_prefix": "sun8i-h3",
         "overlays": [
           "uart1",
           "i2c0",
-          "spi-spidev"
+          "spi-spidev",
+          "analog-codec"
         ],
         "params": {
           "param_spidev_spi_bus": "0"

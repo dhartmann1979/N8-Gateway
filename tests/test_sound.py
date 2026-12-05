@@ -22,7 +22,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from n8gateway.app import Gateway  # noqa: E402
 from n8gateway.db import Database  # noqa: E402
-from n8gateway.radio import mixer  # noqa: E402
+from n8gateway.radio import audio_io, mixer  # noqa: E402
 from n8gateway.radio.port import RadioPort  # noqa: E402
 from n8gateway.web import sound_api  # noqa: E402
 from n8gateway.web.server import create_app  # noqa: E402
@@ -468,3 +468,21 @@ def test_desk_frontend():
     assert js.count('id="sndHz"') == 0 and 'id="sndToneHz"' in js and 'id="sndPkHz"' in js   # früher doppelte ID
     for needle in (".strip {", ".fd-in::-webkit-slider-thumb", ".st-b.rec.on", ".st-b.mute.on", ".desk-bridge", ".clip-led.on"):
         assert needle in css, needle
+
+
+def test_fehlende_karte_wird_ersetzt_oder_erklaert():
+    # 1.6.1: Vorgabe plughw:CARD=Codec, aber der Codec fehlt bzw. die Karte heißt anders
+    cards = [{"index": 0, "card": "audiocodec", "driver": "audiocodec", "name": "audiocodec"},
+             {"index": 1, "card": "allwinnerhdmi", "driver": "allwinner-hdmi", "name": "allwinner,hdmi"}]
+    dev, hint = audio_io.resolve_dev("plughw:CARD=Codec,DEV=0", cards)
+    assert dev == "plughw:CARD=audiocodec,DEV=0" and "Codec" in hint and "audiocodec" in hint
+    # vorhandene Karte bleibt
+    cm = [{"index": 0, "card": "Device", "driver": "USB-Audio", "name": "USB PnP Sound Device"}]
+    assert audio_io.resolve_dev("plughw:CARD=Device,DEV=0", cm) == ("plughw:CARD=Device,DEV=0", "")
+    # einzige brauchbare Karte (CM108 statt Codec) wird genommen, HDMI nie
+    assert audio_io.resolve_dev("plughw:CARD=Codec,DEV=0", cm)[0] == "plughw:CARD=Device,DEV=0"
+    hd = [{"index": 0, "card": "vc4hdmi", "driver": "vc4-hdmi", "name": "vc4-hdmi"}]
+    assert audio_io.resolve_dev("plughw:CARD=Codec,DEV=0", hd) == ("plughw:CARD=Codec,DEV=0", "")
+    # gar keine Karte: klarer Hinweis auf das Overlay
+    assert "analog-codec" in audio_io.no_card_hint([], "opi-zero")
+    assert audio_io.no_card_hint(cm, "opi-zero") == ""

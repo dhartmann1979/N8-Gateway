@@ -97,6 +97,7 @@ class BuildSettings {
       });
     }
     if (staticIp) out['AUTO_SETUP_NET_STATIC_MASK'] = prefixToMask(prefix);
+    out.addAll(board.dietpiTxt);   // z. B. analoger Ton: CONFIG_SOUNDCARD=h3-analogue (wie dietpi-config)
     return out;
   }
 

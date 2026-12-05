@@ -105,7 +105,7 @@ Was im Image eingetragen wird:
 |---|---|
 | `dietpi.txt` | unbeaufsichtigte Einrichtung (`AUTO_SETUP_AUTOMATED=1`), Passwort, Gerätename, Sprache, Zeitzone, Tastatur, LAN/WLAN, DHCP oder feste IP, SSH-Server, Pakete `git ca-certificates curl avahi-daemon`, Umfrage aus |
 | `dietpi-wifi.txt` | WLAN-Name und -Passwort (nur wenn WLAN gewählt) |
-| `dietpiEnv.txt` (Allwinner, Rockchip) | Overlays für **UART, I2C und SPI**, ggf. Device Tree (`fdtfile`) |
+| `dietpiEnv.txt` (Allwinner, Rockchip) | Overlays für **UART, I2C und SPI**, beim Orange Pi Zero / NanoPi NEO auch **`analog-codec`** (analoger Ton, ab 1.6.1), ggf. Device Tree (`fdtfile`) |
 | `config.txt` / `cmdline.txt` (Raspberry Pi) | `enable_uart=1`, `dtparam=i2c_arm=on`, `dtparam=spi=on`; serielle Konsole aus `cmdline.txt` entfernt (dort hängt das SA818) |
 | `Automation_Custom_Script.sh` | Ersteinrichtung des N8 Gateways ([Abschnitt 6](#6-was-beim-ersten-start-passiert)) |
 
@@ -147,7 +147,7 @@ Beim **Orange Pi Zero** ist die Belegung des **VoltNode**-Aufsatzes
 | TXD | Pin 10 (PG7, UART1 RX) | `/dev/ttyS1` |
 | PTT | Pin 12 (PA7) | GPIO-Leitung 7, aktiv high |
 | SQ (Squelch) | Pin 26 (PA10) | GPIO-Leitung 10, aktiv high |
-| Ton | analoger Codec (Line-Out → MIC_IN, AF_OUT → MIC1) | `plughw:CARD=Codec,DEV=0` |
+| Ton | analoger Codec (Line-Out → MIC_IN, AF_OUT → MIC1), eingeschaltet per Overlay `analog-codec` + `CONFIG_SOUNDCARD=h3-analogue` | `plughw:CARD=Codec,DEV=0` |
 
 Mit eingeschalteter Vorbelegung startet das Gateway schon fertig eingestellt. Alles bleibt im Webinterface änderbar.
 

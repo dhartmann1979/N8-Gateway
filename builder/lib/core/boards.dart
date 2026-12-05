@@ -101,6 +101,7 @@ class Board {
     this.overlayPrefix,
     this.overlays = const [],
     this.envParams = const {},
+    this.dietpiTxt = const {},
     this.removeConsoles = const [],
     this.rpiConfig = const [],
     this.wifi = '',
@@ -121,6 +122,8 @@ class Board {
   final String? fdtfile, overlayPrefix, note;
   final List<String> overlays, removeConsoles, rpiConfig, presets;
   final Map<String, String> envParams;
+  /// Zusätzliche Zeilen für dietpi.txt nur für diese Platine (z. B. CONFIG_SOUNDCARD=h3-analogue)
+  final Map<String, String> dietpiTxt;
   final String family;
 
   /// an echter Hardware geprüft
@@ -186,6 +189,7 @@ class Board {
       overlayPrefix: env['overlay_prefix'],
       overlays: [...?(env['overlays'] as List?)?.cast<String>()],
       envParams: {...?(env['params'] as Map?)?.cast<String, String>()},
+      dietpiTxt: {...?(j['dietpi_txt'] as Map?)?.cast<String, String>()},
       removeConsoles: [...?(env['remove_consoles'] as List?)?.cast<String>()],
       rpiConfig: [...?(j['rpi_config'] as List?)?.cast<String>()],
       serialConsole: j['serial_console'] ?? 1,

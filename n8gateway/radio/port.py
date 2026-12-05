@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import time
 
 from ..audio.dsp import gain, level_dbfs, peak_dbfs
@@ -143,8 +144,15 @@ class RadioPort(Port):
             if sim:
                 self.audio = audio_io.NullAudio(loop, self._on_frame)
             else:
-                self.audio = audio_io.AlsaAudio(loop, self.c.get("audio_in", "default"), self.c.get("audio_out", "default"),
-                                                self._on_frame, int(self.c.get("audio_buffer_ms", 80)))
+                cards = await asyncio.to_thread(audio_io.proc_cards)
+                if os.path.exists("/proc/asound") and not cards:
+                    raise audio_io.AudioError(audio_io.no_card_hint(cards, self.c.get("board", "")))
+                din, hin = audio_io.resolve_dev(self.c.get("audio_in", "default"), cards)
+                dout, hout = audio_io.resolve_dev(self.c.get("audio_out", "default"), cards)
+                for h in dict.fromkeys(x for x in (hin, hout) if x):
+                    if not quiet:
+                        self.router.event("warn", f"Funk: {h}")
+                self.audio = audio_io.AlsaAudio(loop, din, dout, self._on_frame, int(self.c.get("audio_buffer_ms", 80)))
             self.audio.channel = self.c.get("capture_channel", "mix") if self.c.get("capture_channel") in audio_io.CHANNELS else "mix"
             if self.c.get("set_mixer", True):
                 done = await asyncio.to_thread(self.apply_mixer)
