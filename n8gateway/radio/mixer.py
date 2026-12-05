@@ -393,6 +393,20 @@ def apply_saved(card: str, saved: dict, simulate: bool = False) -> list[str]:
     return apply_values(open_mixer(card, simulate), [(cid, {k: v for k, v in vals.items() if k in FIELDS}) for cid, vals in state.items()])
 
 
+def ensure_capture(mixer, kind: str) -> list[str]:  # noqa: ANN001
+    """Mindestens eine Aufnahmequelle muss an sein. Beim Codec des H2+/H3 (sun4i-codec) bricht ``arecord`` sonst nach 2 s mit
+    „pcm_read: Eingabe-/Ausgabefehler“ ab – ohne aktive Quelle läuft der ADC nicht (1.7.5, Orange Pi Zero). Ist keine an,
+    wird der Aufnahme-Schalter für das Funkgerät eingeschaltet (Codec: Mic1, CM108: Mic)."""
+    ctls = mixer.controls()
+    if any(c.get("cswitch") for c in ctls):
+        return []
+    sw = capture_switch(ctls, kind)
+    if sw is None:
+        return []
+    mixer.set(sw["id"], {"cswitch": True}, sw)
+    return [f"{sw['name']} nimmt auf (keine Aufnahmequelle war an)"]
+
+
 def recommended(kind: str) -> list[tuple[str, dict]]:
     return [(cid, dict(v)) for cid, v in RECOMMENDED.get(kind, [])]
 

@@ -180,6 +180,45 @@ def test_port_applies_saved_mixer_on_start():
     assert c["Line Out,0"]["pswitch"] is True and c["Line Out,0"]["pvol"]["value"] == 31
 
 
+
+def test_codec_ohne_aufnahmequelle_wird_eingeschaltet(monkeypatch):
+    """1.7.5: Orange-Pi-Codec – alle Aufnahme-Schalter aus (Werkszustand) → arecord: pcm_read Ein-/Ausgabefehler nach 2 s.
+    Beim Start ohne gespeichertes Mischpult wird die Empfehlung gesetzt (Mic1 nimmt auf, Line Out an)."""
+    mixer.sim_reset()
+    monkeypatch.setattr(mixer, "open_mixer", lambda card, simulate=False: mixer.SimMixer(card))
+    monkeypatch.setattr(audio_io, "set_mixer", lambda *a: pytest.fail("einfache %-Pegel passen nicht zum Codec"))
+
+    class Router:
+        def event(self, lvl, txt):
+            pass
+    p = RadioPort.__new__(RadioPort)
+    p.section = {"simulate": False, "audio_in": "plughw:CARD=Codec,DEV=0", "audio_out": "plughw:CARD=Codec,DEV=0", "mixer_saved": {}}
+    p.router = Router()
+    assert not any(c["cswitch"] for c in mixer.SimMixer("Codec").controls())
+    done = p.apply_mixer()
+    c = {x["id"]: x for x in mixer.SimMixer("Codec").controls()}
+    assert c["Mic1,0"]["cswitch"] is True and c["Mic1,0"]["pswitch"] is False and c["Line Out,0"]["pswitch"] is True
+    assert any("Mic1" in d for d in done)
+
+
+def test_gespeichertes_mischpult_ohne_aufnahme_wird_repariert(monkeypatch):
+    """Gespeicherter Stand mit Mic1-Aufnahme aus → trotzdem eine Aufnahmequelle an, sonst läuft keine Aufnahme."""
+    mixer.sim_reset()
+    monkeypatch.setattr(mixer, "open_mixer", lambda card, simulate=False: mixer.SimMixer(card))
+
+    class Router:
+        def event(self, lvl, txt):
+            pass
+    p = RadioPort.__new__(RadioPort)
+    p.section = {"simulate": False, "audio_in": "plughw:CARD=Codec,DEV=0", "audio_out": "plughw:CARD=Codec,DEV=0",
+                 "mixer_saved": {"Codec": {"Mic1,0": {"cswitch": False}}}}
+    p.router = Router()
+    done = p.apply_mixer()
+    assert {x["id"]: x for x in mixer.SimMixer("Codec").controls()}["Mic1,0"]["cswitch"] is True
+    assert any("keine Aufnahmequelle" in d for d in done)
+    # schon an → nichts ändern
+    assert mixer.ensure_capture(mixer.SimMixer("Codec"), "h3codec") == []
+
 # ---------------------------------------------------------------- Einpegeln (Auswertung)
 def test_analyse():
     assert sound_api.analyse([-80.0] * 300, [-70.0] * 300, -20)["ok"] is False

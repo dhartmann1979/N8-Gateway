@@ -2,6 +2,29 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.7.5] – 2026-12-05
+
+### 🎙️ Orange-Pi-Codec: Aufnahmequelle wird eingeschaltet – die eigentliche Ursache des pcm_read-Fehlers
+
+**Das Problem**
+- Auch mit 48 kHz (1.7.1) brach die Aufnahme am Codec des Orange Pi Zero alle 10 s ab: „arecord: pcm_read:2272:
+  Lesefehler: Eingabe-/Ausgabefehler (plughw:CARD=Codec,DEV=0)“, die Statuszeile blieb bei „Funk Soundkarte fehlt“,
+  im FRN kam kein Ton an.
+- **Ursache:** Im Werkszustand ist beim Codec des H2+/H3 **keine Aufnahmequelle eingeschaltet** (Mic1, Mic2, Line In,
+  Mixer – alle „nocap“). Ohne aktive Quelle läuft der ADC nicht, und `arecord` meldet nach dem Zeitlimit einen
+  Ein-/Ausgabefehler. Das Gateway setzte beim Start nur die einfachen Pegel „Mic“/„Capture“ – die gibt es beim Codec
+  nicht, also wurde gar nichts eingeschaltet.
+
+**Was behoben ist**
+- Beim Start ohne gespeichertes Mischpult setzt das Gateway für den Codec jetzt die **Empfehlung** der Audio-Seite:
+  Mic1 nimmt auf (Ton vom Funkgerät an MIC1), Mic1-Mithören aus, Line Out und DAC an.
+- Zusätzlich vor jedem Öffnen: Ist auf der Aufnahmekarte **keine** Aufnahmequelle an (auch bei gespeichertem Mischpult),
+  wird der Aufnahme-Schalter für das Funkgerät eingeschaltet (Codec: Mic1, CM108: Mic) und im Ereignisprotokoll gemeldet.
+
+**Tests**
+- `tests/test_sound.py`: Codec im Werkszustand → Mic1 nimmt auf, Line Out an, keine CM108-Pegel; gespeicherter Stand
+  mit Mic1-Aufnahme aus → wird repariert; schon aktive Quelle → nichts geändert.
+
 ## [1.7.4] – 2026-12-05
 
 ### ⬆️ Update-Dialog meldet „zurückgenommen“ nur noch, wenn es wirklich so ist

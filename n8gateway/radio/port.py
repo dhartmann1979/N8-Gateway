@@ -215,8 +215,32 @@ class RadioPort(Port):
                 except mixer.MixerError as e:
                     self.router.event("warn", f"Soundkarte {card}: Mischpult nicht gesetzt – {e}")
             elif not sim:
-                done += audio_io.set_mixer(dev, cap, pb)
+                kind = mixer.card_kind(card, self._card_name(card))
+                if kind == "h3codec" and card not in seen:
+                    # Der Codec hat keine Regler „Mic“/„Capture“ – die einfachen %-Pegel greifen dort nicht. Empfehlung setzen
+                    # (Mic1 nimmt auf, LINEOUT an), sonst läuft keine Aufnahme (1.7.5).
+                    seen.add(card)
+                    try:
+                        done += [f"{card}: {t}" for t in mixer.apply_values(mixer.open_mixer(card), mixer.recommended(kind))]
+                    except mixer.MixerError as e:
+                        self.router.event("warn", f"Soundkarte {card}: Mischpult nicht gesetzt – {e}")
+                elif kind != "h3codec":
+                    done += audio_io.set_mixer(dev, cap, pb)
+        # Ohne aktive Aufnahmequelle liefert der Codec keine Daten (arecord: pcm_read Ein-/Ausgabefehler) – auch wenn die
+        # gespeicherte Einstellung alle Aufnahme-Schalter aus hat
+        card = audio_io.card_of(self.c.get("audio_in", ""))
+        if card and not sim:
+            try:
+                done += [f"{card}: {t}" for t in mixer.ensure_capture(mixer.open_mixer(card), mixer.card_kind(card, self._card_name(card)))]
+            except mixer.MixerError as e:
+                self.router.event("warn", f"Soundkarte {card}: Aufnahmequelle nicht geprüft – {e}")
         return done
+
+    def _card_name(self, card: str) -> str:
+        for c in getattr(self, "cards_seen", None) or []:
+            if c.get("card") == card or c.get("id") == card:
+                return str(c.get("name") or "")
+        return ""
 
     async def stop(self) -> None:
         self._cancel_timers()
