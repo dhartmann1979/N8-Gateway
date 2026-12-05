@@ -39,6 +39,18 @@ class System:
     async def sudo(self, *cmd: str, timeout: float = 120) -> tuple[int, str]:
         return await self._run("sudo", "-n", *cmd, timeout=timeout)
 
+    async def _run_in(self, *cmd: str, data: str = "", timeout: float = 60) -> tuple[int, str]:
+        """Wie _run, aber mit Eingabe auf stdin (Passwörter gehören nicht in die Befehlszeile – die sieht jeder in ps)."""
+        try:
+            p = await asyncio.create_subprocess_exec(*cmd, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+                                                     stderr=asyncio.subprocess.STDOUT)
+            out, _ = await asyncio.wait_for(p.communicate(data.encode()), timeout)
+            return p.returncode or 0, out.decode(errors="replace").strip()
+        except asyncio.TimeoutError:
+            return 124, "Zeitüberschreitung"
+        except OSError as e:
+            return 127, str(e)
+
     async def sudo_ok(self) -> bool:
         c = self.config()
         if not c.get("sudo") or not shutil.which("sudo"):
@@ -130,3 +142,25 @@ class System:
                 except json.JSONDecodeError:
                     break
         return {"ok": False, "message": (out[-400:] or f"Fehler {rc}")}
+
+    # ---- WLAN-Verwaltung über /opt/n8gateway/n8g-wifi.sh ------------------------------------------------------------
+    WIFI = os.environ.get("N8G_WIFI_HELPER", "/opt/n8gateway/n8g-wifi.sh")   # anderer Pfad nur zum Testen
+    WIFI_CMDS = ("status", "scan", "connect", "save", "forget", "priority", "ip", "country")
+
+    async def wifi(self, cmd: str, data: dict | None = None, timeout: float = 90) -> dict:
+        """Ruft den root-Helfer für das WLAN auf. Eingaben gehen als JSON über stdin, die Antwort ist eine Zeile JSON."""
+        if cmd not in self.WIFI_CMDS:
+            return {"ok": False, "message": "unbekannter Befehl"}
+        if not self.config().get("wifi"):
+            return {"ok": False, "missing": True,
+                    "message": "Die WLAN-Verwaltung ist noch nicht freigegeben – einmal sudo /opt/n8gateway/update.sh ausführen"}
+        rc, out = await self._run_in("sudo", "-n", self.WIFI, cmd, data=json.dumps(data or {}), timeout=timeout)
+        for line in reversed(out.splitlines()):
+            line = line.strip()
+            if line.startswith("{"):
+                try:
+                    return json.loads(line)
+                except json.JSONDecodeError:
+                    break
+        return {"ok": False, "message": ("sudo verweigert – auf der Konsole: sudo /opt/n8gateway/update.sh"
+                                         if "password" in out or "sudo:" in out else out[-400:] or f"Fehler {rc}")}

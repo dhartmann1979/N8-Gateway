@@ -9,6 +9,7 @@
  *   node tests/screenshots.js security                   → nur Benutzer, Sitzungen, Protokoll, Keep-Alive, Berechtigungen (docs/SICHERHEIT.md)
  *   N8G_DEMO_SA868S=1 N8G_DEMO_SMETER=95 python3 tests/demo_server.py &   → Modul meldet „SA868S_V1.0“, S-Meter zeigt S7
  *   node tests/screenshots.js sa868s                     → SA818-Seite mit SA868S-Zusatzfunktionen (lizenzfrei, AFU, Kanäle abhören)
+ *   node tests/screenshots.js wifi                       → nur die 📶 WLAN-Seite (Status, XR819, Suche, Verbinden, Rückfall, Englisch)
  *   node tests/screenshots.js display                    → nur die 🖥️ Display-Seiten (Hardware, Stil, Beispiele, Zeichen-LCD)
  *   (Beispielbilder aller Display-Vorlagen: python3 tools/display_examples.py)
  *
@@ -55,6 +56,41 @@ async function shot(ctx, file, url, png) {   // Display-Vorschau direkt als Bild
   page.on('pageerror', e => console.log('Seitenfehler:', e.message));
   await page.goto(BASE); await sleep(2500);
 
+  if (MODE === 'wifi') {
+    await login(page);
+    await page.click('button[data-tab=admin]'); await sleep(1200);
+    await admin(page, 'wifi', 'admin-wlan.png');
+    await page.click('#wfScan'); await sleep(2500);
+    await page.screenshot({ path: path.join(OUT, 'admin-wlan-suche.png'), fullPage: true });
+    const tbl = await page.$('#wfRoot .card table'); if (tbl) { const c = await tbl.evaluateHandle(e => e.closest('.card')); await c.asElement().screenshot({ path: path.join(OUT, 'admin-wlan-netze.png') }); }
+    const pr = await page.$('h2:has-text("WLAN-Profile")'); if (pr) { await pr.evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 20)); await sleep(300);
+      const b1 = await pr.boundingBox(), b2 = await (await page.$('#wfProf')).boundingBox();
+      await page.screenshot({ path: path.join(OUT, 'admin-wlan-profile.png'), clip: { x: b1.x - 8, y: b1.y - 8, width: 1110, height: b2.y - b1.y + 8 } }); }
+    await page.click('[data-edit="Werkstatt"]'); await sleep(600);
+    const pf = await page.$('#wfProf .wf-pick'); if (pf) await pf.screenshot({ path: path.join(OUT, 'admin-wlan-profil-bearbeiten.png') });
+    await page.click('#wpCancel');
+    await page.click('[data-pick="FRITZ!Box 7590 XY"]'); await sleep(600);
+    await page.fill('#wfPw', 'falsch123');
+    const pk = await page.$('.wf-pick'); if (pk) await pk.screenshot({ path: path.join(OUT, 'admin-wlan-verbinden.png') });
+    await page.click('#wfGo'); await sleep(3200);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: path.join(OUT, 'admin-wlan-pruefen.png'), clip: { x: 0, y: 0, width: 1440, height: 640 } });
+    await sleep(6500);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: path.join(OUT, 'admin-wlan-rueckfall.png'), clip: { x: 0, y: 0, width: 1440, height: 640 } });
+    const xr = await page.$('h2:has-text("XR819")'); if (xr) { await xr.evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 20)); await sleep(300);
+      const card = await xr.evaluateHandle(e => e.nextElementSibling); const b1 = await xr.boundingBox(), b2 = await card.asElement().boundingBox();
+      await page.screenshot({ path: path.join(OUT, 'admin-wlan-xr819.png'), clip: { x: b1.x - 8, y: b1.y - 8, width: b2.width + 16, height: b2.y + b2.height - b1.y + 16 } }); }
+    const ip = await page.$('h2:has-text("IP-Adresse im WLAN")'); if (ip) { await page.click('input[name=wfmode][value=static]'); await ip.evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 20)); await sleep(300);
+      const b1 = await ip.boundingBox(), b2 = await (await page.$('#wfCcSave')).boundingBox();
+      await page.screenshot({ path: path.join(OUT, 'admin-wlan-ip.png'), clip: { x: b1.x - 8, y: b1.y - 8, width: 1100, height: b2.y + b2.height - b1.y + 16 } }); }
+    await ctx.addCookies([{ name: 'n8_lang', value: 'en', url: BASE }]);
+    await page.reload(); await sleep(2500);
+    await page.evaluate(() => document.querySelectorAll('.n8-crash-ov').forEach(e => e.remove()));
+    await page.click('button[data-tab=admin]'); await sleep(1000);
+    await admin(page, 'wifi', 'en-admin-wlan.png', false);
+    await b.close(); return;
+  }
   if (MODE === 'audio') {
     await login(page);
     await page.click('button[data-tab=admin]'); await sleep(1200);

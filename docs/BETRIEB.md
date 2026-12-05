@@ -100,10 +100,10 @@ n8gateway ALL=(root) NOPASSWD: /opt/n8gateway/install.sh --fix-perms
 n8gateway ALL=(root) NOPASSWD: /opt/n8gateway/install.sh --check-perms --json
 ```
 
-Freigegeben werden: für die eigenen Dienste `n8gateway.service` und `n8gateway-update.path` Starten, Stoppen, Neustarten, Autostart an/aus, Update-Dienst und die bei der Installation erkannten alten Dienste (Start/Stopp/Neustart/Autostart), Berechtigungsprüfung (`--check-perms --json`) und -korrektur (`--fix-perms`), Domains & HTTPS (`n8g-certs.sh`) und – nur wenn bei der Installation bestätigt – `systemctl reboot`. Die Datei wird vor dem Einspielen mit `visudo` geprüft und bei jedem Update neu erzeugt. Alles andere (Shell, andere Dienste) ist verboten.
+Freigegeben werden: für die eigenen Dienste `n8gateway.service` und `n8gateway-update.path` Starten, Stoppen, Neustarten, Autostart an/aus, Update-Dienst und die bei der Installation erkannten alten Dienste (Start/Stopp/Neustart/Autostart), Berechtigungsprüfung (`--check-perms --json`) und -korrektur (`--fix-perms`), Domains & HTTPS (`n8g-certs.sh`), die WLAN-Verwaltung (`n8g-wifi.sh status|scan|connect|save|forget|priority|ip|country` – je ein fester Befehl, Eingaben als JSON über stdin) und – nur wenn bei der Installation bestätigt – `systemctl reboot`. Die Datei wird vor dem Einspielen mit `visudo` geprüft und bei jedem Update neu erzeugt. Alles andere (Shell, andere Dienste) ist verboten.
 
 **Sandbox des Dienstes:** `n8gateway.service` läuft mit `ProtectSystem=full` – `/etc` und `/usr` sind für den Dienst schreibgeschützt, und das
-erbt auch alles, was er per sudo startet. Die root-Helfer (`install.sh --fix-perms/--check-perms`, `n8g-certs.sh`) erkennen das
+erbt auch alles, was er per sudo startet. Die root-Helfer (`install.sh --fix-perms/--check-perms`, `n8g-certs.sh`, `n8g-wifi.sh`) erkennen das
 (`/etc` nicht beschreibbar) und starten sich als eigener kurzlebiger systemd-Dienst **außerhalb der Sandbox** neu
 (`systemd-run --wait --pipe --collect`); Ausgabe und Rückgabewert kommen ans Webinterface zurück. Der Schutz des Dienstes bleibt so an.
 
@@ -125,7 +125,7 @@ und zeigt das Ergebnis der zweiten Prüfung.
 | Bereich | Geprüft wird | Korrektur |
 |---|---|---|
 | 👤 Dienstbenutzer | `n8gateway` vorhanden, in den Gruppen `dialout audio gpio i2c spi plugdev`, ohne Login-Shell (nur Hinweis) | Gruppen anlegen/ergänzen |
-| 📦 Programm | alles unter `/opt/n8gateway` außer `data/` gehört `root:root`, nicht für Gruppe/andere beschreibbar; Ordner 755; `install.sh`, `update.sh`, `uninstall.sh`, `n8g-certs.sh` 755; venv ausführbar; keine lesbaren `*.key`/`*.pem`; kein `.cache` | Besitzer/Rechte setzen |
+| 📦 Programm | alles unter `/opt/n8gateway` außer `data/` gehört `root:root`, nicht für Gruppe/andere beschreibbar; Ordner 755; `install.sh`, `update.sh`, `uninstall.sh`, `n8g-certs.sh`, `n8g-wifi.sh` 755; venv ausführbar; keine lesbaren `*.key`/`*.pem`; kein `.cache` | Besitzer/Rechte setzen |
 | 💾 Daten | `data/` gehört `n8gateway`, 750; Datenbank 640; `.dbkey` 600; `update.log` 644 | Besitzer/Rechte setzen |
 | ⚙️ systemd | `n8gateway.service`, `-update.path`, `-update.service` vorhanden, `root:root` 644; Dienst läuft als `n8gateway`; „Update jetzt“ aktiv | fehlende Units einspielen, Rechte setzen, `n8gateway-update.path` aktivieren |
 | 🧬 Quellordner | Git-Quelle (daraus installiert `update.sh` als root) gehört root, nicht beschreibbar | Besitzer setzen |

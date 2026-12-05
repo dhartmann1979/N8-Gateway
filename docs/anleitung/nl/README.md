@@ -115,6 +115,12 @@ De pagina is een **mengpaneel**: schuif de faders, **REC** onder *Van de radio* 
 
 <p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
 
+## 12. Wifi instellen (vanaf 1.9.0)
+
+<p align="center"><img src="../../screenshots/en-admin-wlan.png" alt="Wifi" width="90%"></p>
+
+Onder **⚙️ Admin → 🌐 Netwerk, poorten en domeinen → 📶 Wifi** tik je op **🔍 Netwerken zoeken**, dan bij het netwerk op **📶 Verbinden** en voer je het wachtwoord in. **⭐ Wifi-profielen** beheert meerdere netwerken: toevoegen, bewerken, verwijderen, volgorde met ▲ ▼ en **Automatisch** per profiel. De gateway verbindt zelf met het bovenste profiel binnen bereik; **📶 Overschakelen** wisselt meteen. Lukt een verbinding niet, dan zet de gateway binnen ongeveer 1½ minuut de oude instelling terug – het LAN blijft altijd ongemoeid. Op de Orange Pi Zero toont de pagina ook het XR819-stuurprogramma en de bewaker.
+
 ---
 
 Alle instellingen in detail: [Handboek (Duits)](../../HANDBUCH.md) · Problemen: [Probleemoplossing (Duits)](../../FEHLERSUCHE.md)

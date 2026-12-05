@@ -115,6 +115,12 @@ La pagina è un **mixer**: muovi i fader, **REC** sotto *Dalla radio* deve accen
 
 <p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
 
+## 12. Configurare il Wi-Fi (dalla 1.9.0)
+
+<p align="center"><img src="../../screenshots/en-admin-wlan.png" alt="Wi-Fi" width="90%"></p>
+
+In **⚙️ Admin → 🌐 Rete, porte e domini → 📶 Wi-Fi** tocca **🔍 Cerca reti**, poi **📶 Connetti** sulla rete e inserisci la password. **⭐ Profili Wi-Fi** gestisce più reti: crea, modifica, elimina, ordine con ▲ ▼ e **Automatico** per profilo. Il gateway si connette da solo al primo profilo nel raggio; **📶 Passa a** cambia subito. Se una connessione non riesce, entro circa 1½ minuti torna l’impostazione precedente – la LAN non viene mai toccata. Sull’Orange Pi Zero la pagina mostra anche il driver XR819 e il watchdog.
+
 ---
 
 Tutte le impostazioni in dettaglio: [Manuale (tedesco)](../../HANDBUCH.md) · Problemi: [Risoluzione problemi (tedesco)](../../FEHLERSUCHE.md)

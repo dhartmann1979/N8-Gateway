@@ -714,6 +714,7 @@ const SCHEMA = {
   users: { title: '👥 Benutzer', custom: () => accessView('users') },
   sessions: { title: '🔑 Sitzungen', custom: () => accessView('sessions') },
   audit: { title: '📜 Protokoll', custom: () => accessView('audit') },
+  wifi: { title: '📶 WLAN', custom: renderWifi },
   ports: { title: '🔌 Ports', custom: renderPorts },
   domains: { title: '🔒 Domains & HTTPS', custom: renderDomains },
   system: { title: '🛠️ Gateway & Ereignisse', custom: renderSystem },
@@ -726,7 +727,7 @@ const SCHEMA = {
 };
 // Admin-Menü: derselbe Baum wie in allen N8-Systemen (N8 Kit) – Betrieb · Display · Benutzer & Zugang · Darstellung · Netz & Domains · System
 const ADMIN_GROUPS = [['betrieb', ['general', 'setup', 'routes', 'frn', 'radio', 'sa818', 'sound', 'vox', 'leds', 'audio']], ['display', ['disp-hw', 'disp-style', 'disp-gallery']], ['zugang', ['users', 'sessions', 'emergency', 'audit']], ['darstellung', ['appearance', 'legal']],
-  ['netz', ['ports', 'domains']], ['system', ['system', 'sys-dbcrypt', 'sys-update', 'sys-services', 'sys-perms', 'sys-keepalive', 'sys-crashes', 'backup']]];
+  ['netz', ['wifi', 'ports', 'domains']], ['system', ['system', 'sys-dbcrypt', 'sys-update', 'sys-services', 'sys-perms', 'sys-keepalive', 'sys-crashes', 'backup']]];
 const GROUP_LABELS = { display: '🖥️ Display' };
 const ADMIN_OLD = { update: 'sys-update' };
 // System → Update, Dienste, Berechtigungen & sudo, Keep-Alive: die N8-Kit-Ansichten, in allen N8-Systemen gleich
@@ -936,6 +937,221 @@ async function renderPorts() {
     } catch (err) { toast('⚠️ ' + err.message); }
     e.target.disabled = false;
   };
+}
+
+// ---------------------------------------------------------------- 📶 WLAN – suchen, verbinden, gespeicherte Netze, IP (root-Helfer n8g-wifi.sh)
+const WF = { scan: null, scanning: false, order: null, pick: null, prof: null, timer: null };
+const WF_SEC = { 'wpa2': 'WPA2', 'wpa2/wpa3': 'WPA2/WPA3', 'wpa3': 'WPA3', 'wpa': 'WPA', 'sae': 'WPA3', 'wep': 'WEP', 'enterprise': 'Enterprise', 'open': 'offen' };
+const WF_PHASE = { wartet: 'Startet', schreibe: 'Schreibe Einstellung', verbinde: 'Verbinde', 'prüfe': 'Prüfe Verbindung', 'zurück': 'Keine Verbindung – stelle alte Einstellung wieder her' };
+const WF_WHAT = { connect: 'Verbinden mit', save: 'Profil gespeichert:', ip: 'IP-Einstellung', forget: 'Netz löschen', priority: 'Reihenfolge der Netze', country: 'Ländercode' };
+const WF_WHY = { none: 'Kein Netz verbunden – Netz außer Reichweite oder Passwort falsch?', other: 'Das Gateway blieb im bisherigen Netz – Passwort falsch?', noip: 'Keine IP-Adresse bekommen' };
+const wfWhat = a => `<span>${esc(WF_WHAT[a.kind] || a.desc || '')}</span>${['connect', 'save'].includes(a.kind) && a.target ? ` <b>${esc(a.target)}</b>` : ''}`;
+function wfLast(l) {
+  const ip = (l.ipv4 || [])[0];
+  if (l.ok) return `${wfWhat(l)} · <span>übernommen</span>${l.ssid ? ` · <span>verbunden mit</span> <b>${esc(l.ssid)}</b>` : ''}${ip ? ` · IP <b>${esc(ip.split('/')[0])}</b>` : ''}`;
+  if (l.rolled_back && l.reason_code) return `${wfWhat(l)} · <b>${esc(WF_WHY[l.reason_code] || l.reason || '')}</b><br><span>Die alte Einstellung ist wiederhergestellt.</span>${l.back && l.ssid ? ` <span>Wieder verbunden mit</span> <b>${esc(l.ssid)}</b>` : ''}`;
+  return esc(l.message || '');
+}
+const WF_CC = ['DE', 'AT', 'CH', 'NL', 'BE', 'LU', 'FR', 'IT', 'ES', 'HU', 'SE', 'DK', 'PL', 'CZ', 'GB', 'US'];
+function wfBars(pct) {
+  const n = pct == null ? 0 : pct >= 75 ? 4 : pct >= 50 ? 3 : pct >= 25 ? 2 : 1;
+  return `<span class="wf-bars l${n}" title="${pct == null ? '' : pct + ' %'}"><i></i><i></i><i></i><i></i></span>`;
+}
+const wfSecBadge = s => `<span class="badge ${s === 'open' ? 'warn' : ['wep', 'enterprise'].includes(s) ? 'off' : ''}">${s === 'open' ? '🔓' : '🔒'} ${esc(WF_SEC[s] || s)}</span>`;
+async function renderWifi() {
+  clearTimeout(WF.timer);
+  const body = $('#adminBody');
+  if (!body.querySelector('#wfRoot')) body.innerHTML = '<div class="empty">Lade WLAN …</div>';
+  let d; try { d = await api('/api/admin/wifi'); } catch (e) { body.innerHTML = `<div class="empty">⚠️ ${esc(e.message)}</div>`; return; }
+  if (S.adminSec !== 'wifi') return;
+  WF.d = d;
+  if (!WF.order || !d.apply) WF.order = null;
+  const nets = d.networks || [], lan = (d.lan || []).filter(l => l.up && (l.ipv4 || []).length), x = d.xr819;
+  const ip0 = (d.ipv4 || [])[0] || '';
+  const running = d.apply;
+  const last = d.last && d.last.time && Date.now() / 1000 - d.last.time < 900 ? d.last : null;
+  const banners = [];
+  if (d.missing || d.ok === false) banners.push(`<div class="banner warn">⚠️ <span class="grow">${esc(d.message || 'WLAN-Status nicht lesbar')}</span></div>`);
+  if (running) banners.push(`<div class="banner"><span class="wf-spin"></span><span class="grow">${wfWhat(running)} · <span>${esc(WF_PHASE[running.phase] || running.phase || '')}</span> …<br><small>Kommt keine Verbindung, stellt das Gateway die alte Einstellung von selbst wieder her (bis etwa 1½ Minuten)</small></span></div>`);
+  else if (last) banners.push(`<div class="banner ${last.ok ? '' : 'warn'}">${last.ok ? '✅' : last.rolled_back ? '↩️' : '⚠️'} <span class="grow">${wfLast(last)}</span>
+      <button class="btn secondary" id="wfLastOk">OK</button></div>`);
+  if (d.ok !== false && !d.present) banners.push(`<div class="banner warn">📵 <span class="grow"><span>Keine WLAN-Schnittstelle gefunden.</span>${d.dietpi_disabled ? ' <span>WLAN ist in DietPi abgeschaltet – auf der Konsole</span> <code>dietpi-config</code> <span>→ Network Options: Adapters → WiFi einschalten und neu starten.</span>' : ''}${x && !x.driver_loaded ? ' <span>Der XR819-Treiber ist nicht geladen (siehe unten)</span>' : ''}</span></div>`);
+  if (d.rfkill) banners.push(`<div class="banner warn">📵 <span class="grow"><span>WLAN ist per rfkill gesperrt – auf der Konsole:</span> <code>sudo rfkill unblock wifi</code></span></div>`);
+  if (d.via_wlan) banners.push(`<div class="banner warn">📶 <span class="grow">Du bist gerade über dieses WLAN mit dem Gateway verbunden. Wechselt es das Netz oder die IP-Adresse, reißt die Verbindung zum Browser ab – danach unter der neuen Adresse öffnen (steht im Router). Klappt die Verbindung nicht, geht das Gateway von selbst zurück.</span></div>`);
+  const st = d.state === 'connected' ? '<span class="badge ok">verbunden</span>' : d.state === 'connecting' ? '<span class="badge warn">verbindet …</span>' : d.state === 'down' ? '<span class="badge off">keine Schnittstelle</span>' : '<span class="badge off">nicht verbunden</span>';
+  const kv = (k, v) => `<div class="wf-kv"><span>${k}</span><b>${v}</b></div>`;
+  const statusCard = `<div class="card wf-status">
+      <div class="wf-head">${wfBars(d.connected ? d.pct : null)}<div class="grow"><div class="wf-ssid">${d.ssid ? esc(d.ssid) : '<span style="color:var(--text-dim)">–</span>'}</div><div class="lh-name">${esc(d.iface || 'wlan0')} · ${d.backend === 'networkmanager' ? 'NetworkManager' : 'ifupdown + wpa_supplicant'}</div></div>${st}</div>
+      <div class="wf-grid">${kv('IP-Adresse', ip0 ? esc(ip0) + (d.ip && d.ip.mode === 'static' ? ' <span class="badge">fest</span>' : ' <span class="badge">DHCP</span>') : '–')}
+        ${kv('Signal', d.dbm != null ? `${esc(d.dbm)} dBm · ${esc(d.pct)} %` : '–')}
+        ${kv('Kanal', d.channel ? `${esc(d.channel)} · ${esc(d.band)}` : '–')}
+        ${kv('Router', d.uplink === d.iface && d.router ? esc(d.router) : '–')}
+        ${kv('Zugangspunkt', esc(d.bssid || '–'))}${kv('Übertragung', esc(d.rate || '–'))}${kv('MAC', esc(d.mac || '–'))}
+        ${kv('Ländercode', esc(d.country || '–'))}
+        ${kv('LAN', lan.length ? lan.map(l => `${esc(l.iface)} ${esc((l.ipv4[0] || '').split('/')[0])}`).join(', ') + ' <span class="badge ok">bleibt unberührt</span>' : '<span class="badge warn">kein LAN</span>')}
+        ${kv('Internet über', esc(d.uplink || '–'))}</div></div>`;
+  const xr = x ? `<h2 class="section-header">🧩 WLAN-Treiber XR819 (Orange Pi Zero)</h2>
+    <div class="card"><div class="wf-grid">
+      ${kv('Treiber', x.driver_origin === 'dkms' ? `<span class="badge ok">N8-DKMS</span> ${esc(x.driver_version || '')}` : x.driver_origin === 'kernel' ? `<span class="badge warn">aus dem Kernel</span> ${esc(x.driver_version || '')}` : '<span class="badge off">fehlt</span>')}
+      ${kv('Geladen', x.driver_loaded ? '<span class="badge ok">ja</span>' + (x.power_save ? ` · power_save=${esc(x.power_save)}` : '') : '<span class="badge off">nein</span>')}
+      ${kv('N8-Paket', esc(x.n8_package || '–'))}
+      ${kv('Firmware', x.firmware_missing ? `<span class="badge off"><span>fehlt</span>: ${esc(x.firmware_missing)}</span>` : '<span class="badge ok">vorhanden</span>')}
+      ${kv('WLAN-Wächter', x.watch ? '<span class="badge ok">aktiv (jede Minute)</span>' : '<span class="badge warn">aus</span>')}
+      ${kv('Schwere Treiberfehler', `<span class="badge ${x.fatal_errors ? 'warn' : 'ok'}">${esc(x.fatal_errors ?? 0)}</span> <span>seit dem Start</span>`)}
+      ${kv('Zuletzt neu geladen', esc(x.last_reload || '–'))}</div>
+      ${x.driver_origin !== 'dkms' ? '<p class="lh-name" style="padding:8px 4px 0"><span>Den gepflegten N8-Treiber mit Stabilitäts-Fixes baut (einige Minuten)</span> <code>sudo /opt/n8gateway/install.sh --wlan</code></p>' : ''}
+      ${(x.log || []).length ? `<pre class="wf-log">${esc(x.log.join('\n'))}</pre>` : ''}</div>` : '';
+  const order = WF.order || nets.map(n => n.ssid);
+  const byS = Object.fromEntries(nets.map(n => [n.ssid, n]));
+  const inRange = s => { const m = (WF.scan?.networks || []).find(x => x.ssid === s); return !WF.scan?.networks ? '' : m ? ` <span class="badge">in Reichweite · ${esc(m.pct)} %</span>` : ' <span class="badge dim">nicht in Reichweite</span>'; };
+  const savedRows = order.filter(s => byS[s]).map((s, i, a) => { const n = byS[s]; return `<tr><td class="num" style="width:34px">${i + 1}</td>
+      <td><b>${esc(s)}</b> ${n.current ? '<span class="badge ok">verbunden</span>' : ''}${n.hidden ? ' <span class="badge">versteckt</span>' : ''}${inRange(s)}</td>
+      <td>${wfSecBadge(n.security)}</td>
+      <td><label class="switch" title="Automatisch verbinden, wenn in Reichweite"><input type="checkbox" data-auto="${esc(s)}" ${n.disabled ? '' : 'checked'} ${running ? 'disabled' : ''}><span></span>Automatisch</label></td>
+      <td class="num"><button class="btn secondary" data-up="${i}" ${i === 0 || running ? 'disabled' : ''} title="nach oben">▲</button>
+        <button class="btn secondary" data-down="${i}" ${i === a.length - 1 || running ? 'disabled' : ''} title="nach unten">▼</button>
+        <button class="btn secondary" data-edit="${esc(s)}" ${running ? 'disabled' : ''}>✏️ Bearbeiten</button>
+        <button class="btn secondary" data-wfconn="${esc(s)}" ${running || n.current ? 'disabled' : ''} title="Jetzt zu diesem Profil umschalten">📶 Umschalten</button>
+        <button class="btn secondary" data-forget="${esc(s)}" ${running ? 'disabled' : ''}>🗑️ Löschen</button></td></tr>`; }).join('');
+  const sc = WF.scan;
+  const scanRows = sc && sc.networks ? sc.networks.map(n => `<tr class="${n.current ? 'wf-cur' : ''}"><td style="width:48px">${wfBars(n.pct)}</td>
+      <td><b>${esc(n.ssid)}</b> ${n.current ? '<span class="badge ok">verbunden</span>' : n.known ? '<span class="badge">gespeichert</span>' : ''}
+        <div class="lh-name">${n.dbm != null ? esc(n.dbm) + ' dBm · ' : ''}${n.aps > 1 ? esc(n.aps) + ' <span>Zugangspunkte</span> · ' : ''}${esc((n.bands || []).join(' + '))}</div></td>
+      <td>${n.channel ? `<span class="lh-name">Kanal</span> ${esc(n.channel)}` : ''}</td><td>${wfSecBadge(n.security)}</td>
+      <td class="num">${n.supported ? `<button class="btn ${n.current ? 'secondary' : ''}" data-pick="${esc(n.ssid)}" ${running ? 'disabled' : ''}>${n.current ? '🔑 Passwort ändern' : '📶 Verbinden'}</button>` : '<span class="lh-name">nicht unterstützt</span>'}</td></tr>`).join('') : '';
+  const ip = d.ip || { mode: 'dhcp' };
+  body.innerHTML = `<div id="wfRoot"><h2 class="section-header">📶 WLAN</h2>
+    <p style="padding:0 4px;color:var(--text-dim);font-size:13px">Netze in Reichweite suchen, mit Passwort verbinden, gespeicherte Netze ordnen und die IP-Adresse festlegen. Jede Änderung wird geprüft: Kommt die Verbindung nicht, stellt das Gateway die alte Einstellung von selbst wieder her. Das LAN bleibt dabei unberührt.</p>
+    ${banners.join('')}${statusCard}${xr}
+    <h2 class="section-header">🔍 Netze in Reichweite ${sc && sc.networks ? `<span class="badge">${esc(sc.networks.length)}</span>` : ''}</h2>
+    <div class="form-actions" style="justify-content:flex-start"><button class="btn" id="wfScan" ${!d.present || running || WF.scanning ? 'disabled' : ''}>${WF.scanning ? '<span class="wf-spin"></span> Suche läuft …' : '🔍 Netze suchen'}</button>
+      <button class="btn secondary" id="wfHidden" ${!d.present || running ? 'disabled' : ''}>➕ Verstecktes Netz</button>
+      ${sc && sc.time ? `<span class="lh-name"><span>gesucht</span> ${esc(new Date(sc.time * 1000).toLocaleTimeString())}${sc.hidden ? ` · ${esc(sc.hidden)} <span>versteckte Netze ohne Namen</span>` : ''}</span>` : ''}</div>
+    ${sc && sc.ok === false ? `<div class="banner warn">⚠️ <span class="grow">${esc(sc.message || '')}</span></div>` : ''}
+    ${scanRows ? `<div class="card"><table class="tbl"><thead><tr><th></th><th>Netz</th><th>Kanal</th><th>Sicherheit</th><th></th></tr></thead><tbody>${scanRows}</tbody></table></div>` : sc && sc.ok ? '<div class="card"><div class="empty">Keine Netze gefunden.</div></div>' : ''}
+    <div id="wfPick"></div>
+    <h2 class="section-header">⭐ WLAN-Profile <span class="badge">${esc(nets.length)}</span></h2>
+    <p style="padding:0 4px;color:var(--text-dim);font-size:13px">Das Gateway verbindet sich von selbst mit dem obersten Profil, das in Reichweite ist und auf „Automatisch“ steht – fällt ein Netz weg, nimmt es das nächste. Mit ▲ ▼ die Reihenfolge ändern, mit „Umschalten“ sofort wechseln (das Profil rückt dabei nach oben)</p>
+    <div class="form-actions" style="justify-content:flex-start"><button class="btn" id="wfNewProf" ${running ? 'disabled' : ''}>➕ Profil anlegen</button></div>
+    <div class="card">${savedRows ? `<table class="tbl"><thead><tr><th>#</th><th>Profil</th><th>Sicherheit</th><th>Verbinden</th><th></th></tr></thead><tbody>${savedRows}</tbody></table>` : '<div class="empty">Noch kein Profil gespeichert.</div>'}</div>
+    <div id="wfProf"></div>
+    ${WF.order ? '<div class="form-actions" style="justify-content:flex-start"><button class="btn" id="wfOrderSave">💾 Reihenfolge speichern</button><button class="btn secondary" id="wfOrderUndo">Verwerfen</button></div>' : ''}
+    <h2 class="section-header">🌐 IP-Adresse im WLAN</h2>
+    <div class="form"><div class="field wide"><div class="seg" id="wfMode"><label><input type="radio" name="wfmode" value="dhcp" ${ip.mode !== 'static' ? 'checked' : ''}> Automatisch (DHCP)</label>
+        <label><input type="radio" name="wfmode" value="static" ${ip.mode === 'static' ? 'checked' : ''}> Feste IP-Adresse</label></div></div>
+      <div class="field wf-st"><label>IP-Adresse</label><input type="text" id="wfAddr" value="${esc(ip.address || (ip0 ? ip0.split('/')[0] : ''))}" placeholder="192.168.1.50"></div>
+      <div class="field wf-st"><label>Präfix</label><input type="number" id="wfPrefix" min="8" max="30" value="${esc(ip.prefix || (ip0 ? ip0.split('/')[1] : 24))}"><small>24 = 255.255.255.0</small></div>
+      <div class="field wf-st"><label>Gateway (Router)</label><input type="text" id="wfGw" value="${esc(ip.gateway || (d.uplink === d.iface ? d.router || '' : ''))}" placeholder="192.168.1.1"></div>
+      <div class="field wf-st"><label>DNS-Server</label><input type="text" id="wfDns" value="${esc((ip.dns || []).join(' '))}" placeholder="192.168.1.1 9.9.9.9"><small>bis zu drei, mit Leerzeichen getrennt</small></div></div>
+    <div class="form-actions" style="justify-content:flex-start"><button class="btn" id="wfIpSave" ${running || !d.present ? 'disabled' : ''}>💾 IP-Einstellung übernehmen</button></div>
+    <h2 class="section-header">🗺️ Land</h2>
+    <div class="form"><div class="field"><label>Ländercode</label><select id="wfCc">${[...new Set([d.country || 'DE', ...WF_CC])].filter(Boolean).map(c => `<option ${c === (d.country || 'DE') ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+      <small>Bestimmt die erlaubten Kanäle und Sendeleistung (DE: Kanal 1–13)</small></div></div>
+    <div class="form-actions" style="justify-content:flex-start"><button class="btn secondary" id="wfCcSave" ${running ? 'disabled' : ''}>💾 Ländercode speichern</button></div>
+    ${d.config_file ? `<p class="lh-name" style="padding:4px"><span>Einstellungen:</span> <code>${esc(d.config_file)}</code> · <span>Sicherung und Protokoll:</span> <code>/var/lib/n8gateway/wifi/</code></p>` : ''}</div>`;
+  if (WF.pick) wfPickForm();
+  if (WF.prof) wfProfForm();
+  $('#wfNewProf').onclick = () => { WF.prof = { new: true, ssid: '', security: 'wpa', hidden: false, auto: true }; wfProfForm(true); };
+  $$('[data-edit]').forEach(b => b.onclick = () => { const n = byS[b.dataset.edit]; WF.prof = { ssid: n.ssid, old: n.ssid, security: n.security, hidden: n.hidden, auto: !n.disabled, current: n.current }; wfProfForm(true); });
+  $$('[data-auto]').forEach(c => c.onchange = () => { const n = byS[c.dataset.auto];
+    if (!c.checked && n.current && !confirm(`„${n.ssid}“ ist gerade verbunden. Ohne „Automatisch“ trennt das Gateway und wechselt zum nächsten Profil. Weiter?`)) { c.checked = true; return; }
+    wfAct('/api/admin/wifi/save', { ssid: n.ssid, old_ssid: n.ssid, password: '', security: n.security, hidden: n.hidden, auto: c.checked }); });
+  const stMode = () => { const st = $('input[name=wfmode]:checked')?.value === 'static'; $$('.wf-st').forEach(f => f.style.display = st ? '' : 'none'); };
+  $$('input[name=wfmode]').forEach(r => r.onchange = stMode); stMode();
+  if ($('#wfLastOk')) $('#wfLastOk').onclick = e => { e.target.closest('.banner').remove(); };
+  $('#wfScan').onclick = wfScan;
+  $('#wfHidden').onclick = () => { WF.pick = { ssid: '', security: 'wpa', hidden: true, manual: true }; wfPickForm(true); };
+  $$('[data-pick]').forEach(b => b.onclick = () => { const n = (WF.scan?.networks || []).find(x => x.ssid === b.dataset.pick); WF.pick = { ssid: n.ssid, security: n.security, known: n.known, current: n.current }; wfPickForm(true); });
+  $$('[data-wfconn]').forEach(b => b.onclick = () => { const n = byS[b.dataset.wfconn]; wfConnect({ ssid: n.ssid, password: '', security: n.security, hidden: n.hidden }); });
+  $$('[data-forget]').forEach(b => b.onclick = async () => {
+    const s = b.dataset.forget;
+    if (!confirm(`„${s}“ löschen? Das gespeicherte Passwort ist danach weg.`)) return;
+    wfAct('/api/admin/wifi/forget', { ssid: s });
+  });
+  const move = (i, dlt) => { const o = [...order]; const j = i + dlt; [o[i], o[j]] = [o[j], o[i]]; WF.order = o; renderWifi(); };
+  $$('[data-up]').forEach(b => b.onclick = () => move(+b.dataset.up, -1));
+  $$('[data-down]').forEach(b => b.onclick = () => move(+b.dataset.down, 1));
+  if ($('#wfOrderSave')) $('#wfOrderSave').onclick = () => { const o = WF.order; WF.order = null; wfAct('/api/admin/wifi/priority', { order: o }); };
+  if ($('#wfOrderUndo')) $('#wfOrderUndo').onclick = () => { WF.order = null; renderWifi(); };
+  $('#wfIpSave').onclick = () => {
+    const mode = $('input[name=wfmode]:checked').value;
+    const b = mode === 'dhcp' ? { mode } : { mode, address: $('#wfAddr').value.trim(), prefix: Number($('#wfPrefix').value), gateway: $('#wfGw').value.trim(), dns: $('#wfDns').value.trim() };
+    if (d.via_wlan && !confirm('Du bist über dieses WLAN verbunden. Ändert sich die IP-Adresse, ist das Webinterface danach unter der neuen Adresse erreichbar. Weiter?')) return;
+    wfAct('/api/admin/wifi/ip', b);
+  };
+  $('#wfCcSave').onclick = () => wfAct('/api/admin/wifi/country', { country: $('#wfCc').value });
+  if (running) WF.timer = setTimeout(() => { if (S.adminSec === 'wifi' && !$('#tab-admin')?.classList.contains('hidden')) renderWifi(); }, 2500);
+}
+function wfProfForm(scroll) {
+  const p = WF.prof, el = $('#wfProf'); if (!el || !p) return;
+  const sec = ['wpa2', 'wpa2/wpa3', 'wpa'].includes(p.security) ? 'wpa' : p.security === 'wpa3' ? 'sae' : p.security;
+  el.innerHTML = `<div class="card wf-pick"><h3 style="margin:0 0 8px">${p.new ? '➕ <span>Neues WLAN-Profil</span>' : `✏️ <span>Profil bearbeiten</span> <b>${esc(p.old)}</b>`}</h3>
+    <div class="form"><div class="field"><label>Netzname (SSID)</label><input type="text" id="wpSsid" maxlength="32" autocomplete="off" value="${esc(p.ssid)}"></div>
+      <div class="field"><label>Sicherheit</label><select id="wpSec"><option value="wpa" ${sec === 'wpa' ? 'selected' : ''}>WPA2 / WPA (Passwort)</option><option value="sae" ${sec === 'sae' ? 'selected' : ''}>WPA3 (SAE)</option><option value="open" ${sec === 'open' ? 'selected' : ''}>offen (ohne Passwort)</option></select></div>
+      <div class="field wp-pw"><label>Passwort</label><div class="wf-pwrow"><input type="password" id="wpPw" maxlength="64" autocomplete="new-password" placeholder="${p.new ? '8–63 Zeichen' : 'leer lassen = gespeichertes Passwort'}"><button class="btn secondary" type="button" id="wpEye" title="Passwort zeigen">👁️</button></div></div>
+      <div class="field"><label class="switch"><input type="checkbox" id="wpHid" ${p.hidden ? 'checked' : ''}><span></span>Netz ist versteckt</label>
+        <label class="switch"><input type="checkbox" id="wpAuto" ${p.auto ? 'checked' : ''}><span></span>Automatisch verbinden, wenn in Reichweite</label></div></div>
+    <div class="form-actions" style="justify-content:flex-start"><button class="btn" id="wpSave">💾 Speichern</button><button class="btn secondary" id="wpSaveGo">📶 Speichern &amp; umschalten</button><button class="btn secondary" id="wpCancel">Abbrechen</button></div>
+    <p class="lh-name" style="padding:0 4px;white-space:normal">Speichern legt das Profil nur ab – das Gateway bleibt im aktuellen Netz (neue Profile kommen ans Ende der Liste). Betrifft die Änderung das gerade verbundene Netz, wird neu verbunden und geprüft; klappt es nicht, gilt wieder die alte Einstellung.</p></div>`;
+  const ps = () => { $('.wp-pw').style.display = $('#wpSec').value === 'open' ? 'none' : ''; }; $('#wpSec').onchange = ps; ps();
+  $('#wpEye').onclick = () => { const i = $('#wpPw'); i.type = i.type === 'password' ? 'text' : 'password'; };
+  $('#wpCancel').onclick = () => { WF.prof = null; el.innerHTML = ''; };
+  const body = () => {
+    const b = { ssid: $('#wpSsid').value, password: $('#wpPw').value, security: $('#wpSec').value, hidden: $('#wpHid').checked, auto: $('#wpAuto').checked };
+    if (!p.new) b.old_ssid = p.old;
+    if (!b.ssid) { $('#wpSsid').focus(); return null; }
+    const needPw = b.security !== 'open' && (p.new || b.ssid !== p.old || b.security !== sec);
+    if ((needPw || b.password) && (b.password.length < 8 || b.password.length > 64) && b.security !== 'open') { toast('⚠️ Passwort: 8–63 Zeichen'); $('#wpPw').focus(); return null; }
+    return b;
+  };
+  $('#wpSave').onclick = () => { const b = body(); if (!b) return; WF.prof = null; wfAct('/api/admin/wifi/save', b); };
+  $('#wpSaveGo').onclick = async () => { const b = body(); if (!b) return; WF.prof = null;
+    try { const r = await api('/api/admin/wifi/save', { method: 'POST', body: b }); if (!r.ok) { toast('⚠️ ' + (r.message || '')); renderWifi(); return; } } catch (e) { toast('⚠️ ' + e.message); return; }
+    await wfWaitIdle(); wfConnect({ ssid: b.ssid, password: '', security: b.security, hidden: b.hidden }); };
+  if (scroll) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  $(p.new ? '#wpSsid' : '#wpPw')?.focus();
+}
+async function wfWaitIdle() { for (let i = 0; i < 60; i++) { try { const d = await api('/api/admin/wifi'); if (!d.apply) return; } catch (e) { return; } await new Promise(r => setTimeout(r, 1500)); } }
+function wfPickForm(scroll) {
+  const p = WF.pick, el = $('#wfPick'); if (!el || !p) return;
+  const sec = ['wpa2', 'wpa2/wpa3', 'wpa'].includes(p.security) ? 'wpa' : p.security === 'wpa3' ? 'sae' : p.security;
+  el.innerHTML = `<div class="card wf-pick"><h3 style="margin:0 0 8px">📶 <span>${p.manual ? 'Verstecktes Netz verbinden' : 'Verbinden mit'}</span> ${p.manual ? '' : `<b>${esc(p.ssid)}</b>`}</h3>
+    <div class="form">${p.manual ? '<div class="field"><label>Netzname (SSID)</label><input type="text" id="wfSsid" maxlength="32" autocomplete="off"></div>' : ''}
+      <div class="field"><label>Sicherheit</label><select id="wfSec" ${p.manual ? '' : 'disabled'}><option value="wpa" ${sec === 'wpa' ? 'selected' : ''}>WPA2 / WPA (Passwort)</option><option value="sae" ${sec === 'sae' ? 'selected' : ''}>WPA3 (SAE)</option><option value="open" ${sec === 'open' ? 'selected' : ''}>offen (ohne Passwort)</option></select></div>
+      <div class="field wf-pw"><label>Passwort</label><div class="wf-pwrow"><input type="password" id="wfPw" maxlength="64" autocomplete="new-password" placeholder="${p.known ? 'leer lassen = gespeichertes Passwort' : '8–63 Zeichen'}"><button class="btn secondary" type="button" id="wfEye" title="Passwort zeigen">👁️</button></div></div>
+      ${p.manual ? '' : '<div class="field"><label>&nbsp;</label><label class="switch"><input type="checkbox" id="wfHid"><span></span>Netz ist versteckt</label></div>'}</div>
+    <div class="form-actions" style="justify-content:flex-start"><button class="btn" id="wfGo">📶 Verbinden</button><button class="btn secondary" id="wfCancel">Abbrechen</button></div>
+    <p class="lh-name" style="padding:0 4px;white-space:normal">Das Netz wird gespeichert, ganz nach oben gesetzt und sofort verbunden. Klappt es nicht (z. B. falsches Passwort), gilt nach spätestens etwa 1½ Minuten wieder die alte Einstellung.</p></div>`;
+  const ps = () => { const o = $('#wfSec').value === 'open'; $('.wf-pw').style.display = o ? 'none' : ''; }; $('#wfSec').onchange = ps; ps();
+  $('#wfEye').onclick = () => { const i = $('#wfPw'); i.type = i.type === 'password' ? 'text' : 'password'; };
+  $('#wfCancel').onclick = () => { WF.pick = null; el.innerHTML = ''; };
+  $('#wfGo').onclick = () => {
+    const ssid = p.manual ? $('#wfSsid').value : p.ssid, security = $('#wfSec').value, password = $('#wfPw').value;
+    if (!ssid) { $('#wfSsid').focus(); return; }
+    if (security !== 'open' && !p.known && (password.length < 8 || password.length > 64)) { toast('⚠️ Passwort: 8–63 Zeichen'); $('#wfPw').focus(); return; }
+    wfConnect({ ssid, password, security, hidden: p.manual || !!$('#wfHid')?.checked });
+  };
+  if (scroll) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  (p.manual ? $('#wfSsid') : $('#wfPw'))?.focus();
+}
+async function wfScan() {
+  WF.scanning = true; renderWifi();
+  try { WF.scan = await api('/api/admin/wifi/scan', { method: 'POST' }); } catch (e) { WF.scan = { ok: false, message: e.message }; }
+  WF.scanning = false; if (S.adminSec === 'wifi') renderWifi();
+}
+function wfConnect(b) {
+  if (WF.d?.via_wlan && !WF.d?.networks?.find(n => n.ssid === b.ssid)?.current
+      && !confirm(`Du bist über dieses WLAN verbunden. Wechselt das Gateway zu „${b.ssid}“, reißt die Verbindung zum Browser ab – danach unter der neuen Adresse öffnen. Klappt es nicht, geht das Gateway von selbst zurück. Weiter?`)) return;
+  WF.pick = null; wfAct('/api/admin/wifi/connect', b);
+}
+async function wfAct(url, b) {
+  try {
+    const r = await api(url, { method: 'POST', body: b });
+    toast(r.ok ? (r.started ? '⏳ Wird angewandt – die Verbindung wird geprüft' : '✅ Übernommen') : '⚠️ ' + (r.message || ''));
+  } catch (e) {
+    toast(WF.d?.via_wlan && /fetch|network/i.test(e.message) ? '📶 Verbindung zum Gateway unterbrochen – es wechselt gerade das Netz' : '⚠️ ' + e.message);
+  }
+  renderWifi();
 }
 
 // ---------------------------------------------------------------- Domains & HTTPS (Let's Encrypt)

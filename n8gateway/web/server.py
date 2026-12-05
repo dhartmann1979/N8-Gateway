@@ -701,6 +701,90 @@ def create_app(bridge) -> FastAPI:  # noqa: ANN001, C901
         bridge.router.event("info" if r.get("ok") else "warn", f"Domain {domain} entfernt ({user}): {r.get('message', '')[:160]}")
         return r
 
+    # ---- 📶 WLAN: suchen, verbinden, gespeicherte Netze, IP – root-Helfer n8g-wifi.sh (mit Rückfall, LAN bleibt unberührt)
+    from .. import wifi as wifimod
+
+    def _via_wlan(request: Request, st: dict) -> bool:
+        """Kommt diese Anfrage über das WLAN? Dann reißt ein Wechsel des Netzes die Verbindung zum Browser ab."""
+        import ipaddress
+        try:
+            ip = ipaddress.ip_address(_client_ip(request))
+            return any(ip in ipaddress.ip_interface(a).network for a in st.get("ipv4") or [])
+        except ValueError:
+            return False
+
+    @app.get("/api/admin/wifi")
+    async def wifi_get(request: Request, _: str = Depends(require_admin)) -> dict:
+        st = await bridge.system.wifi("status", timeout=40)
+        st["via_wlan"] = _via_wlan(request, st)
+        return st
+
+    @app.post("/api/admin/wifi/scan")
+    async def wifi_scan(_: str = Depends(require_admin)) -> dict:
+        return await bridge.system.wifi("scan", timeout=90)
+
+    def _wifi_done(user: str, what: str, r: dict) -> dict:
+        bridge.router.event("info" if r.get("ok") else "warn", f"WLAN: {what} ({user}): {str(r.get('message', ''))[:160]}")
+        return r
+
+    @app.post("/api/admin/wifi/connect")
+    async def wifi_connect(data: dict = Body(...), user: str = Depends(require_admin)) -> dict:
+        ssid, pw = data.get("ssid"), data.get("password") or ""
+        sec = str(data.get("security") or "wpa")
+        sec = {"wpa2": "wpa", "wpa2/wpa3": "wpa", "wpa3": "sae"}.get(sec, sec)
+        if not wifimod.valid_ssid(ssid):
+            raise HTTPException(400, "Ungültiger Netzname (1–32 Byte)")
+        if sec not in wifimod.SECURITIES:
+            raise HTTPException(400, "Diese Verschlüsselung wird nicht unterstützt (WEP/Enterprise)")
+        if pw and not wifimod.valid_password(pw, sec):
+            raise HTTPException(400, "Passwort: 8–63 Zeichen (Buchstaben, Ziffern, Satzzeichen)")
+        r = await bridge.system.wifi("connect", {"ssid": ssid, "password": pw, "security": sec, "hidden": bool(data.get("hidden"))})
+        return _wifi_done(user, f"verbinden mit {ssid}", r)
+
+    @app.post("/api/admin/wifi/save")
+    async def wifi_save(data: dict = Body(...), user: str = Depends(require_admin)) -> dict:
+        ssid, old, pw = data.get("ssid"), data.get("old_ssid") or "", data.get("password") or ""
+        sec = str(data.get("security") or "wpa")
+        sec = {"wpa2": "wpa", "wpa2/wpa3": "wpa", "wpa3": "sae"}.get(sec, sec)
+        if not wifimod.valid_ssid(ssid) or (old and not wifimod.valid_ssid(old)):
+            raise HTTPException(400, "Ungültiger Netzname (1–32 Byte)")
+        if sec not in wifimod.SECURITIES:
+            raise HTTPException(400, "Diese Verschlüsselung wird nicht unterstützt (WEP/Enterprise)")
+        if pw and not wifimod.valid_password(pw, sec):
+            raise HTTPException(400, "Passwort: 8–63 Zeichen (Buchstaben, Ziffern, Satzzeichen)")
+        body = {"ssid": ssid, "password": pw, "security": sec, "hidden": bool(data.get("hidden")), "auto": data.get("auto", True) is not False}
+        if old:
+            body["old_ssid"] = old
+        return _wifi_done(user, f"Profil {ssid} speichern", await bridge.system.wifi("save", body))
+
+    @app.post("/api/admin/wifi/forget")
+    async def wifi_forget(data: dict = Body(...), user: str = Depends(require_admin)) -> dict:
+        ssid = data.get("ssid")
+        if not wifimod.valid_ssid(ssid):
+            raise HTTPException(400, "Ungültiger Netzname")
+        return _wifi_done(user, f"{ssid} löschen", await bridge.system.wifi("forget", {"ssid": ssid}))
+
+    @app.post("/api/admin/wifi/priority")
+    async def wifi_priority(data: dict = Body(...), user: str = Depends(require_admin)) -> dict:
+        order = data.get("order")
+        if not isinstance(order, list) or len(order) > 64 or not all(wifimod.valid_ssid(x) for x in order):
+            raise HTTPException(400, "Ungültige Reihenfolge")
+        return _wifi_done(user, "Reihenfolge", await bridge.system.wifi("priority", {"order": order}))
+
+    @app.post("/api/admin/wifi/ip")
+    async def wifi_ip(data: dict = Body(...), user: str = Depends(require_admin)) -> dict:
+        ip, err = wifimod.check_ip_config(data)
+        if ip is None:
+            raise HTTPException(400, err)
+        return _wifi_done(user, "IP-Adresse", await bridge.system.wifi("ip", ip))
+
+    @app.post("/api/admin/wifi/country")
+    async def wifi_country(data: dict = Body(...), user: str = Depends(require_admin)) -> dict:
+        cc = str(data.get("country") or "").upper()
+        if not wifimod.COUNTRY_RE.match(cc):
+            raise HTTPException(400, "Ländercode bitte mit zwei Buchstaben (z. B. DE)")
+        return _wifi_done(user, f"Ländercode {cc}", await bridge.system.wifi("country", {"country": cc}))
+
     # ---- 🔌 Ports: alle Ports an einer Stelle (wie „HTTPS & web“ bei HBlink4)
     PORT_KEYS = {  # Abschnitt.Schlüssel -> (kleinster Wert, Neustart: "service" = Dienst, "bridge" = Brücke, "nginx")
         "general.web_port": (1, "service"), "https.http_port": (1, "nginx"), "https.https_port": (1, "nginx"),

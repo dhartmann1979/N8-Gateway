@@ -115,6 +115,12 @@ Az oldal egy **keverőpult**: húzd a fadereket, a *Rádióból* alatti **REC** 
 
 <p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
 
+## 12. Wi-Fi beállítása (1.9.0-tól)
+
+<p align="center"><img src="../../screenshots/en-admin-wlan.png" alt="Wi-Fi" width="90%"></p>
+
+Az **⚙️ Admin → 🌐 Hálózat, portok és domainek → 📶 Wi-Fi** alatt koppints a **🔍 Hálózatok keresése** gombra, majd a hálózatnál a **📶 Kapcsolódás** gombra, és add meg a jelszót. A **⭐ Wi-Fi profilok** több hálózatot kezel: létrehozás, szerkesztés, törlés, sorrend ▲ ▼ és profilonként **Automatikus**. Az átjáró magától a legfelső elérhető profilhoz kapcsolódik; az **📶 Átváltás** azonnal vált. Ha a kapcsolat nem jön létre, kb. 1½ percen belül visszaáll a régi beállítás – a LAN-hoz soha nem nyúl. Orange Pi Zerón az XR819 illesztőprogram és az őr is látszik.
+
 ---
 
 Minden beállítás részletesen: [Kézikönyv (német)](../../HANDBUCH.md) · Hibák: [Hibakeresés (német)](../../FEHLERSUCHE.md)

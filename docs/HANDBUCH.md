@@ -34,7 +34,7 @@ Links steht das **Baum-Menü** wie in allen N8-Systemen:
 | 🖥️ **Display** | 🔌 Hardware · 🎨 Stil & Optik · 🖼️ Beispiele & Größen |
 | 👥 **Benutzer & Zugang** | Benutzer · Sitzungen · Protokoll |
 | 🎨 **Darstellung** | Aussehen (N8 Theme) |
-| 🌐 **Netz, Ports & Domains** | 🔌 Ports · 🔒 Domains & HTTPS |
+| 🌐 **Netz, Ports & Domains** | 📶 WLAN · 🔌 Ports · 🔒 Domains & HTTPS |
 | 🖥️ **System** | Gateway & Ereignisse · 🔐 DB-Crypt · ⬆️ Update · 🧩 Dienste · 🔐 Berechtigungen & sudo · 💓 Keep-Alive · 💥 Abstürze · 💾 Backup & Neuanfang |
 
 Alle Werte liegen in SQLite (`/opt/n8gateway/data/gateway.db`, mit DB-Crypt verschlüsselt). Passwörter werden nie im
@@ -61,6 +61,7 @@ Klartext angezeigt (Feld leer lassen = unverändert).
 - [🏠 Allgemein, Portal-Feed, Links](#-allgemein)
 - [⚖️ Impressum & Datenschutz](#️-impressum--datenschutz)
 - [🔐 DB-Crypt](#-db-crypt)
+- [📶 WLAN: Suchen, Profile, IP-Adresse](#-wlan)
 - [🔌 Ports · 🔒 Domains & HTTPS](#-ports)
 - [🛡️ Sicherheit](#️-sicherheit)
 - [Live-Ansicht](#live-ansicht)
@@ -739,6 +740,109 @@ sudo systemctl start n8gateway
 ```
 
 Verschlüsseln geht auch schon im Installer (Schritt 7). *Später (7 Tage)* blendet den Hinweis aus.
+
+## 📶 WLAN
+
+**⚙️ Admin → 🌐 Netz, Ports & Domains → 📶 WLAN** verwaltet das WLAN des Gateways komplett im Browser: Netze suchen,
+mit Passwort verbinden, mehrere **WLAN-Profile** verwalten, die IP-Adresse festlegen und den Ländercode setzen. Auf dem
+Orange Pi Zero zeigt die Seite zusätzlich den **XR819-Treiber** und den **WLAN-Wächter**.
+
+![WLAN-Seite](screenshots/admin-wlan-suche.png)
+
+### Status
+
+Oben steht das verbundene Netz mit **Signal** (Balken, dBm und %), **IP-Adresse** (DHCP oder fest), **Kanal und Band**,
+**Router**, Zugangspunkt (BSSID), Übertragungsrate, MAC und Ländercode. Die Kachel **LAN** zeigt die LAN-Schnittstelle mit
+IP – sie bleibt bei allen WLAN-Änderungen **unberührt**. **Internet über** nennt die Schnittstelle der Standardroute.
+
+### 🔍 Netze suchen
+
+**🔍 Netze suchen** listet alle Netze in Reichweite: je Netzname der stärkste Zugangspunkt, Signal, Anzahl der
+Zugangspunkte, Band (2,4/5/6 GHz), Kanal und Verschlüsselung (WPA, WPA2, WPA2/WPA3, WPA3, offen). Enterprise (802.1X)
+und WEP werden angezeigt, aber nicht unterstützt. Versteckte Netze ohne Namen werden nur gezählt – sie verbindest du mit
+**➕ Verstecktes Netz** (Name von Hand).
+
+![Netze in Reichweite](screenshots/admin-wlan-netze.png)
+
+**📶 Verbinden** öffnet die Passwortabfrage (👁️ zeigt das Passwort). Das Netz wird als Profil gespeichert, ganz nach
+oben gesetzt und sofort verbunden.
+
+![Verbinden](screenshots/admin-wlan-verbinden.png)
+
+### ⭐ WLAN-Profile (Manager)
+
+Beliebig viele Profile lassen sich verwalten:
+
+- **➕ Profil anlegen** – Netzname, Sicherheit, Passwort, „versteckt“, „automatisch verbinden“. **💾 Speichern** legt das
+  Profil nur ab (das Gateway bleibt im aktuellen Netz, neue Profile kommen ans Ende), **📶 Speichern & umschalten**
+  verbindet sofort.
+- **✏️ Bearbeiten** – Name, Passwort (leer lassen = gespeichertes Passwort behalten), Sicherheit, versteckt, automatisch.
+- **Automatisch** – Schalter je Profil. Aus = das Profil bleibt gespeichert, wird aber nur noch von Hand genutzt.
+- **▲ ▼** und **💾 Reihenfolge speichern** – oben = bevorzugt. Das Gateway verbindet sich **von selbst mit dem obersten
+  Profil, das in Reichweite ist** und auf „Automatisch“ steht; fällt das Netz weg, nimmt es das nächste.
+- **📶 Umschalten** – sofort zu diesem Profil wechseln (es rückt dabei nach oben).
+- **🗑️ Löschen** – entfernt Profil und Passwort.
+
+Nach einer Suche steht bei jedem Profil **in Reichweite · %** oder **nicht in Reichweite**.
+
+![WLAN-Profile](screenshots/admin-wlan-profile.png)
+
+![Profil bearbeiten](screenshots/admin-wlan-profil-bearbeiten.png)
+
+Passwörter werden nie angezeigt. Bei WPA/WPA2 speichert das Gateway nur den daraus berechneten Schlüssel (PSK, wie
+`wpa_passphrase`), nicht das Passwort selbst; WPA3 (SAE) braucht das Passwort im Klartext. Die Dateien gehören root und
+sind nur für root lesbar (`chmod 600`).
+
+### ↩️ Schutz gegen Aussperren
+
+Jede Änderung (verbinden, umschalten, Profil des verbundenen Netzes ändern, IP-Adresse, Ländercode) läuft so ab:
+
+1. Die alten Dateien werden gesichert (`/var/lib/n8gateway/wifi/`, nur root).
+2. Die neue Einstellung wird geschrieben und **nur die WLAN-Schnittstelle** neu verbunden – LAN (`eth0`) bleibt, wie es ist.
+3. Das Gateway prüft bis zu 60 Sekunden: verbunden mit dem **richtigen** Netz und eine **IP-Adresse** bekommen?
+4. Wenn nicht: alte Dateien zurück, neu verbinden – der Hinweis oben nennt den Grund (z. B. „Das Gateway blieb im
+   bisherigen Netz – Passwort falsch?“).
+
+![Prüfen](screenshots/admin-wlan-pruefen.png)
+
+![Rückfall](screenshots/admin-wlan-rueckfall.png)
+
+Weitere Sicherungen: Das letzte Profil lässt sich nicht löschen bzw. auf „nicht automatisch“ stellen, solange kein LAN
+verbunden ist. Es läuft immer nur eine Änderung gleichzeitig. Kommt deine Anfrage **über dieses WLAN**, warnt die Seite
+vorher: Nach einem Netz- oder IP-Wechsel ist das Webinterface unter der neuen Adresse erreichbar (steht im Router).
+
+### 🌐 IP-Adresse und 🗺️ Land
+
+**Automatisch (DHCP)** oder **Feste IP-Adresse** mit Präfix (24 = 255.255.255.0), Gateway (Router) und bis zu drei
+DNS-Servern. Geprüft wird vorher: gültige Adresse, nicht Netz-/Broadcast-Adresse, Gateway im selben Netz. Ohne
+`resolvconf` schreibt das Gateway die DNS-Server nach `/etc/resolv.conf` (wird beim Rückfall mit zurückgesetzt).
+
+![IP-Adresse](screenshots/admin-wlan-ip.png)
+
+Der **Ländercode** (Standard DE) legt die erlaubten Kanäle fest – in Deutschland 1–13; mit „US“ wären 12/13 unsichtbar.
+
+### 🧩 XR819 (Orange Pi Zero)
+
+Auf dem ersten Orange Pi Zero / Zero LTS zeigt die Seite den WLAN-Chip XR819: **Treiber** (N8-DKMS mit
+Stabilitäts-Fixes oder aus dem Kernel), geladen/power_save, N8-Paketversion, **Firmware**, **WLAN-Wächter** (lädt den
+Treiber bei Chip-Hängern neu, jede Minute), schwere Treiberfehler seit dem Start, letztes Neuladen und die letzten Zeilen des
+Protokolls. Fehlt der N8-Treiber: `sudo /opt/n8gateway/install.sh --wlan`.
+
+![XR819](screenshots/admin-wlan-xr819.png)
+
+### Technik
+
+- DietPi/Debian: **ifupdown + wpa_supplicant** – `/etc/wpa_supplicant/wpa_supplicant.conf` und nur der Block der
+  WLAN-Schnittstelle in `/etc/network/interfaces` (bzw. `interfaces.d/*`). Ein abgeschaltetes WLAN (`#allow-hotplug wlan0`)
+  wird beim Verbinden eingeschaltet. Läuft stattdessen **NetworkManager**, nutzt das Gateway `nmcli` und eigene
+  Verbindungsdateien `n8g-*.nmconnection`.
+- Root-Helfer **`/opt/n8gateway/n8g-wifi.sh`**: in `/etc/sudoers.d/n8gateway` stehen nur die festen Befehle
+  `status`, `scan`, `connect`, `save`, `forget`, `priority`, `ip`, `country` – ohne Platzhalter. Eingaben (auch Passwörter)
+  kommen als JSON über stdin, nie über die Befehlszeile. Python des Systems mit `-I`, nur Standardbibliothek.
+- Änderungen laufen als eigener Dienst `n8gateway-wifi-apply` (auch wenn der Browser die Verbindung verliert);
+  Ergebnis und Protokoll: `/var/lib/n8gateway/wifi/result.json`, `wifi.log`, Journal `n8g-wifi`.
+- Ohne WLAN-Schnittstelle (z. B. RPi 1) meldet die Seite das; ist WLAN in DietPi abgeschaltet, steht der Weg über
+  `dietpi-config` dabei. Pakete `iw` und `wpasupplicant` holt der Installer nur auf Platinen mit WLAN.
 
 ## 🔌 Ports
 

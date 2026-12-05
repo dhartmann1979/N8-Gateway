@@ -115,6 +115,12 @@ Sidan är ett **mixerbord**: dra i fadrarna, **REC** under *Från radion* ska ly
 
 <p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
 
+## 12. Ställ in Wi-Fi (från 1.9.0)
+
+<p align="center"><img src="../../screenshots/en-admin-wlan.png" alt="Wi-Fi" width="90%"></p>
+
+Under **⚙️ Admin → 🌐 Nätverk, portar och domäner → 📶 Wi-Fi** trycker du på **🔍 Sök nätverk**, sedan **📶 Anslut** vid nätverket och anger lösenordet. **⭐ Wi-Fi-profiler** hanterar flera nätverk: lägg till, redigera, radera, ordning med ▲ ▼ och **Automatiskt** per profil. Gatewayen ansluter själv till den översta profilen inom räckhåll; **📶 Växla** byter direkt. Misslyckas en anslutning återställs den gamla inställningen inom ungefär 1½ minut – LAN rörs aldrig. På Orange Pi Zero visar sidan även XR819-drivrutinen och vakten.
+
 ---
 
 Alla inställningar i detalj: [Handbok (tyska)](../../HANDBUCH.md) · Problem: [Felsökning (tyska)](../../FEHLERSUCHE.md)

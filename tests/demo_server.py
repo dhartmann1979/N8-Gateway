@@ -36,6 +36,90 @@ FRN_ROOM = [
 ]
 
 
+
+class DemoWifi:
+    """📶 WLAN-Verwaltung für die Demo: Orange Pi Zero mit XR819, verbunden, zwei gespeicherte Netze."""
+    def __init__(self) -> None:
+        self.cur = "N8schicht-Funk"
+        self.saved = [{"ssid": "N8schicht-Funk", "security": "wpa"}, {"ssid": "Werkstatt", "security": "wpa"},
+                      {"ssid": "Handy-Hotspot", "security": "sae", "auto": False}]
+        self.apply = None
+        self.last = None
+        self.ip = {"mode": "dhcp"}
+
+    def status(self) -> dict:
+        now = time.time()
+        if self.apply and now - self.apply["t0"] > 6:
+            ok = self.apply.get("password") != "falsch123"
+            if ok and self.apply["kind"] == "connect":
+                self.cur = self.apply["target"]
+            self.last = {"ok": ok, "rolled_back": not ok, "time": now, "desc": self.apply["desc"], "kind": self.apply["kind"],
+                         "target": self.apply["target"], "reason_code": None if ok else "other", "back": not ok, "ssid": self.cur,
+                         "ipv4": ["192.168.178.57/24"],
+                         "message": f"{self.apply['desc']}: verbunden – IP 192.168.178.57" if ok else
+                         f"{self.apply['desc']}: keine Verbindung (kein Netz verbunden) – alte Einstellung wiederhergestellt, wieder verbunden mit „{self.cur}“"}
+            self.apply = None
+        ap = None
+        if self.apply:
+            el = now - self.apply["t0"]
+            ap = {"phase": "schreibe" if el < 1 else "verbinde" if el < 3 else "prüfe", "desc": self.apply["desc"],
+                  "kind": self.apply["kind"], "target": self.apply["target"]}
+        return {"ok": True, "backend": "ifupdown", "iface": "wlan0", "present": True, "ifaces": ["wlan0"], "rfkill": False,
+                "lan": [{"iface": "eth0", "up": True, "ipv4": ["192.168.178.40/24"]}], "uplink": "wlan0", "router": "192.168.178.1",
+                "dietpi_disabled": False, "apply": ap, "last": self.last, "wpa_state": "COMPLETED", "wpa_running": True,
+                "networks": [{"ssid": n["ssid"], "priority": len(self.saved) - i, "security": n["security"], "hidden": False,
+                              "current": n["ssid"] == self.cur, "disabled": not n.get("auto", True)} for i, n in enumerate(self.saved)],
+                "country": "DE", "ip": {**self.ip, "configured": True}, "ssid": self.cur, "config_file": "/etc/wpa_supplicant/wpa_supplicant.conf",
+                "connected": True, "ipv4": ["192.168.178.57/24"], "bssid": "c8:0e:14:5a:21:7f", "freq": 2437, "channel": 6, "band": "2,4 GHz",
+                "dbm": -54, "pct": 92, "rate": "65.0 MBit/s", "mac": "12:42:7a:9b:0c:11", "state": "connected",
+                "xr819": {"chip": "xr819", "driver_loaded": True, "driver_origin": "dkms", "driver_version": "2026.11.n8.3", "n8_package": "2026.11.n8.3",
+                          "dkms": "n8-xradio/2026.11.n8.3, 7.1.4-current-sunxi, armv7l: installed", "firmware_missing": "", "interface": "wlan0",
+                          "mac": "12:42:7a:9b:0c:11", "power_save": "0", "uplink": True, "watch": True, "fatal_errors": 0,
+                          "last_reload": "2026-12-04 21:14:03 Treiber neu geladen, wlan0 ist wieder da",
+                          "log": ["2026-12-04 21:13:58 Treiber xradio_wlan wird neu geladen (Router 192.168.178.1 antwortet seit 3 Runden nicht über wlan0)",
+                                  "2026-12-04 21:14:03 Treiber neu geladen, wlan0 ist wieder da"]}}
+
+    async def call(self, cmd: str, data: dict | None = None, timeout: float = 90) -> dict:
+        data = data or {}
+        if cmd == "status":
+            return self.status()
+        if cmd == "scan":
+            await asyncio.sleep(1.2)
+            from n8gateway.wifi import merge_scan
+            bss = [("N8schicht-Funk", -54, 2437, "wpa2"), ("N8schicht-Funk", -71, 5180, "wpa2"), ("Werkstatt", -67, 2462, "wpa2/wpa3"),
+                   ("FRITZ!Box 7590 XY", -73, 2412, "wpa2"), ("Nachbar 5G", -81, 5500, "wpa3"), ("Café Gast", -84, 2437, "open"),
+                   ("Firma-802.1X", -77, 2412, "enterprise"), ("", -88, 2412, "wpa2")]
+            nets, hidden = merge_scan([{"ssid": s, "dbm": d, "freq": f, "security": c, "bssid": f"aa:bb:cc:00:00:{i:02x}"} for i, (s, d, f, c) in enumerate(bss)],
+                                      [n["ssid"] for n in self.saved], self.cur)
+            return {"ok": True, "iface": "wlan0", "networks": nets, "hidden": hidden, "time": time.time()}
+        if self.apply:
+            return {"ok": False, "message": "Es läuft schon eine WLAN-Änderung – bitte kurz warten"}
+        if cmd == "connect":
+            if not any(n["ssid"] == data["ssid"] for n in self.saved):
+                self.saved.insert(0, {"ssid": data["ssid"], "security": data.get("security", "wpa")})
+            self.apply = {"t0": time.time(), "kind": "connect", "target": data["ssid"], "desc": f"Verbinden mit „{data['ssid']}“", "password": data.get("password")}
+        elif cmd == "save":
+            old = next((n for n in self.saved if n["ssid"] == data.get("old_ssid", data["ssid"])), None)
+            if old:
+                old.update({"ssid": data["ssid"], "security": data.get("security", "wpa"), "auto": data.get("auto", True)})
+            else:
+                self.saved.append({"ssid": data["ssid"], "security": data.get("security", "wpa"), "auto": data.get("auto", True)})
+            return {"ok": True, "message": f"Profil „{data['ssid']}“ gespeichert: übernommen"}
+        elif cmd == "forget":
+            self.saved = [n for n in self.saved if n["ssid"] != data["ssid"]]
+            return {"ok": True, "message": f"„{data['ssid']}“ löschen: übernommen"}
+        elif cmd == "priority":
+            by = {n["ssid"]: n for n in self.saved}
+            self.saved = [by[s] for s in data["order"] if s in by]
+            return {"ok": True, "message": "Reihenfolge der Netze: übernommen"}
+        elif cmd == "ip":
+            self.ip = data
+            self.apply = {"t0": time.time(), "kind": "ip", "target": self.cur, "desc": "IP-Adresse"}
+        elif cmd == "country":
+            return {"ok": True, "message": f"Ländercode {data['country']}: übernommen"}
+        return {"ok": True, "started": True, "message": "Wird angewandt – Verbindung wird geprüft, bei Fehler geht es automatisch zurück"}
+
+
 async def main(port: int) -> None:
     from aiohttp import web
     sim.load_speech(os.path.join(os.path.dirname(os.path.abspath(__file__)), "audio"))
@@ -92,7 +176,7 @@ async def main(port: int) -> None:
     gw.updater.raw_url = lambda path: f"http://127.0.0.1:{sim.WEB_PORT}/raw/{path}"
     await gw.updater.check()
     open(os.path.join(ddir, "system.json"), "w").write(json.dumps({"sudo": True, "systemctl": "/usr/bin/systemctl", "reboot": True,
-        "fix_perms": True, "certs": True, "check_perms": True, "units": [
+        "fix_perms": True, "certs": True, "wifi": True, "check_perms": True, "units": [
             {"unit": "n8gateway.service", "label": "N8 Gateway", "actions": ["start", "stop", "restart", "enable", "disable"]},
             {"unit": "n8gateway-update.path", "label": "Update-Auslöser („Update jetzt“)", "actions": ["start", "stop", "restart", "enable", "disable"]},
             {"unit": "n8gateway-update.service", "label": "Update-Dienst", "actions": ["start"], "hidden": True}]}))
@@ -110,6 +194,7 @@ async def main(port: int) -> None:
             return 0, ""
         return 1, ""
     gw.system._run = _fake_run
+    gw.system.wifi = DemoWifi().call      # 📶 WLAN ohne Hardware (Screenshots, Oberflächentests)
     from n8gateway.n8_crash import CrashWatch
     gw.crash = CrashWatch(ddir, app="N8 Gateway", unit="n8gateway.service", services=SERVICES)
     gw.crash.install()

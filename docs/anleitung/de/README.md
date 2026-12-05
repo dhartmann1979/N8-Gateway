@@ -128,6 +128,12 @@ Die Seite ist ein **Mischpult**: Fader ziehen, **REC** unter *Vom Funkgerät* mu
 
 <p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
 
+## 12. WLAN einrichten (ab 1.9.0)
+
+<p align="center"><img src="../../screenshots/admin-wlan-suche.png" alt="WLAN" width="90%"></p>
+
+Unter **⚙️ Admin → 🌐 Netz, Ports & Domains → 📶 WLAN** auf **🔍 Netze suchen** tippen, beim gewünschten Netz **📶 Verbinden** und das Passwort eingeben. Unter **⭐ WLAN-Profile** lassen sich mehrere Netze verwalten: **➕ Profil anlegen**, **✏️ Bearbeiten**, **🗑️ Löschen**, mit ▲ ▼ die Reihenfolge und je Profil **Automatisch**. Das Gateway verbindet sich selbst mit dem obersten Profil in Reichweite, **📶 Umschalten** wechselt sofort. Klappt eine Verbindung nicht (z. B. falsches Passwort), stellt das Gateway nach spätestens etwa 1½ Minuten die alte Einstellung wieder her – das LAN bleibt immer unberührt. Auf dem Orange Pi Zero zeigt die Seite auch den XR819-Treiber und den WLAN-Wächter.
+
 ---
 
 Alle Einstellungen im Detail: [Handbuch](../../HANDBUCH.md) · Probleme: [Fehlersuche](../../FEHLERSUCHE.md)

@@ -125,6 +125,12 @@ The page is a **mixing desk**: drag the faders, **REC** under *From radio* must 
 
 <p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
 
+## 12. Set up Wi-Fi (from 1.9.0)
+
+<p align="center"><img src="../../screenshots/en-admin-wlan.png" alt="Wi-Fi" width="90%"></p>
+
+Under **⚙️ Admin → 🌐 Network, ports & domains → 📶 Wi-Fi** tap **🔍 Search networks**, then **📶 Connect** on the network and enter the password. **⭐ Wi-Fi profiles** manages several networks: **➕ Add profile**, **✏️ Edit**, **🗑️ Delete**, order with ▲ ▼ and **Automatic** per profile. The gateway connects by itself to the topmost profile in range; **📶 Switch** changes at once. If a connection fails (e.g. wrong password), the gateway restores the old setting within about 1½ minutes – the LAN is never touched. On the Orange Pi Zero the page also shows the XR819 driver and the Wi-Fi watchdog.
+
 ---
 
 All settings in detail: [Manual (German)](../../HANDBUCH.md) · Problems: [Troubleshooting (German)](../../FEHLERSUCHE.md)

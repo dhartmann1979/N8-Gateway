@@ -205,6 +205,13 @@ er nimmt nur `status`, `deps`, `add`, `ports`, `renew`, `remove` an, prüft Doma
 `/etc/nginx/sites-available/n8gateway-<domain>` und übernimmt nichts ohne erfolgreiches `nginx -t`. Die Domain-Verwaltung können nur
 angemeldete Admins bedienen. Von Hand geht es so: Zertifikate, Header und Protokolle an einer Stelle. Das Dashboard lauscht dann nur lokal (Admin → Allgemein → Web-Adresse `127.0.0.1`, Port z. B. 8080; Neustart des Dienstes). Die Weiterleitungs-Header (`X-Forwarded-Proto`) wertet N8 Gateway aus.
 
+**📶 WLAN-Verwaltung:** Der root-Helfer `/opt/n8gateway/n8g-wifi.sh` ist in `/etc/sudoers.d/n8gateway` nur mit festen
+Befehlen freigegeben (`status`, `scan`, `connect`, `save`, `forget`, `priority`, `ip`, `country` – ohne Platzhalter).
+Netzname, Passwort und IP-Angaben kommen als JSON über stdin (nie in der Befehlszeile, die jeder Benutzer in `ps` sieht) und
+werden im Webinterface **und** im Helfer geprüft. Er nutzt das Python des Systems mit `-I` und nur die Standardbibliothek.
+WPA/WPA2-Passwörter landen nur als PSK-Schlüssel in `wpa_supplicant.conf` (root, 600). Jede Änderung wird gesichert,
+geprüft und bei fehlender Verbindung zurückgenommen; LAN wird nie angefasst.
+
 **Caddy** (holt das Zertifikat selbst):
 
 ```caddy

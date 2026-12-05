@@ -115,6 +115,12 @@ La page est une **table de mixage** : déplacez les faders, **REC** sous *Depuis
 
 <p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
 
+## 12. Configurer le Wi-Fi (dès 1.9.0)
+
+<p align="center"><img src="../../screenshots/en-admin-wlan.png" alt="Wi-Fi" width="90%"></p>
+
+Sous **⚙️ Admin → 🌐 Réseau, ports et domaines → 📶 Wi-Fi**, touchez **🔍 Rechercher des réseaux**, puis **📶 Connecter** sur le réseau et saisissez le mot de passe. **⭐ Profils Wi-Fi** gère plusieurs réseaux : créer, modifier, supprimer, ordre avec ▲ ▼ et **Automatique** par profil. La passerelle se connecte d’elle-même au premier profil à portée ; **📶 Basculer** change aussitôt. Si une connexion échoue, l’ancien réglage revient en 1½ minute environ – le LAN n’est jamais touché. Sur l’Orange Pi Zero, la page montre aussi le pilote XR819 et sa surveillance.
+
 ---
 
 Tous les réglages en détail : [Manuel (allemand)](../../HANDBUCH.md) · Problèmes : [Dépannage (allemand)](../../FEHLERSUCHE.md)

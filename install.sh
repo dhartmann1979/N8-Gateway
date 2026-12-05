@@ -111,7 +111,7 @@ fix_perms() {
   find "$APP_DIR" -path "$DATA_DIR" -prune -o -path "$APP_DIR/venv/bin" -prune -o -type f \
        ! -name '*.key' ! -name '*.pem' ! -name '*.p12' -exec chmod 644 {} +
   [[ -d "$APP_DIR/venv/bin" ]] && chmod -R go-w "$APP_DIR/venv/bin" && find "$APP_DIR/venv/bin" -type f -exec chmod 755 {} + 2>/dev/null || true
-  for f in install.sh update.sh uninstall.sh n8g-certs.sh; do [[ -f "$APP_DIR/$f" ]] && chmod 755 "$APP_DIR/$f"; done
+  for f in install.sh update.sh uninstall.sh n8g-certs.sh n8g-wifi.sh; do [[ -f "$APP_DIR/$f" ]] && chmod 755 "$APP_DIR/$f"; done
   [[ -f "$APP_DIR/scripts/n8-admin.sh" ]] && chmod 755 "$APP_DIR/scripts/n8-admin.sh"
   [[ -f "$APP_DIR/scripts/n8g-wlan.sh" ]] && chmod 755 "$APP_DIR/scripts/n8g-wlan.sh"
   mkdir -p "$DATA_DIR"
@@ -467,10 +467,14 @@ sudo_rules() {   # sudo_rules DATEI [reboot] – schreibt die Freigaben nach DAT
   # Domains & HTTPS (Let's Encrypt) im Webinterface – das Skript prüft jede Eingabe selbst
   echo "$SVC_USER ALL=(root) NOPASSWD: $APP_DIR/n8g-certs.sh" >> "$out"
   echo "$SVC_USER ALL=(root) NOPASSWD: $APP_DIR/n8g-certs.sh *" >> "$out"
+  # WLAN-Verwaltung (Admin → Netz, Ports & Domains → WLAN) – das Skript nimmt nur feste Befehle an, Eingaben als JSON auf stdin
+  echo "$SVC_USER ALL=(root) NOPASSWD: $APP_DIR/n8g-wifi.sh status" >> "$out"
+  echo "$SVC_USER ALL=(root) NOPASSWD: $APP_DIR/n8g-wifi.sh scan" >> "$out"
+  local w; for w in connect save forget priority ip country; do echo "$SVC_USER ALL=(root) NOPASSWD: $APP_DIR/n8g-wifi.sh $w" >> "$out"; done
   return 0
 }
 system_json() {  # Inhalt von data/system.json (was das Webinterface darf)
-  printf '{"sudo": true, "systemctl": "%s", "reboot": %s, "fix_perms": true, "check_perms": true, "certs": true, "units": [%s]}\n' \
+  printf '{"sudo": true, "systemctl": "%s", "reboot": %s, "fix_perms": true, "check_perms": true, "certs": true, "wifi": true, "units": [%s]}\n' \
     "$SUDO_SC" "$1" "$SUDO_JSON"
 }
 sudo_includedir() {   # /etc/sudoers muss /etc/sudoers.d einbinden (fehlt auf manchen Minimal-Images)
@@ -530,7 +534,7 @@ check_perms() {
   else ck bad prog "$n Programmdateien gehören nicht root:root oder sind für Gruppe/andere beschreibbar (z. B. $(find "$APP_DIR" -path "$DATA_DIR" -prune -o ! -type l \( ! -user root -o ! -group root -o -perm /022 \) -print 2>/dev/null | first_of))"; fi
   n=$(find "$APP_DIR" -path "$DATA_DIR" -prune -o -type d ! -perm 755 -print 2>/dev/null | wc -l)
   (( n == 0 )) && ck ok prog "Ordner 755" || ck bad prog "$n Ordner nicht 755 (z. B. $(find "$APP_DIR" -path "$DATA_DIR" -prune -o -type d ! -perm 755 -print 2>/dev/null | first_of))"
-  for f in install.sh update.sh uninstall.sh n8g-certs.sh; do [[ -f "$APP_DIR/$f" ]] && ck_mode prog "$APP_DIR/$f" root:root 755 "$f"; done
+  for f in install.sh update.sh uninstall.sh n8g-certs.sh n8g-wifi.sh; do [[ -f "$APP_DIR/$f" ]] && ck_mode prog "$APP_DIR/$f" root:root 755 "$f"; done
   if [[ -x "$APP_DIR/venv/bin/python" ]]; then ck ok prog "Python-Umgebung (venv) ausführbar"; else ck bad prog "venv/bin/python fehlt oder ist nicht ausführbar"; fi
   n=$(find "$APP_DIR/venv/bin" -maxdepth 1 -type f ! -perm 755 2>/dev/null | wc -l)
   (( n == 0 )) || ck bad prog "$n Programme in venv/bin nicht 755"
@@ -800,6 +804,10 @@ apt-get install -y -qq python3 python3-venv python3-pip python3-dev build-essent
   espeak-ng alsa-utils i2c-tools gpiod libjpeg-dev zlib1g-dev libfreetype6-dev fonts-dejavu-core $SYS_PY >/dev/null \
   || fail "Pakete ließen sich nicht installieren – Netzwerk prüfen und den Installer erneut starten"
 apt-get install -y -qq libsqlcipher-dev >/dev/null 2>&1 || true      # nur falls sqlcipher3-binary für diese Plattform fehlt
+# WLAN-Verwaltung im Webinterface (Suchen, Verbinden): iw + wpa_supplicant – nur auf Platinen mit WLAN-Schnittstelle
+if compgen -G "/sys/class/net/*/wireless" >/dev/null || compgen -G "/sys/class/net/*/phy80211" >/dev/null; then
+  for p in iw wpasupplicant; do dpkg -s "$p" >/dev/null 2>&1 || apt-get install -y -qq "$p" >/dev/null 2>&1 || warn "$p nicht installierbar – WLAN-Suche im Webinterface eingeschränkt"; done
+fi
 ok "python3, Build-Werkzeuge (build-essential, meson, ninja), numpy/Pillow aus Debian, Header für cffi/OpenSSL, libgsm (FRN), sqlite3, espeak-ng (Ansage), alsa-utils (CM108), i2c-tools und gpiod (Hardware)"
 [[ "$MODE" == "update" ]] && fix_perms
 # Neustart nur, wenn sich für den Dienst etwas geändert hat – sonst bleibt FRN beim Update einfach verbunden
@@ -832,7 +840,7 @@ setup_udev
 mkdir -p "$APP_DIR" "$DATA_DIR"
 rm -rf "$APP_DIR/n8gateway"
 cp -r "$SRC_DIR/n8gateway" "$SRC_DIR/requirements.txt" "$APP_DIR/"
-cp "$SRC_DIR/install.sh" "$SRC_DIR/update.sh" "$SRC_DIR/uninstall.sh" "$SRC_DIR/n8g-certs.sh" "$APP_DIR/" 2>/dev/null || true
+cp "$SRC_DIR/install.sh" "$SRC_DIR/update.sh" "$SRC_DIR/uninstall.sh" "$SRC_DIR/n8g-certs.sh" "$SRC_DIR/n8g-wifi.sh" "$APP_DIR/" 2>/dev/null || true
 mkdir -p "$APP_DIR/scripts"; cp "$SRC_DIR/scripts/n8-admin.sh" "$SRC_DIR/scripts/n8-admin.conf" "$APP_DIR/scripts/" 2>/dev/null || true   # Keep-Alive (N8 Admin-Kit)
 cp "$SRC_DIR/scripts/n8g-wlan.sh" "$APP_DIR/scripts/" 2>/dev/null || true        # WLAN-Treiber XR819 + Wächter
 rm -rf "$APP_DIR/drivers"; cp -r "$SRC_DIR/drivers" "$APP_DIR/" 2>/dev/null || true   # DKMS-Quelle (Orange Pi Zero)
