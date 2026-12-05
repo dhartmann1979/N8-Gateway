@@ -77,6 +77,7 @@ Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/l
   Mic1 nimmt auf (Ton vom Funkgerät an MIC1), Mic1-Mithören aus, Line Out und DAC an.
 - Zusätzlich vor jedem Öffnen: Ist auf der Aufnahmekarte **keine** Aufnahmequelle an (auch bei gespeichertem Mischpult),
   wird der Aufnahme-Schalter für das Funkgerät eingeschaltet (Codec: Mic1, CM108: Mic) und im Ereignisprotokoll gemeldet.
+- **An echter Hardware bestätigt:** Orange Pi Zero mit DietPi – mit eingeschalteter Mic1-Aufnahme läuft der Ton.
 
 **Tests**
 - `tests/test_sound.py`: Codec im Werkszustand → Mic1 nimmt auf, Line Out an, keine CM108-Pegel; gespeicherter Stand
