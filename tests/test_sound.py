@@ -375,6 +375,36 @@ def test_hotplug_event_and_reopen():
     assert opened and any("wieder geöffnet" in e for e in events)
 
 
+def test_reopen_wenn_beim_start_keine_karte_da_war():
+    """1.7.1: Dienst startete ohne Soundkarte (Overlay/Modul kam später) → self.audio war None, wurde nie neu geöffnet."""
+    import asyncio
+    from n8gateway.radio import audio_io
+
+    class Router:
+        def event(self, lvl, txt):
+            pass
+
+        def notify(self):
+            pass
+    p = RadioPort.__new__(RadioPort)
+    p.section = {"simulate": False, "audio_in": "plughw:CARD=Codec,DEV=0", "audio_out": "plughw:CARD=Codec,DEV=0"}
+    p.router, p.tx_state, p.cards_rev, p.reopen_at, p.cards_seen, p.audio = Router(), "idle", 0, 0.0, [], None
+    opened = []
+
+    async def fake_open(loop, sim, quiet=False):
+        opened.append(True)
+        return True
+    p._open_audio = fake_open
+    p._update_state = lambda: None
+    orig = audio_io.proc_cards
+    audio_io.proc_cards = lambda: [{"card": "Codec", "name": "H3 Audio Codec"}]
+    try:
+        asyncio.run(p._watch_cards())
+    finally:
+        audio_io.proc_cards = orig
+    assert opened
+
+
 # ---------------------------------------------------------------- 🎚️ Mischpult (Kanalzüge, REC/MUTE, VU-Meter über /ws/sound)
 def test_capture_switch_is_rec_button():
     mixer.sim_reset()
@@ -509,3 +539,53 @@ def test_aplay_l_deutsch_und_englisch(monkeypatch):
     ids = [x["id"] for x in d["playback"]]
     assert "plughw:CARD=Codec,DEV=0" in ids and "plughw:CARD=Device,DEV=0" in ids
     assert all(e.get("LC_ALL") == "C" for e in seen_env)
+
+
+def test_codec_mit_48k_und_umrechnung():
+    # 1.7.1: sun4i-codec (Orange Pi Zero) liefert bei 8 kHz keine Daten → „pcm_read: Eingabe-/Ausgabefehler“
+    assert audio_io.hw_rate_for("Codec") == 48000 and audio_io.hw_rate_for("audiocodec") == 48000
+    assert audio_io.hw_rate_for("Device") == 8000          # CM108 bleibt bei 8 kHz
+    assert audio_io.hw_rate_for("Codec", "16000") == 16000 and audio_io.hw_rate_for("Codec", 8000) == 8000
+    t48 = np.arange(48000 * 2) / 48000
+    t8 = np.arange(8000 * 2) / 8000
+
+    def rms(x):
+        return float(np.sqrt(np.mean(x[len(x) // 2:] ** 2)))
+    # 1 kHz geht durch, 6 kHz (über 4 kHz Nyquist) wird unterdrückt – rahmenweise wie im Betrieb (960 → 160)
+    for hz, keep in ((1000, True), (6000, False)):
+        r = audio_io.Resampler(6)
+        x = (10000 * np.sin(2 * np.pi * hz * t48)).astype(np.float32)
+        y = np.concatenate([r.down(x[i:i + 960]) for i in range(0, len(x), 960)])
+        assert len(y) == 16000
+        assert (rms(y) > 6000) if keep else (rms(y) < 300)
+    r = audio_io.Resampler(6)
+    x = (10000 * np.sin(2 * np.pi * 1000 * t8)).astype(np.float32)
+    y = np.concatenate([r.up(x[i:i + 160]) for i in range(0, len(x), 160)])
+    assert len(y) == 96000 and 6000 < rms(y) < 8000      # Amplitude bleibt (≈ 7071)
+
+
+def test_alsa_audio_48k_liefert_8k_rahmen(tmp_path, monkeypatch):
+    import asyncio
+    import time as _t
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    (bin_ / "arecord").write_text('#!/bin/sh\necho "$@" > "$(dirname "$0")/rec.args"\nhead -c 192000 /dev/zero\nsleep 5\n')
+    (bin_ / "aplay").write_text('#!/bin/sh\necho "$@" > "$(dirname "$0")/play.args"\ncat > "$(dirname "$0")/play.raw"\n')
+    for f in ("arecord", "aplay"):
+        (bin_ / f).chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_}:{os.environ['PATH']}")
+    frames = []
+
+    async def run():
+        loop = asyncio.get_running_loop()
+        a = audio_io.AlsaAudio(loop, "plughw:CARD=Codec,DEV=0", "plughw:CARD=Codec,DEV=0", frames.append, rate=48000)
+        a.start()
+        a.write(b"\x10\x00" * 160)
+        t0 = _t.time()
+        while len(frames) < 10 and _t.time() - t0 < 5:
+            await asyncio.sleep(0.05)
+        a.stop()
+    asyncio.run(run())
+    assert len(frames) >= 10 and all(len(f) == 320 for f in frames)      # 192000 B = 0,5 s → 25 Rahmen à 20 ms / 8 kHz
+    assert "-r 48000" in (bin_ / "rec.args").read_text() and "-c 2" in (bin_ / "rec.args").read_text()
+    assert "-r 48000" in (bin_ / "play.args").read_text()

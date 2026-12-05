@@ -2,6 +2,31 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.7.1] – 2026-12-05
+
+### 🔊 Orange-Pi-Codec: Aufnahme läuft – 48 kHz an der Karte, 8 kHz im Gateway
+
+**Das Problem**
+- Mit dem analogen Codec des Orange Pi Zero blieb die Statuszeile bei „Funk Soundkarte fehlt“. Im Protokoll alle
+  10 s: „Aufnahme beendet: arecord: pcm_read:2272: Lesefehler: Eingabe-/Ausgabefehler (plughw:CARD=Codec,DEV=0)“ –
+  der Watchdog öffnete die Karte neu, 2 s später brach sie wieder ab.
+- **Ursache:** Das Gateway öffnete die Karte mit 8 kHz und 20-ms-Perioden (160 Abtastwerte). Der Codec des H2+/H3
+  (`sun4i-codec`) liefert so keine Daten – nach dem Zeitlimit meldet ALSA einen Ein-/Ausgabefehler. USB-Soundkarten
+  (CM108) können 8 kHz, darum fiel es dort nicht auf.
+
+**Was behoben ist**
+- Der Codec wird jetzt mit **48 kHz** geöffnet (Aufnahme und Wiedergabe). Das Gateway rechnet selbst auf 8 kHz um –
+  mit einem FIR-Tiefpass (Grenzfrequenz 3,6 kHz) und Zustand über die Rahmengrenzen, also ohne Knacken. Eine
+  20-ms-Periode hat damit 960 Abtastwerte.
+- CM108 und andere USB-Karten bleiben bei 8 kHz. Neue Einstellung `radio.audio_rate` (`auto`, `8000`, `16000`,
+  `24000`, `48000`) – `auto` nimmt 48 kHz nur für den Codec.
+- Startete der Dienst, **bevor** es eine Soundkarte gab (Overlay/Modul kam erst später), öffnete der Funk-Port die
+  Karte danach nie von selbst. Jetzt wird sie geöffnet, sobald sie da ist.
+
+**Tests**
+- `tests/test_sound.py`: 48 kHz für den Codec, 8 kHz für CM108, Umrechnung rahmenweise (1 kHz bleibt, 6 kHz wird
+  unterdrückt, Amplitude stimmt), Durchlauf mit nachgebautem `arecord`/`aplay` (Aufruf mit `-r 48000`, Rahmen à 20 ms
+  bei 8 kHz), Neuöffnen nach Start ohne Karte.
 ## [1.7.0] – 2026-12-05
 
 ### 🔑 Erster Login und Passwortänderung genau wie beim N8 Hotspot

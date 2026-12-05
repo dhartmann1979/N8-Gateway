@@ -151,10 +151,57 @@ def split_channels(raw: bytes, channel: str) -> tuple[bytes, float, float]:
     return np.clip(m, -32768, 32767).astype("<i2").tobytes(), float(lv[0]), float(lv[1])
 
 
+class Resampler:
+    """Ganzzahliger Faktor zwischen 8 kHz (Gateway) und der Hardware-Rate (z. B. 48 kHz) – FIR-Tiefpass mit Zustand über
+    Rahmengrenzen hinweg, damit nichts knackt. ``down``: hohe Rate → 8 kHz, ``up``: 8 kHz → hohe Rate."""
+
+    def __init__(self, factor: int, cutoff_hz: float = 3600.0, rate: int = 48000) -> None:
+        import numpy as np
+        self.f = int(factor)
+        n = 16 * self.f + 1
+        k = np.arange(n) - (n - 1) / 2
+        fc = cutoff_hz / rate
+        h = 2 * fc * np.sinc(2 * fc * k) * np.hamming(n)
+        self.h = (h / h.sum()).astype(np.float32)
+        self.state = np.zeros(n - 1, dtype=np.float32)
+
+    def _filter(self, x):  # noqa: ANN001, ANN202
+        import numpy as np
+        buf = np.concatenate([self.state, x])
+        self.state = buf[-(len(self.h) - 1):]
+        return np.convolve(buf, self.h, mode="valid")
+
+    def down(self, x):  # noqa: ANN001, ANN201
+        return self._filter(x)[::self.f]
+
+    def up(self, x):  # noqa: ANN001, ANN201
+        import numpy as np
+        z = np.zeros(len(x) * self.f, dtype=np.float32)
+        z[::self.f] = x * self.f
+        return self._filter(z)
+
+
+def hw_rate_for(card_id: str, setting: object = "auto") -> int:
+    """Rate, mit der die Karte geöffnet wird. Der analoge Codec des H2+/H3 (sun4i-codec) liefert bei 8 kHz und 20-ms-Perioden
+    keine Daten – ``arecord: pcm_read: Eingabe-/Ausgabefehler`` nach 2 s (1.7.1). Dort 48 kHz, das Gateway rechnet um."""
+    try:
+        r = int(setting)  # type: ignore[arg-type]
+        if r in (8000, 16000, 24000, 48000):
+            return r
+    except (TypeError, ValueError):
+        pass
+    from .mixer import card_kind
+    return 48000 if card_kind(card_id) == "h3codec" else 8000
+
+
 class AlsaAudio:
     def __init__(self, loop: asyncio.AbstractEventLoop, capture: str, playback: str, on_frame, buffer_ms: int = 80,  # noqa: ANN001
-                 channel: str = "mix") -> None:
+                 channel: str = "mix", rate: int = 8000) -> None:
         self.loop, self.cdev, self.pdev, self.on_frame = loop, capture or "default", playback or "default", on_frame
+        self.rate = rate if rate in (8000, 16000, 24000, 48000) else 8000
+        self.factor = self.rate // 8000
+        self._down = Resampler(self.factor, rate=self.rate) if self.factor > 1 else None
+        self._up = Resampler(self.factor, rate=self.rate) if self.factor > 1 else None
         self.channel = channel if channel in CHANNELS else "mix"     # live umschaltbar (Audio-Seite)
         self.ch_lv = (-90.0, -90.0)                                # Pegel links/rechts des letzten Rahmens
         self.buffer_ms = max(40, int(buffer_ms))
@@ -171,7 +218,7 @@ class AlsaAudio:
     def start(self) -> None:
         if not shutil.which("arecord") or not shutil.which("aplay"):
             raise AudioError("arecord/aplay fehlen – Paket alsa-utils installieren (System → Berechtigungen → Korrigieren)")
-        fmt = ["-q", "-f", "S16_LE", "-r", "8000", "-c", "1", "-t", "raw", f"--buffer-time={self.buffer_ms * 1000}",
+        fmt = ["-q", "-f", "S16_LE", "-r", str(self.rate), "-c", "1", "-t", "raw", f"--buffer-time={self.buffer_ms * 1000}",
                f"--period-time={20000}"]
         # Aufnahme immer zweikanalig: plughw verdoppelt bei Mono-Karten (CM108) den Kanal, bei Stereo-Karten (Codec) lässt sich
         # so der Kanal mit dem Funkgerät wählen und erkennen
@@ -193,7 +240,7 @@ class AlsaAudio:
     def _reader(self) -> None:
         r = self.rec
         buf = b""
-        want = FRAME_BYTES * 2
+        want = FRAME_BYTES * 2 * self.factor
         while self.running and r and r.stdout:
             try:
                 d = r.stdout.read(want - len(buf))
@@ -209,6 +256,9 @@ class AlsaAudio:
                 continue
             frame, left, right = split_channels(buf, self.channel)
             buf = b""
+            if self._down:
+                import numpy as np
+                frame = np.clip(self._down.down(np.frombuffer(frame, dtype="<i2").astype(np.float32)), -32768, 32767).astype("<i2").tobytes()
             self.ch_lv = (left, right)
             self.frames_in += 1
             self.last_in = time.time()
@@ -222,6 +272,9 @@ class AlsaAudio:
         while self.running and p and p.stdin:
             frame = self.outq.popleft() if self.outq else SILENCE
             self.out_level = level_dbfs(frame) if frame is not SILENCE else -90.0   # Pegel zum Funkgerät (Audio-Seite)
+            if self._up:
+                import numpy as np
+                frame = np.clip(self._up.up(np.frombuffer(frame, dtype="<i2").astype(np.float32)), -32768, 32767).astype("<i2").tobytes()
             try:
                 p.stdin.write(frame)
                 self.frames_out += 1

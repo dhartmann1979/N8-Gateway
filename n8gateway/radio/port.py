@@ -152,7 +152,8 @@ class RadioPort(Port):
                 for h in dict.fromkeys(x for x in (hin, hout) if x):
                     if not quiet:
                         self.router.event("warn", f"Funk: {h}")
-                self.audio = audio_io.AlsaAudio(loop, din, dout, self._on_frame, int(self.c.get("audio_buffer_ms", 80)))
+                rate = audio_io.hw_rate_for(audio_io.card_of(din) or audio_io.card_of(dout), self.c.get("audio_rate", "auto"))
+                self.audio = audio_io.AlsaAudio(loop, din, dout, self._on_frame, int(self.c.get("audio_buffer_ms", 80)), rate=rate)
             self.audio.channel = self.c.get("capture_channel", "mix") if self.c.get("capture_channel") in audio_io.CHANNELS else "mix"
             if self.c.get("set_mixer", True):
                 done = await asyncio.to_thread(self.apply_mixer)
@@ -184,9 +185,12 @@ class RadioPort(Port):
             return
         want = {audio_io.card_of(self.c.get(k, "")) for k in ("audio_in", "audio_out")} - {""}
         present = want <= set(new) if new else True       # ohne /proc/asound (Tests) nichts erzwingen
-        if self.audio and not self.audio.alive and present and time.time() - self.reopen_at > 10:
+        # auch ohne Audio-Objekt: startete der Dienst, bevor die Karte da war (Modul/Overlay später), war self.audio None
+        dead = self.audio is None or not self.audio.alive
+        if dead and present and new and time.time() - self.reopen_at > 10:
             self.reopen_at = time.time()
-            self.audio.stop()
+            if self.audio:
+                self.audio.stop()
             if await self._open_audio(asyncio.get_running_loop(), False, quiet=True):
                 self.router.event("info", "🔌 Soundkarte wieder geöffnet")
                 self._update_state()
