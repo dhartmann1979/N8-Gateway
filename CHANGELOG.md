@@ -2,6 +2,22 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.6.2] – 2026-12-05
+
+### 🔊 Codec-Kernelmodule werden beim Start immer geladen
+
+- Neu: `/etc/modules-load.d/n8gateway-audio.conf` lädt die Kernelmodule des analogen Codecs
+  (`sun4i_codec`, `sun8i_codec_analog`, `sun8i_adda_pr_regmap`) bei jedem Start – unabhängig vom Autoload durch udev.
+- Gilt für Orange Pi Zero, NanoPi NEO und NEO2. Eingetragen vom Installer, beim Erststart eines Images und beim
+  **Update** – auch auf Geräten, auf denen das Overlay `analog-codec` schon von Hand (dietpi-config) gesetzt wurde.
+- Es werden nur Module eingetragen, die es im Kernel gibt (`modinfo`) – ein fehlender Name ließe
+  `systemd-modules-load.service` fehlschlagen. Die Deinstallation entfernt die Datei wieder.
+- Prüfen: `lsmod | grep -E 'sun4i_codec|sun8i_codec'` und `aplay -l` (Karte `Codec`).
+
+**Tests**
+- `tests/test_install_auto.py`: Datei enthält nur vorhandene Module, wird auch geschrieben, wenn das Overlay schon da
+  war, die Deinstallation räumt sie weg.
+
 ## [1.6.1] – 2026-12-05
 
 ### 🔊 Orange Pi Zero / NanoPi NEO: analoger Ton wird eingeschaltet – Soundkarte „Codec“ ist wieder da

@@ -126,9 +126,11 @@ def _codec_env(tmp_path, overlays="usbhost1 usbhost2 uart1 i2c0 spi-spidev", dtb
     d.mkdir()
     for n in dtbo:
         (d / f"{n}.dtbo").write_bytes(b"")
-    f = (func("cfg_line") + func("hw_env_overlays") + func("hw_codec")).replace("/boot/", f"{boot}/") \
+    f = (func("cfg_line") + func("hw_env_overlays") + func("codec_modules") + func("hw_codec")).replace("/boot/", f"{boot}/") \
         .replace("/etc/modules", f"{tmp_path}/modules")
-    return env, f + f'\noverlay_dir() {{ echo "{d}"; }}\nmodprobe(){{ :; }}\n'
+    return env, f + (f'\noverlay_dir() {{ echo "{d}"; }}\nmodprobe(){{ :; }}\n'
+                     f'modinfo(){{ case "$1" in sun4i_codec|sun8i_codec_analog) return 0;; *) return 1;; esac; }}\n'
+                     f'CODEC_MODULES_CONF="{tmp_path}/mlo/n8gateway-audio.conf"\n')
 
 
 def test_codec_overlay_orange_pi_zero(tmp_path):
@@ -139,6 +141,17 @@ def test_codec_overlay_orange_pi_zero(tmp_path):
     assert "R=1" in out and "R2=0" in out and "Soundkarte „Codec“" in out
     # wie dietpi-config → Soundkarte h3-analogue
     assert "CONFIG_SOUNDCARD=h3-analogue\n" in (tmp_path / "boot" / "dietpi.txt").read_text()
+    # Kernelmodule werden beim Start geladen – nur die, die es im Kernel gibt (sun8i_adda_pr_regmap fehlt hier)
+    conf = (tmp_path / "mlo" / "n8gateway-audio.conf").read_text().splitlines()
+    assert conf[1:] == ["sun4i_codec", "sun8i_codec_analog"] and conf[0].startswith("#")
+
+
+def test_codec_module_auch_wenn_overlay_schon_da(tmp_path):
+    # Update auf einem Gerät, auf dem dietpi-config das Overlay schon gesetzt hat: Module trotzdem eintragen
+    env, f = _codec_env(tmp_path, overlays="usbhost1 usbhost2 uart1 i2c0 spi-spidev analog-codec")
+    bash(f + "BOARD=opi-zero; REBOOT_NEEDED=0; hw_codec", tmp_path)
+    assert (tmp_path / "mlo" / "n8gateway-audio.conf").exists()
+    assert "/etc/modules-load.d/n8gateway-audio.conf" in (ROOT / "uninstall.sh").read_text()
 
 
 def test_codec_laesst_gewaehlte_soundkarte(tmp_path):

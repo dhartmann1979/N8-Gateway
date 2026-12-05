@@ -59,6 +59,7 @@ info "Dienste stoppen …"
 systemctl disable --now n8gateway n8gateway-update.path n8gateway-update.service >/dev/null 2>&1 || true
 rm -f /etc/systemd/system/n8gateway.service /etc/systemd/system/n8gateway-update.path /etc/systemd/system/n8gateway-update.service
 rm -f /etc/sudoers.d/n8gateway
+rm -f /etc/modules-load.d/n8gateway-audio.conf   # Kernelmodule des analogen Codecs (1.6.1)
 ok "Dienste, Update-Auslöser und sudo-Freigaben entfernt"
 # nginx-Seiten aus „Domains & HTTPS“ (n8gateway-<domain>) und die des alten Installers (n8gateway)
 DOMAINS=""

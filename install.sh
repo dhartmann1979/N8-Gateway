@@ -241,6 +241,23 @@ hw_env_overlays() {   # hw_env_overlays PREFIX "overlay …" [param=wert …] �
 # (aplay -l: „keine Soundkarten gefunden“). Dann heißt die Karte „Codec“ (H3 Audio Codec) → plughw:CARD=Codec,DEV=0.
 # Ein Overlay, das es im Kernel nicht gibt, lässt U-Boot ALLE Overlays verwerfen – darum nur eintragen, wenn die
 # .dtbo-Datei da ist (bzw. beim H3, wo es sie im Armbian-/DietPi-Kernel immer gibt).
+# Kernelmodule des analogen Codecs beim Start immer laden (Daniel, 05.12.2026) – sonst hängt der Ton am udev-Autoload.
+# Nur Module eintragen, die es im Kernel gibt: ein fehlender Name ließe systemd-modules-load.service fehlschlagen.
+CODEC_MODULES_CONF=/etc/modules-load.d/n8gateway-audio.conf
+codec_modules() {
+  local m mods=()
+  for m in sun4i_codec sun8i_codec_analog sun8i_adda_pr_regmap; do
+    modinfo "$m" &>/dev/null && mods+=("$m")
+  done
+  (( ${#mods[@]} )) || return 0
+  mkdir -p "$(dirname "$CODEC_MODULES_CONF")"
+  { echo "# N8 Gateway: analoger Ton (H2+/H3/H5-Codec) – eingetragen von install.sh"; printf '%s\n' "${mods[@]}"; } > "$CODEC_MODULES_CONF.tmp"
+  if ! cmp -s "$CODEC_MODULES_CONF.tmp" "$CODEC_MODULES_CONF"; then
+    mv "$CODEC_MODULES_CONF.tmp" "$CODEC_MODULES_CONF"; chmod 644 "$CODEC_MODULES_CONF"
+    ok "Analoger Ton: Kernelmodule ${mods[*]} werden beim Start geladen ($CODEC_MODULES_CONF)"
+  else rm -f "$CODEC_MODULES_CONF.tmp"; fi
+  for m in "${mods[@]}"; do modprobe "$m" 2>/dev/null || true; done
+}
 hw_codec() {
   local prefix=sun8i-h3 dir
   [[ "$BOARD" == nanopi-neo2 ]] && prefix=sun50i-h5
@@ -249,6 +266,7 @@ hw_codec() {
     info "Analoger Ton: Overlay $prefix-analog-codec gibt es in diesem Kernel nicht – übersprungen"
     return 0
   fi
+  codec_modules
   local env=""; for f in /boot/dietpiEnv.txt /boot/armbianEnv.txt /boot/orangepiEnv.txt; do [[ -f $f ]] && { env=$f; break; }; done
   if [[ -n $env ]] && sed -n 's/^overlays=//p' "$env" | grep -qw analog-codec; then return 0; fi
   hw_env_overlays "$prefix" "analog-codec" || return 0
