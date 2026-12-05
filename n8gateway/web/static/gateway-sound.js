@@ -48,7 +48,7 @@ async function renderSound() {
       <div class="field"><label for="snd_in">Aufnahme (vom Funkgerät)</label><select id="snd_in">${opt(d.devices.capture || [], c.audio_in)}</select></div>
       <div class="field"><label for="snd_out">Wiedergabe (zum Funkgerät)</label><select id="snd_out">${opt(d.devices.playback || [], c.audio_out)}</select></div>
       <div class="field"><label for="snd_buf">Puffer Wiedergabe (ms)</label><input type="number" id="snd_buf" min="40" max="1000" step="10" value="${esc(c.audio_buffer_ms)}"><small>80 ms passen fast immer. Bei Knacksern höher.</small></div>
-      <div class="field"><label for="snd_ch">Aufnahme-Kanal</label><div class="snd-chpick"><select id="snd_ch">${[['mix', 'Mono-Mix (beide Kanäle)'], ['left', 'Links'], ['right', 'Rechts']]
+      <div class="field"><label for="snd_ch">Aufnahme-Kanal</label><div class="snd-chpick"><select id="snd_ch">${[['mix', 'Mono-Mix (beide Kanäle)'], ['left', 'Linker Kanal'], ['right', 'Rechter Kanal']]
         .map(([v, l]) => `<option value="${v}" ${c.capture_channel === v ? 'selected' : ''}>${l}</option>`).join('')}</select><button class="btn secondary" type="button" id="sndChDet">🔍 Kanal erkennen</button></div>
         <small id="sndChNote">Am Orange-Pi-Codec hängt das Funkgerät oft nur an einem Kanal – Mono-Mix kostet dann 6 dB. Wirkt sofort.</small></div>
       <div class="field">${sw('snd_setmix', c.set_mixer, 'Mischpult beim Start setzen')}<small>Setzt die gespeicherten Regler (unten) bei jedem Start – sonst bleibt die Karte, wie sie ist.</small></div>

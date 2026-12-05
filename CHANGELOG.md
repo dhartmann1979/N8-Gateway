@@ -2,6 +2,22 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.9.1] – 2026-12-05
+
+### 🌐 Englische Kopfleiste: „Links“ statt „Left“
+
+**Problem**
+- In der englischen Oberfläche stand im Kopf beim Link-Menü **„🔗 Left ▾“** statt „🔗 Links ▾“. Ursache: Die Audio-Seite
+  benannte den Aufnahme-Kanal schlicht „Links“/„Rechts“, und der Übersetzungseintrag „Links“ → „Left“ galt für die ganze
+  Seite – auch für das Link-Menü.
+
+**Behoben**
+- Der Aufnahme-Kanal heißt jetzt eindeutig **„Linker Kanal“ / „Rechter Kanal“** (EN „Left channel“/„Right channel“, dazu ES,
+  FR, HU, IT, NL, SV). Der allgemeine Eintrag „Links“ → „Left“ ist entfernt; das Link-Menü heißt wieder in allen Sprachen
+  richtig (EN „Links“, FR „Liens“, ES „Enlaces“ …).
+- Geprüft im Browser: englische Kopfleiste zeigt „🔗 Links ▾“, die Kanalauswahl auf 🔊 Audio „Mono mix (both channels) ·
+  Left channel · Right channel“.
+
 ## [1.9.0] – 2026-12-05
 
 ### 📶 WLAN-Verwaltung mit Suche und Profil-Manager
