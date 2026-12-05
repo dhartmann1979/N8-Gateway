@@ -77,6 +77,10 @@ Der Assistent fragt in sechs Schritten: **Funkmodul** (SA818 70 cm oder 2 m, �
 
 Unter **⚙️ Admin → 📻 SA818** ist **Lizenzfrei** voreingestellt: Kanalliste **PMR446** (70 cm) bzw. **Freenet** (2 m). Im **Amateurfunk**-Modus gibt es einen Frequenzregler und die direkte Eingabe (144–146 / 430–440 MHz). CTCSS/DCS, Squelch, Lautstärke und Filter sind einzeln einstellbar. Bei jedem Start prüft das Gateway das Modul und schreibt es nur bei Abweichung neu.
 
+**Neu in 1.8.0 – SA868S:** Meldet das Modul eine Firmware wie `SA868S_V1.0`, erscheint oben **🧩 Erkannt: SA868S**. Dann gibt es im AFU-Modus die **Sendeleistung** (niedrig / hoch ≈ 2 W; lizenzfrei immer niedrig) statt der Kanalbreite (fest 12,5 kHz), die Filter folgen dem SA868S-Datenblatt, und **📶 Kanäle abhören** zeigt, welche Kanäle gerade belegt sind (es wird nicht gesendet). Alle SA868S-Zusatzfunktionen stammen aus dem Datenblatt NiceRF SA868S V1.7 und sind als **„an Hardware ungetestet“** markiert.
+
+<p align="center"><img src="../../screenshots/admin-sa868s.png" alt="SA868S erkannt" width="90%"></p>
+
 ## 6. Display einrichten
 
 <p align="center"><img src="../../screenshots/admin-display-stil.png" alt="Display einrichten" width="90%"></p>

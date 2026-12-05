@@ -324,7 +324,8 @@ class RadioPort(Port):
             else:
                 r = await asyncio.wait_for(asyncio.to_thread(dev.verify, s), 25)
                 lines, changed = r["lines"], r["changed"]
-            self.sa_state.update(ok=True, version=dev.version, message="; ".join(lines), log=dev.log, changed=changed)
+            self.sa_state.update(ok=True, version=dev.version, family=dev.caps(s)["family"], message="; ".join(lines),
+                                 log=dev.log, changed=changed)
             self.router.event("info", ("SA818 programmiert – " if changed else "SA818 geprüft – ") + "; ".join(lines))
         except (Sa818Error, asyncio.TimeoutError) as e:
             msg = str(e) or "keine Antwort (Zeitüberschreitung)"
@@ -339,7 +340,7 @@ class RadioPort(Port):
     async def _rssi_loop(self) -> None:
         while True:
             await asyncio.sleep(2.0)
-            if self.ptt or self.tx_state != "idle":
+            if self.ptt or self.tx_state != "idle" or getattr(self, "sa_busy", False):
                 continue
             dev = Sa818(self.sa.get("port", "/dev/ttyS1"), int(self.sa.get("baud", 9600)), timeout=0.5)
             try:

@@ -10,6 +10,14 @@ Befehle (Datenblatt NiceRF SA818, wie im Python-Werkzeug „sa818“ von W6IPA, 
     AT+RSSI?                                     → RSSI=nnn                  Empfangsfeldstärke
     AT+VERSION                                   → +VERSION:SA818_V4.2
 
+SA868S (Firmware meldet z. B. „SA868S_V1.0“, Datenblatt NiceRF SA868S V1.7) – Unterschiede zum SA818:
+
+    AT+DMOSETGROUP=PWR,TXF,RXF,TXT,SQ,RXT        erstes Feld = Sendeleistung (0 = hoch ≈ 2 W, 1 = niedrig), nur 12,5 kHz
+    AT+SETFILTER=PRE,HPF,LPF                     jede Stufe 0 = an, 1 = aus
+    S+455.2250                                   → S=0 (Signal da) / S=1 (frei)  Kanal abhören (nicht mit Squelch 0)
+    AT+RSSI?                                     → RSSI:XXX
+    AT+SETTAIL, AT+VERSION, AT+DMOREADGROUP stehen nicht im SA868S-Datenblatt – werden versucht, Fehler stören nicht.
+
 Töne: „0000“ = keiner, CTCSS „0001“…„0038“ (Index in ``CTCSS``), DCS z. B. „023N“ (normal) oder „023I“ (invertiert).
 PTT, Squelch (SQ), H/L und PD sind Pins am Modul – sie hängen am GPIO-Header oder an der CM108-Soundkarte
 (``radio/control.py``), nicht an der seriellen Schnittstelle.
@@ -45,6 +53,59 @@ AFU_RANGES = {"2m": (144.0, 146.0), "70cm": (430.0, 440.0)}
 
 class Sa818Error(Exception):
     """Meldung für den Admin."""
+
+
+SA868S_DATASHEET = "Datenblatt NiceRF SA868S V1.7"
+SA818_SOURCE = "Datenblatt NiceRF SA818"
+
+
+def family(version: str) -> str:
+    """Modulfamilie aus der Firmware-Kennung: „SA868S_V1.0“ → sa868s, sonst sa818 (SA818, SA818S, SA868, DRA818)."""
+    v = str(version or "").strip().upper().replace("-", "").replace(" ", "")
+    return "sa868s" if v.startswith("SA868S") else "sa818"
+
+
+def capabilities(version: str) -> dict:
+    """Was das Modul laut Datenblatt kann – abhängig von der ausgelesenen Firmware. ``features`` ist die Liste für die
+    Oberfläche; ``tested`` = an echter Hardware bestätigt (bisher bei keiner SA868S-Zusatzfunktion)."""
+    fam = family(version)
+    if fam == "sa868s":
+        return {
+            "family": "sa868s", "label": "SA868S", "version": version or "",
+            "power": True,            # erstes Feld von DMOSETGROUP = Sendeleistung
+            "bandwidth_25": False,    # nur 12,5 kHz
+            "filter_zero_on": True,   # SETFILTER: 0 = an
+            "scan": True,             # S+Frequenz
+            "settail": "unbekannt",   # nicht im Datenblatt
+            "features": [
+                {"id": "power", "title": "Sendeleistung hoch (≈ 2 W, 31–33 dBm) / niedrig (24–26 dBm) per AT-Befehl",
+                 "source": SA868S_DATASHEET, "tested": False},
+                {"id": "bandwidth", "title": "Kanalbreite fest 12,5 kHz (kein 25-kHz-Betrieb)", "source": SA868S_DATASHEET, "tested": False},
+                {"id": "filter", "title": "Filter Pre-/De-Emphasis, Hochpass, Tiefpass (0 = an, 1 = aus)", "source": SA868S_DATASHEET, "tested": False},
+                {"id": "scan", "title": "Kanal abhören (S+Frequenz → belegt/frei)", "source": SA868S_DATASHEET, "tested": False},
+                {"id": "rssi", "title": "Signalstärke RSSI (AT+RSSI?)", "source": SA868S_DATASHEET, "tested": False},
+                {"id": "volume", "title": "Lautstärke 1–8, Squelch 0–8, 38 CTCSS, DCS normal/invertiert", "source": SA868S_DATASHEET, "tested": False},
+                {"id": "tail", "title": "Schwanzton (AT+SETTAIL) – nicht im Datenblatt, wird nur versucht", "source": "", "tested": False},
+            ],
+        }
+    return {"family": "sa818", "label": "SA818", "version": version or "", "power": False, "bandwidth_25": True,
+            "filter_zero_on": False, "scan": False, "settail": "ja", "features": []}
+
+
+def caps_of(c: dict, caps: dict | None = None) -> dict:
+    return caps if caps is not None else capabilities(c.get("firmware") or "")
+
+
+def tx_power_high(c: dict) -> bool:
+    """Hohe Leistung nur im AFU-Modus und nur, wenn ausdrücklich gewählt – lizenzfrei immer niedrig."""
+    return (c.get("op") or "free") == "afu" and str(c.get("tx_power") or "low") == "high"
+
+
+def first_field(c: dict, caps: dict) -> int:
+    """Erstes Feld von AT+DMOSETGROUP: SA818 = Kanalbreite (0/1), SA868S = Sendeleistung (0 = hoch, 1 = niedrig)."""
+    if caps.get("power"):
+        return 0 if tx_power_high(c) else 1
+    return 1 if int(c.get("bandwidth", 0)) else 0
 
 
 def tone_code(kind: str, value: str) -> str:
@@ -127,11 +188,12 @@ def check_afu(c: dict) -> None:
             raise Sa818Error(f"{f:.4f} MHz liegt nicht im Amateurfunkband {band_of(c)} ({lo:.0f}–{hi:.0f} MHz)")
 
 
-def group_values(c: dict) -> tuple:
-    """(BW, TX, RX, TX-Ton, SQ, RX-Ton) – so, wie es das Modul zurückmeldet (zum Vergleich beim Start)."""
+def group_values(c: dict, caps: dict | None = None) -> tuple:
+    """(BW bzw. Leistung, TX, RX, TX-Ton, SQ, RX-Ton) – so, wie es das Modul zurückmeldet (zum Vergleich beim Start)."""
+    caps = caps_of(c, caps)
     c = effective(c)
     model = c.get("model", "SA818-U")
-    return (1 if int(c.get("bandwidth", 0)) else 0, check_freq(c.get("tx_freq", ""), model),
+    return (first_field(c, caps), check_freq(c.get("tx_freq", ""), model),
             check_freq(c.get("rx_freq", "") or c.get("tx_freq", ""), model), tone_code(c.get("tx_tone_type"), c.get("tx_tone")),
             int(c.get("squelch", 4)), tone_code(c.get("rx_tone_type"), c.get("rx_tone")))
 
@@ -153,8 +215,9 @@ def same_group(have: tuple | None, want: tuple) -> bool:
     return True
 
 
-def group_command(c: dict) -> str:
-    """AT+DMOSETGROUP aus den Einstellungen (``sa818``)."""
+def group_command(c: dict, caps: dict | None = None) -> str:
+    """AT+DMOSETGROUP aus den Einstellungen (``sa818``) – erstes Feld je nach Firmware (siehe ``first_field``)."""
+    caps = caps_of(c, caps)
     c = effective(c)
     check_afu(c)
     model = c.get("model", "SA818-U")
@@ -163,14 +226,25 @@ def group_command(c: dict) -> str:
     sq = int(c.get("squelch", 4))
     if not 0 <= sq <= 8:
         raise Sa818Error("Squelch muss zwischen 0 (offen) und 8 liegen")
-    bw = 1 if int(c.get("bandwidth", 0)) else 0
+    bw = first_field(c, caps)
     return (f"AT+DMOSETGROUP={bw},{tx},{rx},{tone_code(c.get('tx_tone_type'), c.get('tx_tone'))},{sq},"
             f"{tone_code(c.get('rx_tone_type'), c.get('rx_tone'))}")
 
 
-def filter_command(c: dict) -> str:
+def filter_command(c: dict, caps: dict | None = None) -> str:
+    caps = caps_of(c, caps)
+    if caps.get("filter_zero_on"):            # SA868S-Datenblatt: jede Stufe 0 = an, 1 = aus
+        return "AT+SETFILTER=" + ",".join(str(int(not c.get(k, True))) for k in ("emphasis", "highpass", "lowpass"))
     # wie das Werkzeug „sa818“: Pre-/De-Emphasis 0 = an, Hoch-/Tiefpass 1 = an
     return f"AT+SETFILTER={int(not c.get('emphasis', True))},{int(bool(c.get('highpass', True)))},{int(bool(c.get('lowpass', True)))}"
+
+
+def describe_first(c: dict, caps: dict) -> str:
+    e = effective(c)
+    if caps.get("power"):
+        hi = tx_power_high(e)
+        return "Leistung " + ("hoch (≈ 2 W)" if hi else "niedrig") + ("" if (e.get("op") or "free") == "afu" else " (lizenzfrei fest)")
+    return ("25" if int(e.get("bandwidth", 0)) else "12,5") + " kHz"
 
 
 class Sa818:
@@ -183,6 +257,10 @@ class Sa818:
         self.ser = None
         self.version = ""
         self.log: list[str] = []
+
+    def caps(self, c: dict | None = None) -> dict:
+        """Fähigkeiten nach der gerade gelesenen Firmware, sonst nach der zuletzt gespeicherten."""
+        return capabilities(self.version or (c or {}).get("firmware") or "")
 
     def open(self) -> None:
         if self.ser is not None:
@@ -259,14 +337,15 @@ class Sa818:
     def verify(self, c: dict) -> dict:
         """Beim Start: Modul fragen, ob es richtig eingestellt ist – nur bei Abweichung (oder ohne Rücklesen) neu schreiben."""
         ver = self.connect()
-        want = group_values(c)
+        caps = self.caps(c)
+        want = group_values(c, caps)
         have = self.read_group()
         if same_group(have, want):
             vol = max(1, min(8, int(c.get("volume", 6))))
             self.cmd(f"AT+DMOSETVOLUME={vol}", "+DMOSETVOLUME:0")          # Lautstärke/Filter kann man nicht zurücklesen
-            self.cmd(filter_command(c), "+DMOSETFILTER:0")
-            return {"ok": True, "changed": False, "version": ver, "lines": [f"Modul: {ver or 'SA818'}",
-                    f"Konfiguration geprüft – stimmt (TX {want[1]} / RX {want[2]} MHz, Squelch {want[4]})"]}
+            self.cmd(filter_command(c, caps), "+DMOSETFILTER:0")
+            return {"ok": True, "changed": False, "version": ver, "family": caps["family"], "lines": [f"Modul: {ver or 'SA818'}",
+                    f"Konfiguration geprüft – stimmt (TX {want[1]} / RX {want[2]} MHz, Squelch {want[4]}, {describe_first(c, caps)})"]}
         lines = self.program(c, connected=True)
         after = self.read_group()
         if have is None:
@@ -275,17 +354,18 @@ class Sa818:
             raise Sa818Error(f"Modul meldet nach dem Schreiben {after}, erwartet {want}")
         else:
             lines.append(f"Abweichung korrigiert (vorher TX {have[1]} / RX {have[2]} MHz, Squelch {have[4]})")
-        return {"ok": True, "changed": True, "version": ver, "lines": lines}
+        return {"ok": True, "changed": True, "version": ver, "family": caps["family"], "lines": lines}
 
     def program(self, c: dict, connected: bool = False) -> list[str]:
         """Kanal, Filter, Lautstärke und Schwanzton schreiben. Rückgabe: Protokollzeilen."""
         c = effective(c)
         out = [f"Modul: {self.version if connected else self.connect() or 'SA818'}"]
-        self.cmd(group_command(c), "+DMOSETGROUP:0")
+        caps = self.caps(c)
+        self.cmd(group_command(c, caps), "+DMOSETGROUP:0")
         out.append(f"Kanal: TX {check_freq(c['tx_freq'], c.get('model', 'SA818-U'))} / RX "
                    f"{check_freq(c.get('rx_freq') or c['tx_freq'], c.get('model', 'SA818-U'))} MHz, "
-                   f"{'25' if int(c.get('bandwidth', 0)) else '12,5'} kHz, Squelch {c.get('squelch', 4)}")
-        self.cmd(filter_command(c), "+DMOSETFILTER:0")
+                   f"{describe_first(c, caps)}{', 12,5 kHz' if caps.get('power') else ''}, Squelch {c.get('squelch', 4)}")
+        self.cmd(filter_command(c, caps), "+DMOSETFILTER:0")
         out.append("Filter: " + ", ".join(n for n, k in (("Emphasis", "emphasis"), ("Hochpass", "highpass"), ("Tiefpass", "lowpass"))
                                           if c.get(k, True)) or "Filter: alle aus")
         vol = max(1, min(8, int(c.get("volume", 6))))
@@ -295,9 +375,41 @@ class Sa818:
             try:
                 self.cmd(f"AT+SETTAIL={1 if c.get('close_tail', True) else 0}", "+DMOSETTAIL:0")
                 out.append("Schwanzton: " + ("unterdrückt" if c.get("close_tail", True) else "an"))
-            except Sa818Error as e:            # ältere Firmware kennt SETTAIL nicht
+            except Sa818Error as e:            # ältere Firmware (und laut Datenblatt auch SA868S) kennt SETTAIL nicht
                 out.append(f"Schwanzton: nicht gesetzt ({e})")
         return out
+
+    def listen(self, freq: str) -> bool | None:
+        """SA868S: „S+Frequenz“ – True = Signal auf dem Kanal, False = frei, None = keine verwertbare Antwort."""
+        try:
+            t = self.cmd(f"S+{float(str(freq).replace(',', '.')):.4f}")
+        except (Sa818Error, ValueError):
+            return None
+        m = re.search(r"S\s*=\s*([01])", t)
+        return None if not m else m.group(1) == "0"
+
+    def channel_scan(self, c: dict, freqs: list[tuple] | None = None) -> dict:
+        """Kanäle nacheinander abhören (SA868S, S+). Danach die eigene Einstellung wieder schreiben – das Datenblatt sagt
+        nicht, ob S+ die eingestellte Frequenz verändert. Squelch 0 geht laut Datenblatt nicht."""
+        self.connect()
+        caps = self.caps(c)
+        if not caps.get("scan"):
+            raise Sa818Error(f"Kanal abhören gibt es laut Datenblatt nur beim SA868S (Firmware: {self.version or '?'})")
+        if int(c.get("squelch", 4)) == 0:
+            raise Sa818Error("Mit Squelch 0 (offen) kann das Modul nicht abhören – Squelch 1–8 einstellen")
+        if freqs is None:
+            e = effective(c)
+            freqs = list(CHANNEL_LISTS[band_of(e)]["channels"]) if (e.get("op") or "free") == "free" else [("TX", e["tx_freq"])]
+        res = []
+        for ch, f in freqs:
+            busy = self.listen(f)
+            res.append({"channel": ch, "freq": f, "busy": busy})
+        restored = True
+        try:
+            self.cmd(group_command(c, caps), "+DMOSETGROUP:0")
+        except Sa818Error:
+            restored = False
+        return {"ok": True, "version": self.version, "results": res, "restored": restored}
 
     def rssi(self) -> int | None:
         try:
@@ -318,7 +430,7 @@ def probe(port: str, bauds=(9600,), serial_factory=None) -> dict | None:  # noqa
                 ver = v.split(":", 1)[-1].strip()
             except Sa818Error:
                 ver = ""
-            return {"port": port, "baud": b, "version": ver, "group": d.read_group()}
+            return {"port": port, "baud": b, "version": ver, "family": family(ver), "group": d.read_group()}
         except Sa818Error:
             continue
         finally:

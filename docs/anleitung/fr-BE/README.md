@@ -71,6 +71,8 @@ L’assistant demande en six étapes : **module radio** (SA818 70 cm ou 2 m, �
 
 Sous **⚙️ Admin → 📻 SA818**, le mode **sans licence** est préréglé : liste **PMR446** (70 cm) ou **Freenet** (2 m). Le mode **radioamateur** propose un curseur de fréquence et la saisie directe (144–146 / 430–440 MHz). CTCSS/DCS, squelch, volume et filtres se règlent séparément. À chaque démarrage, la passerelle vérifie le module et ne le réécrit qu’en cas d’écart.
 
+**Nouveau en 1.8.0 – SA868S :** si le module indique un firmware comme `SA868S_V1.0`, **🧩 Détecté : SA868S** apparaît en haut. En mode radioamateur, on choisit alors la **puissance d’émission** (basse / haute ≈ 2 W ; sans licence toujours basse) au lieu de la largeur de canal (fixe 12,5 kHz), les filtres suivent la fiche technique du SA868S et **📶 Écouter les canaux** montre quels canaux sont occupés (rien n’est émis). Toutes les fonctions SA868S viennent de la fiche technique NiceRF SA868S V1.7 et sont marquées **« non testé sur le matériel »**.
+
 ## 6. Configurer l’écran
 
 <p align="center"><img src="../../screenshots/admin-display-stil.png" alt="Configurer l’écran" width="90%"></p>

@@ -40,7 +40,7 @@ Platine wählen, WLAN und Passwort eintragen, Image bauen, <b>SD-Karte direkt au
 
 | | |
 |---|---|
-| 📡 **SA818 direkt** | Modul wird an allen seriellen Schnittstellen **automatisch gesucht**, die **Firmware gelesen** und im Webinterface angezeigt. **Bei jedem Start** wird die Einstellung zurückgelesen und nur bei Abweichung neu geschrieben |
+| 📡 **SA818 direkt** | Modul wird an allen seriellen Schnittstellen **automatisch gesucht**, die **Firmware gelesen** und im Webinterface angezeigt. **Bei jedem Start** wird die Einstellung zurückgelesen und nur bei Abweichung neu geschrieben. **SA868S** (ab 1.8.0) wird an der Firmware erkannt: Sendeleistung, Filter nach Datenblatt, Kanäle abhören |
 | 🆓 **Lizenzfrei als Standard** | Bei der Einrichtung wählst du **70 cm (SA818-U)** oder **2 m (SA818-V)** – dazu gibt es fertige Kanallisten **PMR446 (16 Kanäle)** und **Freenet (6 Kanäle)**, 12,5 kHz, RX = TX |
 | 🎓 **AFU-Modus** | Mit Amateurfunk-Zulassung: Frequenz frei per **Frequenzregler oder direkter Eingabe** (144–146 / 430–440 MHz), Kanalbreite, getrennte RX/TX |
 | 🎚️ **Fein einstellbar** | **CTCSS** (38 Töne) und **DCS** (normal/invertiert) getrennt für Senden und Empfang, **Lautstärke 1–8**, **Squelch 0–8**, Pre-/De-Emphasis, Hoch- und Tiefpass, Squelch-Tail |

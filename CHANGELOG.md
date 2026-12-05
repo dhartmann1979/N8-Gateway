@@ -2,6 +2,62 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.8.0] – 2026-12-05
+
+### 📡 SA868S: Zusatzfunktionen nach ausgelesener Firmware
+
+**Ausgangslage**
+- Ein Modul mit der Firmware **`SA868S_V1.0`** wurde bisher wie ein SA818 behandelt. Laut **Datenblatt NiceRF SA868S
+  V1.7** unterscheidet sich der Befehlssatz aber an entscheidenden Stellen.
+- **Wichtig:** Beim SA868S ist das erste Feld von `AT+DMOSETGROUP` die **Sendeleistung** (0 = hoch, 1 = niedrig), nicht
+  die Kanalbreite. Das Gateway schickte im lizenzfreien Betrieb bisher „0“ – beim SA868S heißt das **hohe Leistung
+  (≈ 2 W)** auf PMR446/Freenet. Das ist behoben.
+
+**Neu**
+- **Erkennung an der Firmware:** Beginnt die Kennung mit `SA868S` (beim Suchen, beim Start oder aus der gespeicherten
+  Firmware), schaltet das Gateway auf den SA868S-Befehlssatz. Oben auf der Seite **📡 SA818 Funkmodul** steht dann
+  **🧩 Erkannt: SA868S** mit allen Zusatzfunktionen und der Quelle. Jede Funktion trägt die Marke
+  **„an Hardware ungetestet“**, bis sie an einem echten Modul bestätigt ist.
+- **Sendeleistung:** **Lizenzfrei immer niedrig** (fest, auch wenn „hoch“ gespeichert wäre). Im **AFU-Modus** neue Auswahl
+  **🔋 Niedrig (24–26 dBm)** / **⚡ Hoch (≈ 2 W, 31–33 dBm)**, Vorgabe niedrig. Hinweis: Liegt der H/L-Pin auf GND, ist das
+  Modul laut Datenblatt fest auf niedrig.
+- **Kanalbreite:** Das SA868S kann nur **12,5 kHz** – die 25-kHz-Auswahl verschwindet, an ihrer Stelle steht die Leistung.
+  Eine gespeicherte 25-kHz-Einstellung wird beim SA868S nicht ins Modul geschrieben.
+- **Filter nach Datenblatt:** `AT+SETFILTER` – beim SA868S ist jede Stufe **0 = an, 1 = aus** (alle an =
+  `AT+SETFILTER=0,0,0`). Beim SA818 bleibt alles wie bisher.
+- **📶 Kanäle abhören:** Neuer Knopf (nur SA868S). Das Modul hört mit `S+Frequenz` jeden Kanal der Liste ab
+  (lizenzfrei) bzw. die eingestellte Frequenz (AFU) und meldet **belegt** oder **frei** – als Kachelraster auf der Seite.
+  **Es wird nicht gesendet.** Mit Squelch 0 geht das laut Datenblatt nicht, das Gateway sagt es dann. Weil das
+  Datenblatt offenlässt, ob `S+` die Einstellung verändert, wird danach die eigene Einstellung wieder geschrieben.
+  Während des Abhörens pausiert die RSSI-Abfrage. Neue Schnittstelle `POST /api/admin/sa818/listen`.
+- **Signalstärke:** `AT+RSSI?` liefert beim SA868S `RSSI:XXX` – wird wie bisher gelesen und angezeigt.
+- **Schwanzton:** `AT+SETTAIL` steht **nicht** im SA868S-Datenblatt. Das Gateway versucht es weiter; lehnt das Modul ab,
+  steht das nur im Protokoll („Schwanzton: nicht gesetzt“). Der Schalter ist beim SA868S entsprechend beschriftet.
+- Protokoll und Prüfmeldung nennen die Leistung („Leistung niedrig (lizenzfrei fest)“), die Live-Daten enthalten die
+  Modulfamilie.
+
+**Nicht im Datenblatt – daher nicht behauptet**
+- `AT+VERSION` und `AT+DMOREADGROUP` stehen nicht im SA868S-Datenblatt. Das Gerät meldet die Firmware trotzdem
+  (so wird es erkannt); kann es die Einstellung nicht zurückmelden, schreibt das Gateway sie beim Start wie bei alten
+  SA818-Firmwares einfach neu.
+- Zwischen Datenblatt-Tabelle (400–480 MHz) und Befehlsbeschreibung (400–470 MHz) gibt es einen Widerspruch beim
+  UHF-Bereich. PMR446 und das 70-cm-AFU-Band liegen in beiden Bereichen.
+
+**Nach dem Update**
+- Einmal **🔍 Modul prüfen**: Ein SA868S, das bisher mit hoher Leistung lief, wird als Abweichung erkannt und auf niedrig
+  gestellt (lizenzfrei).
+
+**Tests**
+- `tests/test_sa818.py`: simuliertes SA868S nach Datenblatt (Leistung im ersten Feld, `S+` → `S=0/1`, `RSSI:XXX`,
+  `SETTAIL`/`READGROUP` unbekannt): Erkennung, lizenzfrei immer niedrig, AFU hoch/niedrig, keine 25 kHz, Filter-Polarität,
+  Programmieren und Prüfen, Abhören aller 16 PMR-Kanäle mit Zurückschreiben, Squelch 0 abgelehnt, SA818 unverändert.
+- `tests/test_gateway_api.py`: Fähigkeiten in `/api/admin/sa818` und `/check` nach gespeicherter Firmware.
+- Screenshots `admin-sa868s.png`, `admin-sa868s-afu.png`, `admin-sa868s-abhoeren.png`
+  (`N8G_DEMO_SA868S=1 python3 tests/demo_server.py`, `node tests/screenshots.js sa868s`).
+
+**Doku**
+- Handbuch: neuer Abschnitt *SA868S – Zusatzfunktionen nach Firmware*; Anleitung (9 Sprachen) Abschnitt 5 ergänzt;
+  README und TECHNIK.
 ## [1.7.5] – 2026-12-05
 
 ### 🎙️ Orange-Pi-Codec: Aufnahmequelle wird eingeschaltet – die eigentliche Ursache des pcm_read-Fehlers

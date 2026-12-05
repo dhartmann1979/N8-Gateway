@@ -105,7 +105,8 @@ DEFAULTS: dict = {
         "op": "free",                # free = lizenzfrei (PMR446 / Freenet, Kanalliste) | afu = Amateurfunk (Frequenz frei)
         "channel": 1,
         "tx_freq": "446.00625", "rx_freq": "446.00625",
-        "bandwidth": 0,              # 0 = 12,5 kHz, 1 = 25 kHz (nur AFU)
+        "bandwidth": 0,              # 0 = 12,5 kHz, 1 = 25 kHz (nur AFU, nicht beim SA868S)
+        "tx_power": "low",           # SA868S: low | high (≈ 2 W, nur AFU) – lizenzfrei immer low
         "tx_tone_type": "none", "tx_tone": "88.5", "rx_tone_type": "none", "rx_tone": "88.5",
         "squelch": 4, "volume": 6,
         "emphasis": True, "highpass": True, "lowpass": True, "close_tail": True,

@@ -7,6 +7,8 @@
  *   node tests/screenshots.js setup
  *   node tests/screenshots.js audio                      → nur die 🔊 Audio-Seite (Mischpult mit Kanalzügen, VU, Einpegeln)
  *   node tests/screenshots.js security                   → nur Benutzer, Sitzungen, Protokoll, Keep-Alive, Berechtigungen (docs/SICHERHEIT.md)
+ *   N8G_DEMO_SA868S=1 python3 tests/demo_server.py &    → Modul meldet „SA868S_V1.0“
+ *   node tests/screenshots.js sa868s                     → SA818-Seite mit SA868S-Zusatzfunktionen (lizenzfrei, AFU, Kanäle abhören)
  *   node tests/screenshots.js display                    → nur die 🖥️ Display-Seiten (Hardware, Stil, Beispiele, Zeichen-LCD)
  *   (Beispielbilder aller Display-Vorlagen: python3 tools/display_examples.py)
  *
@@ -109,6 +111,20 @@ async function shot(ctx, file, url, png) {   // Display-Vorschau direkt als Bild
       const r = await ctx.request.post(BASE + '/api/admin/display/preview', { headers: { 'X-N8': '1' }, data: { options: o, scale: o.width > 400 ? 1 : 2 } });
       require('fs').writeFileSync(path.join(OUT, f), await r.body());
     }
+    await b.close(); return;
+  }
+  if (MODE === 'sa868s') {
+    await login(page);
+    await page.click('button[data-tab=admin]'); await sleep(1200);
+    // Abhören ohne Hardware: Antwort wie vom SA868S (Kanal 3 und 9 belegt)
+    await page.route('**/api/admin/sa818/listen', r => r.fulfill({ json: { ok: true, version: 'SA868S_V1.0', restored: true,
+      results: Array.from({ length: 16 }, (_, i) => ({ channel: i + 1, freq: (446.00625 + i * 0.0125).toFixed(5), busy: i === 2 || i === 8 })) } }));
+    await admin(page, 'sa818', 'admin-sa868s.png');
+    await page.click('#saListen'); await sleep(1200);
+    const box = await page.$('#saListenBox'); if (box) { await box.scrollIntoViewIfNeeded(); await box.screenshot({ path: path.join(OUT, 'admin-sa868s-abhoeren.png') }); }
+    await page.evaluate(() => { Object.assign(S.cfg.sa818, { op: 'afu', tx_freq: '438.5000', rx_freq: '438.5000', tx_power: 'high' }); renderSa818(); }); await sleep(1800);
+    const pw = await page.$('#saPow'); if (pw) await pw.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(OUT, 'admin-sa868s-afu.png') });
     await b.close(); return;
   }
   if (MODE === 'setup') {

@@ -71,6 +71,8 @@ De assistent vraagt in zes stappen: **radiomodule** (SA818 70 cm of 2 m, 🔎 zo
 
 Onder **⚙️ Admin → 📻 SA818** is **licentievrij** voorgeselecteerd: kanaallijst **PMR446** (70 cm) of **Freenet** (2 m). De modus **zendamateur** biedt een frequentieschuif en directe invoer (144–146 / 430–440 MHz). CTCSS/DCS, squelch, volume en filters zijn apart instelbaar. Bij elke start controleert de gateway de module en schrijft hem alleen bij afwijking opnieuw.
 
+**Nieuw in 1.8.0 – SA868S:** meldt de module een firmware zoals `SA868S_V1.0`, dan verschijnt bovenaan **🧩 Herkend: SA868S**. In de amateurmodus kies je dan het **zendvermogen** (laag / hoog ≈ 2 W; licentievrij altijd laag) in plaats van de kanaalbreedte (vast 12,5 kHz), de filters volgen het SA868S-datablad en **📶 Kanalen beluisteren** toont welke kanalen bezet zijn (er wordt niet gezonden). Alle SA868S-functies komen uit het datablad NiceRF SA868S V1.7 en zijn gemarkeerd als **„niet getest op hardware”**.
+
 ## 6. Display instellen
 
 <p align="center"><img src="../../screenshots/admin-display-stil.png" alt="Display instellen" width="90%"></p>

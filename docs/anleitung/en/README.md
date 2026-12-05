@@ -75,6 +75,10 @@ The wizard asks in six steps: **radio module** (SA818 70 cm or 2 m, 🔎 search 
 
 Under **⚙️ Admin → 📻 SA818**, **licence-free** is the default: channel list **PMR446** (70 cm) or **Freenet** (2 m). **Amateur radio** mode offers a frequency slider and direct entry (144–146 / 430–440 MHz). CTCSS/DCS, squelch, volume and filters can each be adjusted. On every start the gateway checks the module and only rewrites it if something differs.
 
+**New in 1.8.0 – SA868S:** If the module reports firmware such as `SA868S_V1.0`, **🧩 Detected: SA868S** appears at the top. In amateur mode you then choose the **transmit power** (low / high ≈ 2 W; licence-free is always low) instead of the channel width (fixed 12.5 kHz), the filters follow the SA868S datasheet, and **📶 Listen to channels** shows which channels are busy (nothing is transmitted). All SA868S extras come from the NiceRF SA868S V1.7 datasheet and are marked **“untested on hardware”**.
+
+<p align="center"><img src="../../screenshots/admin-sa868s.png" alt="SA868S detected" width="90%"></p>
+
 ## 6. Set up the display
 
 <p align="center"><img src="../../screenshots/admin-display-stil.png" alt="Set up the display" width="90%"></p>

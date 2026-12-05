@@ -127,20 +127,25 @@ def register(app: FastAPI, gw, require_admin, require_human) -> None:  # noqa: A
     async def sa818_get(_: str = Depends(require_admin)) -> dict:
         p = gw.router.ports.get("radio")
         c = db.load_config()["sa818"]
+        st = getattr(p, "sa_state", None) or {}
+        caps = sa818.capabilities(st.get("version") or c.get("firmware") or "")
         try:
-            cmd, err = sa818.group_command(c), ""
+            cmd, err = sa818.group_command(c, caps), ""
         except sa818.Sa818Error as e:
             cmd, err = "", str(e)
         return {**sa818_meta(), "state": getattr(p, "sa_state", None), "effective": sa818.effective(c), "command": cmd,
-                "filter": sa818.filter_command(c), "error": err, "band": sa818.band_of(c),
+                "caps": caps, "filter": sa818.filter_command(c, caps), "error": err, "band": sa818.band_of(c),
                 "frn_band": __import__("n8gateway.radio.port", fromlist=["band_string"]).band_string(gw.cfg["radio"], c)}
 
     @app.post("/api/admin/sa818/check")
     async def sa818_check(data: dict = Body(...), _: str = Depends(require_admin)) -> dict:
         """Ungespeicherte Einstellungen prüfen (Frequenz im Band, Töne) – für die Live-Anzeige auf der Seite."""
         c = {**db.load_config()["sa818"], **{k: v for k, v in (data or {}).items() if k in DEFAULTS["sa818"]}}
+        st = getattr(gw.router.ports.get("radio"), "sa_state", None) or {}
+        caps = sa818.capabilities(st.get("version") or c.get("firmware") or "")
         try:
-            return {"ok": True, "command": sa818.group_command(c), "filter": sa818.filter_command(c), "effective": sa818.effective(c)}
+            return {"ok": True, "command": sa818.group_command(c, caps), "filter": sa818.filter_command(c, caps),
+                    "effective": sa818.effective(c), "family": caps["family"]}
         except (sa818.Sa818Error, ValueError, KeyError) as e:
             return {"ok": False, "error": str(e)}
 
@@ -172,6 +177,28 @@ def register(app: FastAPI, gw, require_admin, require_human) -> None:  # noqa: A
             p.sa["firmware"] = st["version"]
         gw.router.event("info", f"SA818 {'programmiert' if data.get('force') else 'geprüft'} von {user}")
         return st
+
+    @app.post("/api/admin/sa818/listen")
+    async def sa818_listen(user: str = Depends(require_admin)) -> dict:
+        """SA868S: Kanäle der Liste (lizenzfrei) bzw. die AFU-Frequenz mit „S+“ abhören – belegt oder frei. Sendet nicht."""
+        p = radio()
+        if not p.sa.get("enabled"):
+            raise HTTPException(400, "SA818-Steuerung ist ausgeschaltet")
+        if p.ptt or p.tx_state != "idle":
+            raise HTTPException(409, "Gateway sendet gerade")
+        c = db.load_config()["sa818"]
+        dev = sa818.Sa818(c.get("port", "/dev/ttyS1"), int(c.get("baud", 9600)))
+        p.sa_busy = True
+        try:
+            r = await asyncio.wait_for(asyncio.to_thread(dev.channel_scan, c), 60)
+        except (sa818.Sa818Error, asyncio.TimeoutError) as e:
+            return {"ok": False, "error": str(e) or "keine Antwort (Zeitüberschreitung)", "log": dev.log}
+        finally:
+            p.sa_busy = False
+            await asyncio.to_thread(dev.close)
+        busy = [str(x["channel"]) for x in r["results"] if x["busy"]]
+        gw.router.event("info", f"SA868S Kanäle abgehört von {user}: " + (("belegt " + ", ".join(busy)) if busy else "alles frei"))
+        return {**r, "log": dev.log}
 
     @app.post("/api/admin/sa818/antenna")
     async def sa818_antenna(data: dict = Body(...), user: str = Depends(require_admin)) -> dict:

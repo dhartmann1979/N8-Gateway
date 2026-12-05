@@ -154,3 +154,90 @@ def test_rssi_and_errors():
 def test_frn_band_string():
     assert band_string({}, cfg(enabled=True, band="70cm", channel=1, tx_tone_type="ctcss", tx_tone="88.5")) == "446.00625FM CTC88.5"
     assert band_string({}, cfg(enabled=True, band="2m", channel=1, tx_tone_type="none")) == "149.025FM"
+
+
+# ---------------------------------------------------------------- SA868S (Firmware „SA868S_V1.0“, Datenblatt V1.7)
+class FakeSa868s(FakeModule):
+    """Simuliert ein SA868S nach Datenblatt: erstes DMOSETGROUP-Feld = Leistung, „S+Frequenz“ → S=0/S=1, „RSSI:XXX“.
+    SETTAIL und DMOREADGROUP stehen nicht im Datenblatt – hier mit ERROR beantwortet."""
+    def __init__(self, busy=("446.0313",)):
+        super().__init__(version="SA868S_V1.0", readgroup=False)
+        self.busy = set(busy)
+
+    def write(self, data):
+        line = data.decode().strip()
+        if line.startswith("S+"):
+            self.writes.append(line)
+            self.out = (f"S={0 if line[2:] in self.busy else 1}\r\n").encode()
+        elif line == "AT+RSSI?":
+            self.writes.append(line)
+            self.out = b"RSSI:045\r\n"
+        elif line.startswith("AT+SETTAIL="):
+            self.writes.append(line)
+            self.out = b"ERROR\r\n"
+        else:
+            super().write(data)
+
+
+def test_family_and_caps():
+    assert S.family("SA868S_V1.0") == "sa868s" and S.family("sa868s-v1.0") == "sa868s"
+    assert S.family("SA818_V4.2") == "sa818" and S.family("SA868_V1.2") == "sa818" and S.family("") == "sa818"
+    c = S.capabilities("SA868S_V1.0")
+    assert c["power"] and c["scan"] and not c["bandwidth_25"] and c["filter_zero_on"]
+    assert c["features"] and all(f["tested"] is False for f in c["features"])          # nichts ist an Hardware bestätigt
+    assert all("Datenblatt" in f["source"] for f in c["features"] if f["id"] != "tail")
+    assert S.capabilities("SA818_V4.2")["features"] == [] and not S.capabilities("SA818_V4.2")["scan"]
+
+
+def test_sa868s_power_free_mode_always_low():
+    caps = S.capabilities("SA868S_V1.0")
+    # lizenzfrei: auch mit tx_power=high immer niedrig (Feld 1 = 1) – früher ging hier 0 = 2 W raus
+    cmd = S.group_command(cfg(band="70cm", op="free", channel=1, tx_power="high"), caps)
+    assert cmd.startswith("AT+DMOSETGROUP=1,446.006")
+    cmd = S.group_command(cfg(band="2m", op="free", channel=1, firmware="SA868S_V1.0"))   # Fähigkeiten aus gespeicherter Firmware
+    assert cmd.startswith("AT+DMOSETGROUP=1,149.0250")
+
+
+def test_sa868s_power_afu_and_no_25khz():
+    caps = S.capabilities("SA868S_V1.0")
+    base = dict(band="70cm", op="afu", tx_freq="438.5000", rx_freq="438.5000", bandwidth=1)
+    assert S.group_command(cfg(**base, tx_power="high"), caps).startswith("AT+DMOSETGROUP=0,438.5000")
+    assert S.group_command(cfg(**base, tx_power="low"), caps).startswith("AT+DMOSETGROUP=1,438.5000")   # 25 kHz zählt nicht
+    assert S.group_command(cfg(**base), caps).startswith("AT+DMOSETGROUP=1,")                         # Vorgabe: niedrig
+    # SA818 bleibt wie bisher: erstes Feld = Kanalbreite
+    assert S.group_command(cfg(**base, tx_power="high")).startswith("AT+DMOSETGROUP=1,438.5000")
+    assert S.group_command(cfg(**{**base, "bandwidth": 0}, tx_power="high")).startswith("AT+DMOSETGROUP=0,438.5000")
+
+
+def test_sa868s_filter_polarity():
+    caps = S.capabilities("SA868S_V1.0")
+    assert S.filter_command(cfg(emphasis=True, highpass=True, lowpass=True), caps) == "AT+SETFILTER=0,0,0"
+    assert S.filter_command(cfg(emphasis=False, highpass=False, lowpass=False), caps) == "AT+SETFILTER=1,1,1"
+    assert S.filter_command(cfg(emphasis=True, highpass=False, lowpass=True), caps) == "AT+SETFILTER=0,1,0"
+    assert S.filter_command(cfg(emphasis=True, highpass=True, lowpass=True)) == "AT+SETFILTER=0,1,1"     # SA818 unverändert
+
+
+def test_sa868s_program_and_verify():
+    m = FakeSa868s()
+    d = S.Sa818("/dev/ttyS1", serial_factory=m)
+    lines = d.program(cfg(band="70cm", op="free", channel=1, tx_tone_type="ctcss", tx_tone="88.5"))
+    assert d.version == "SA868S_V1.0"
+    assert any(w.startswith("AT+DMOSETGROUP=1,446.006") for w in m.writes) and "AT+SETFILTER=0,0,0" in m.writes
+    assert any("Leistung niedrig" in x for x in lines) and any("nicht gesetzt" in x for x in lines)    # SETTAIL stört nicht
+    r = S.Sa818("/dev/ttyS1", serial_factory=m).verify(cfg(band="70cm", op="free", channel=1))
+    assert r["ok"] and r["family"] == "sa868s"
+
+
+def test_sa868s_listen_channels():
+    m = FakeSa868s(busy=(f"{446.03125:.4f}",))
+    d = S.Sa818("/dev/ttyS1", serial_factory=m)
+    r = d.channel_scan(cfg(band="70cm", op="free", channel=1, squelch=4))
+    assert r["ok"] and r["restored"] and len(r["results"]) == 16
+    assert [x["channel"] for x in r["results"] if x["busy"]] == [3]
+    assert "S+446.0063" in m.writes or "S+446.0062" in m.writes
+    assert m.writes[-1].startswith("AT+DMOSETGROUP=1,446.006")              # eigene Einstellung zurückgeschrieben
+    with pytest.raises(S.Sa818Error):
+        S.Sa818("/dev/ttyS1", serial_factory=FakeSa868s()).channel_scan(cfg(squelch=0))
+    with pytest.raises(S.Sa818Error):                                        # SA818: Abhören gibt es nicht
+        S.Sa818("/dev/ttyS1", serial_factory=FakeModule()).channel_scan(cfg())
+    assert S.Sa818("/dev/ttyS1", serial_factory=FakeSa868s()).rssi() == 45   # „RSSI:XXX“ laut Datenblatt

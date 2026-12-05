@@ -71,6 +71,8 @@ Guiden frågar i sex steg: **radiomodul** (SA818 70 cm eller 2 m, 🔎 sök läs
 
 Under **⚙️ Admin → 📻 SA818** är **licensfritt** förvalt: kanallista **PMR446** (70 cm) eller **Freenet** (2 m). Läget **amatörradio** har ett frekvensreglage och direktinmatning (144–146 / 430–440 MHz). CTCSS/DCS, brusspärr, volym och filter ställs in var för sig. Vid varje start kontrollerar gatewayen modulen och skriver bara om den vid avvikelse.
 
+**Nytt i 1.8.0 – SA868S:** Om modulen rapporterar en firmware som `SA868S_V1.0` visas **🧩 Identifierad: SA868S** överst. I amatörläget väljer du då **sändareffekt** (låg / hög ≈ 2 W; licensfritt alltid låg) i stället för kanalbredd (fast 12,5 kHz), filtren följer SA868S-databladet och **📶 Lyssna på kanaler** visar vilka kanaler som är upptagna (inget sänds). Alla SA868S-funktioner kommer från databladet NiceRF SA868S V1.7 och är märkta **”ej testat på hårdvara”**.
+
 ## 6. Ställ in displayen
 
 <p align="center"><img src="../../screenshots/admin-display-stil.png" alt="Ställ in displayen" width="90%"></p>

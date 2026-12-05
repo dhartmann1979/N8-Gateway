@@ -10,7 +10,8 @@ n8gateway/
   frn_cluster.py    Master & Backup erkennen, Rückkehr zum Master
   radio/port.py     Funkseite: Soundkarte, PTT/Squelch, VOX, Kennung, SA818-Prüfung beim Start
   radio/control.py  PTT/Squelch über GPIO (gpiod-ABI über ioctl), CM108-HID, seriell (RTS/DTR, CTS/DSR/DCD/RI); Platinen und Pinbelegung
-  radio/sa818.py    SA818/SA868: AT-Befehle, Kanallisten PMR446/Freenet, AFU-Grenzen, Suche, Prüfen & Schreiben
+  radio/sa818.py    SA818/SA868: AT-Befehle, Kanallisten PMR446/Freenet, AFU-Grenzen, Suche, Prüfen & Schreiben;
+                    capabilities(Firmware) → SA868S-Befehlssatz (Leistung, Filter 0 = an, S+ Abhören)
   radio/audio_io.py ALSA-Soundkarte (Aufnahme/Wiedergabe 8 kHz), Vorführmodus
   leds.py           Status-LEDs: Zustand je Funktion (TX, RX, FRN, RS232, CM108, GPIO, SA818, Fehler …), GPIO-Ausgänge, 10 Hz
   display/render.py Bild für das Gerätedisplay (Pillow): Stile, Schriften, Aufteilungen, Treiber und Größen

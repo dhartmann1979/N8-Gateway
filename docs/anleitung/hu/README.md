@@ -71,6 +71,8 @@ A varázsló hat lépésben kérdez: **rádiómodul** (SA818 70 cm vagy 2 m, a �
 
 A **⚙️ Admin → 📻 SA818** alatt alapból **engedélymentes** mód: **PMR446** (70 cm) vagy **Freenet** (2 m) csatornalista. A **rádióamatőr** módban frekvencia-csúszka és közvetlen bevitel (144–146 / 430–440 MHz) van. CTCSS/DCS, zajzár, hangerő és szűrők külön állíthatók. Minden indításkor az átjáró ellenőrzi a modult, és csak eltérés esetén írja újra.
 
+**Új az 1.8.0-ban – SA868S:** Ha a modul `SA868S_V1.0`-hoz hasonló firmware-t jelez, felül megjelenik a **🧩 Felismerve: SA868S**. Rádióamatőr módban ekkor a csatornaszélesség (fix 12,5 kHz) helyett az **adóteljesítmény** választható (alacsony / magas ≈ 2 W; engedélymentesen mindig alacsony), a szűrők az SA868S adatlapját követik, a **📶 Csatornák lehallgatása** pedig megmutatja, mely csatornák foglaltak (nincs adás). Minden SA868S-funkció a NiceRF SA868S V1.7 adatlapból származik, és **„hardveren nem tesztelt”** jelölést kapott.
+
 ## 6. Kijelző beállítása
 
 <p align="center"><img src="../../screenshots/admin-display-stil.png" alt="Kijelző beállítása" width="90%"></p>

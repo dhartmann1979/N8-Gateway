@@ -151,7 +151,7 @@ Abschaltbar mit *Bei jedem Start prüfen und bei Abweichung neu schreiben* (Stan
 | Betriebsart | **Lizenzfrei** (Standard): Kanalliste, 12,5 kHz, RX = TX · **Amateurfunk**: freie Frequenz |
 | Kanal | PMR446 K1–K16 (446,00625–446,19375 MHz) bzw. Freenet K1–K6 (149,025–149,1125 MHz) |
 | Sende-/Empfangsfrequenz | nur AFU: per **Regler** (Schritt 12,5 kHz) oder **direkt eingeben**; 144–146 bzw. 430–440 MHz, getrennt für RX/TX |
-| Kanalbreite | nur AFU: 12,5 kHz (schmal) oder 25 kHz (breit) |
+| Kanalbreite | nur AFU: 12,5 kHz (schmal) oder 25 kHz (breit) – beim **SA868S** stattdessen **Sendeleistung** (siehe unten) |
 | Ton beim Senden / Empfang | keiner, **CTCSS** (67,0–250,3 Hz, 38 Töne) oder **DCS** (023–754, normal N / invertiert I) – getrennt |
 | Squelch (SQL) | 0 = offen · 1 = empfindlich … 8 = nur starke Signale |
 | Lautstärke (Modul) | 1–8, Pegel am NF-Ausgang zur Soundkarte (6 ist meist richtig) |
@@ -162,6 +162,33 @@ Abschaltbar mit *Bei jedem Start prüfen und bei Abweichung neu schreiben* (Stan
 Unten steht, **was ins Modul geschrieben wird** (`AT+DMOSETGROUP=…`, `AT+SETFILTER=…`) und welches **FRN-Band** daraus
 entsteht. **🔍 Modul prüfen** fragt das Modul jetzt, **⚡ Jetzt ins Modul schreiben** schreibt sofort (mit Warntafel),
 **💾 Speichern** übernimmt es beim nächsten Start.
+
+### SA868S – Zusatzfunktionen nach Firmware (ab 1.8.0)
+
+Meldet das Modul beim Suchen oder beim Start eine Firmware, die mit **`SA868S`** beginnt (z. B. `SA868S_V1.0`), schaltet
+die Seite auf den Befehlssatz aus dem **Datenblatt NiceRF SA868S V1.7** um. Oben erscheint der Kasten
+**🧩 Erkannt: SA868S** mit allen Zusatzfunktionen – jede ist mit **„an Hardware ungetestet“** markiert, bis sie an einem
+echten Modul bestätigt ist.
+
+![SA868S erkannt](screenshots/admin-sa868s.png)
+
+| Funktion | Was das Gateway macht | Quelle |
+|---|---|---|
+| **Sendeleistung** | Beim SA868S ist das erste Feld von `AT+DMOSETGROUP` die Leistung (0 = hoch ≈ 2 W / 31–33 dBm, 1 = niedrig / 24–26 dBm) statt der Kanalbreite. **Lizenzfrei immer niedrig**, im **AFU-Modus** wählbar (Vorgabe niedrig). Liegt der **H/L-Pin** auf GND, bleibt das Modul unabhängig davon auf niedrig. | Datenblatt |
+| **Kanalbreite** | fest **12,5 kHz** – die Auswahl 25 kHz gibt es beim SA868S nicht | Datenblatt |
+| **Filter** | `AT+SETFILTER`: jede Stufe **0 = an, 1 = aus** (alle an = `AT+SETFILTER=0,0,0`) | Datenblatt |
+| **📶 Kanäle abhören** | `S+Frequenz` → `S=0` belegt / `S=1` frei – für alle Kanäle der Liste (lizenzfrei) bzw. die eingestellte Frequenz (AFU). **Sendet nicht.** Geht nicht mit Squelch 0. Danach wird die eigene Einstellung wieder geschrieben. | Datenblatt |
+| **Signalstärke** | `AT+RSSI?` → `RSSI:XXX` (größer = stärker), Anzeige wie bisher | Datenblatt |
+| **Lautstärke, Squelch, Töne** | 1–8, 0–8, 38 CTCSS, DCS normal/invertiert – wie beim SA818 | Datenblatt |
+| **Schwanzton** | `AT+SETTAIL` steht **nicht** im SA868S-Datenblatt – wird nur versucht; lehnt das Modul ab, steht das im Protokoll, sonst passiert nichts | – |
+
+![SA868S im AFU-Modus mit Sendeleistung](screenshots/admin-sa868s-afu.png)
+
+![Kanäle abhören](screenshots/admin-sa868s-abhoeren.png)
+
+> **Wichtig für ältere Versionen:** Bis 1.7.4 schickte das Gateway auch an ein SA868S im lizenzfreien Betrieb
+> „0“ als erstes Feld – beim SA868S bedeutet das **hohe Leistung (≈ 2 W)**. Ab 1.8.0 geht lizenzfrei immer „1“
+> (niedrig) raus. Nach dem Update einmal **🔍 Modul prüfen** – die Abweichung wird erkannt und korrigiert.
 
 ### Kanallisten
 

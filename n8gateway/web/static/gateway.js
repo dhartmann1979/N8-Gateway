@@ -1471,6 +1471,12 @@ function voxLive() {
 
 // ---------------------------------------------------------------- 📡 SA818-Funkmodul
 const SA = { meta: null, scan: null };
+function listenHtml(r) {
+  if (!r?.ok) return `<small class="bad">⚠️ ${esc(r?.error || 'Abhören fehlgeschlagen')}</small>`;
+  return `<small>📶 Abgehört ${new Date().toLocaleTimeString(N8Kit.locale())}${r.restored ? ' · eigene Einstellung wieder geschrieben' : ' · ⚠️ eigene Einstellung konnte nicht zurückgeschrieben werden – Modul prüfen'}</small>
+    <div class="sa-listen-grid">${r.results.map(x => `<div class="${x.busy == null ? 'unk' : x.busy ? 'busy' : 'free'}"><b>${esc(String(x.channel))}</b><span>${esc(x.freq)}</span><em>${x.busy == null ? '?' : x.busy ? 'belegt' : 'frei'}</em></div>`).join('')}</div>`;
+}
+
 function chanOptions(meta, band, cur) {
   const l = meta.channel_lists[band];
   return l.channels.map(([n, f]) => `<option value="${n}" ${Number(cur) === n ? 'selected' : ''}>K${n} · ${f} MHz</option>`).join('');
@@ -1482,6 +1488,11 @@ function toneSel(id, meta, type, val) {
 async function renderSa818() {
   try { SA.meta = await api('/api/admin/sa818'); } catch (e) { $('#adminBody').innerHTML = `<div class="empty">⚠️ ${esc(e.message)}</div>`; return; }
   const m = SA.meta, c = S.cfg.sa818, st = m.state || {}, band = c.band === '2m' ? '2m' : '70cm', afu = c.op === 'afu';
+  const caps = m.caps || { family: 'sa818', label: 'SA818', features: [] }, is868 = caps.family === 'sa868s';
+  const modName = (b) => is868 ? `SA868S (${b === '2m' ? 'VHF' : 'UHF'})` : (b === '2m' ? 'SA818-V' : 'SA818-U');
+  const hiPow = afu && c.tx_power === 'high';
+  const capsHtml = is868 ? `<div class="sa-caps"><div class="sa-caps-head"><b>🧩 Erkannt: ${esc(caps.label)}</b><span class="dim">Firmware ${esc(caps.version || c.firmware || '?')} · Zusatzfunktionen aus dem ${esc((caps.features.find(f => f.source) || {}).source || 'Datenblatt')}</span></div>
+      <ul>${caps.features.map(f => `<li><span>${esc(f.title)}</span>${f.tested ? '<em class="ok">geprüft</em>' : '<em>an Hardware ungetestet</em>'}</li>`).join('')}</ul></div>` : '';
   const [lo, hi] = m.afu_ranges[band];
   const freq = (k) => `<div class="freq-pick"><input type="range" id="sa_${k}_r" min="${lo}" max="${hi}" step="0.0125" value="${esc(c[k] || lo)}">
       <input type="text" id="sa_${k}" value="${esc(c[k] || '')}" inputmode="decimal"><span>MHz</span></div>`;
@@ -1492,34 +1503,38 @@ async function renderSa818() {
   $('#adminBody').innerHTML = `<h2 class="section-header">📡 SA818 Funkmodul</h2>
     ${antennaPanel(`<div class="aw-extra"><label class="switch"><input type="checkbox" id="sa_ack" ${c.antenna_ack ? 'checked' : ''}><span></span>Antenne bzw. Dummy-Load ist angeschlossen (gespeichert)</label></div>`)}
     <div class="sa-head ${ok ? 'ok' : bad ? 'bad' : ''}">
-      <div class="sa-chip">SA818</div>
+      <div class="sa-chip">${esc(caps.label)}</div>
       <div class="grow"><b>${c.enabled ? (ok ? '✅ Modul geprüft' : bad ? '⚠️ Modul antwortet nicht richtig' : '⏳ noch nicht geprüft') : '○ Steuerung aus'}</b>
         <div class="dim">${esc(st.message || (c.enabled ? 'Beim Start wird das Modul gesucht, die Firmware gelesen und die Einstellung geprüft.' : 'Einschalten, dann sucht das Gateway das Modul beim Start.'))}</div></div>
       <div class="sa-fw"><small>Firmware</small><b>${esc(st.version || c.firmware || '–')}</b>${st.rssi != null ? `<small>RSSI ${st.rssi}</small>` : ''}</div>
     </div>
+    ${capsHtml}
     <div class="form">
       ${fieldHtml('sa818', F('enabled', 'SA818/SA868 direkt steuern', 'bool', { help: 'Frequenz, Ton, Squelch, Lautstärke und Filter werden per AT-Befehl gesetzt' }), c.enabled)}
       ${fieldHtml('sa818', F('program_on_start', 'Bei jedem Start prüfen und bei Abweichung neu schreiben', 'bool'), c.program_on_start)}
       <div class="field"><label>Schnittstelle des Moduls</label><div class="room-pick"><select id="f_sa818_port">${[...new Set([c.port, ...((SA.scan?.ports || []).map(p => p.port))])].filter(Boolean).map(p => `<option ${p === c.port ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
         <button class="btn secondary" type="button" id="saScan" title="Alle seriellen Schnittstellen nach dem Modul absuchen">🔎 Suchen</button></div><small id="saScanNote">${SA.scan ? esc(SA.scan.found ? `Gefunden an ${SA.scan.found.port} (${SA.scan.found.baud} Baud), Firmware ${SA.scan.found.version || '?'}` : 'Kein Modul gefunden') : 'OrangePi Zero: meist /dev/ttyS1 (UART1) · Raspberry Pi: /dev/serial0'}</small></div>
       ${fieldHtml('sa818', F('baud', 'Baudrate', 'select', { options: [[9600, '9600 (Standard)'], [19200, '19200'], [4800, '4800'], [38400, '38400']] }), c.baud)}
-      <div class="field"><label>Funkmodul / Band</label><div class="seg band-seg" id="saBand"><button type="button" data-b="70cm" class="${band === '70cm' ? 'active' : ''}">70 cm · SA818-U</button><button type="button" data-b="2m" class="${band === '2m' ? 'active' : ''}">2 m · SA818-V</button></div></div>
+      <div class="field"><label>Funkmodul / Band</label><div class="seg band-seg" id="saBand"><button type="button" data-b="70cm" class="${band === '70cm' ? 'active' : ''}">70 cm · ${modName('70cm')}</button><button type="button" data-b="2m" class="${band === '2m' ? 'active' : ''}">2 m · ${modName('2m')}</button></div></div>
       <div class="field"><label>Betriebsart</label><div class="seg band-seg" id="saOp"><button type="button" data-o="free" class="${!afu ? 'active' : ''}">🆓 Lizenzfrei (${band === '2m' ? 'Freenet' : 'PMR446'})</button><button type="button" data-o="afu" class="${afu ? 'active' : ''}">🎓 Amateurfunk (AFU)</button></div>
         <small>${afu ? 'Nur mit Amateurfunk-Zulassung! Frequenz frei im Band ' + lo + '–' + hi + ' MHz.' : 'Standard: lizenzfrei – vorbereitete Kanalliste, 12,5 kHz, RX = TX.'}</small></div>
       ${afu ? `<div class="field"><label>Sendefrequenz (TX)</label>${freq('tx_freq')}</div><div class="field"><label>Empfangsfrequenz (RX)</label>${freq('rx_freq')}<small><label class="switch" style="display:inline-flex"><input type="checkbox" id="saSame" ${c.rx_freq === c.tx_freq ? 'checked' : ''}><span></span>gleich wie TX (Simplex)</label></small></div>
-        ${fieldHtml('sa818', F('bandwidth', 'Kanalbreite', 'select', { options: [[0, '12,5 kHz (schmal)'], [1, '25 kHz (breit)']] }), c.bandwidth)}`
-      : `<div class="field"><label>${esc(m.channel_lists[band].title)}</label><select id="f_sa818_channel">${chanOptions(m, band, c.channel)}</select></div>`}
+        ${is868 ? `<div class="field"><label>Sendeleistung (${esc(caps.label)})</label><div class="seg band-seg" id="saPow"><button type="button" data-p="low" class="${!hiPow ? 'active' : ''}">🔋 Niedrig (24–26 dBm)</button><button type="button" data-p="high" class="${hiPow ? 'active' : ''}">⚡ Hoch (≈ 2 W, 31–33 dBm)</button></div>
+          <small>Laut Datenblatt per AT-Befehl (erstes Feld von DMOSETGROUP) · Liegt der H/L-Pin auf GND, ist das Modul fest auf niedrig. Kanalbreite beim ${esc(caps.label)} fest 12,5 kHz.</small></div>`
+        : fieldHtml('sa818', F('bandwidth', 'Kanalbreite', 'select', { options: [[0, '12,5 kHz (schmal)'], [1, '25 kHz (breit)']] }), c.bandwidth)}`
+      : `<div class="field"><label>${esc(m.channel_lists[band].title)}</label><select id="f_sa818_channel">${chanOptions(m, band, c.channel)}</select>${is868 ? '<small>Sendeleistung: <b>niedrig</b> (lizenzfrei fest – „Hoch“ gibt es nur im AFU-Modus)</small>' : ''}</div>`}
       ${tone('tx')}${tone('rx')}
       <div class="field"><label>Squelch (SQL) <b id="saSqV">${c.squelch}</b></label><input type="range" id="f_sa818_squelch" min="0" max="8" step="1" value="${c.squelch}"><small>0 = offen · 1 = empfindlich … 8 = nur starke Signale</small></div>
       <div class="field"><label>Lautstärke (Modul) <b id="saVolV">${c.volume}</b></label><input type="range" id="f_sa818_volume" min="1" max="8" step="1" value="${c.volume}"><small>Pegel am NF-Ausgang zur Soundkarte (6 ist meist richtig)</small></div>
       ${fieldHtml('sa818', F('emphasis', 'Pre-/De-Emphasis', 'bool'), c.emphasis)}
       ${fieldHtml('sa818', F('highpass', 'Hochpass (unterdrückt CTCSS im NF)', 'bool'), c.highpass)}
       ${fieldHtml('sa818', F('lowpass', 'Tiefpass', 'bool'), c.lowpass)}
-      ${fieldHtml('sa818', F('close_tail', 'Squelch-Tail unterdrücken', 'bool'), c.close_tail)}
+      ${fieldHtml('sa818', F('close_tail', is868 ? 'Squelch-Tail unterdrücken (nicht im SA868S-Datenblatt – wird nur versucht)' : 'Squelch-Tail unterdrücken', 'bool'), c.close_tail)}
       ${fieldHtml('sa818', F('rssi_poll', 'Signalstärke (RSSI) anzeigen', 'bool'), c.rssi_poll)}
     </div>
     <div class="sa-cmd"><small>Wird ins Modul geschrieben</small><code id="saCmd">${esc(m.command || m.error)}</code><code id="saFilt">${esc(m.filter)}</code><small>FRN-Band: <b id="saFrn">${esc(m.frn_band)}</b></small></div>
-    <div class="form-actions"><button class="btn secondary" id="saVerify">🔍 Modul prüfen</button><button class="btn danger" id="saProg">⚡ Jetzt ins Modul schreiben</button><button class="btn" id="saSave">💾 Speichern</button></div>
+    <div class="form-actions"><button class="btn secondary" id="saVerify">🔍 Modul prüfen</button>${caps.scan ? '<button class="btn secondary" id="saListen" title="Kanäle mit S+ abhören (sendet nicht)">📶 Kanäle abhören</button>' : ''}<button class="btn danger" id="saProg">⚡ Jetzt ins Modul schreiben</button><button class="btn" id="saSave">💾 Speichern</button></div>
+    ${caps.scan ? `<div class="sa-listen" id="saListenBox">${SA.listen ? listenHtml(SA.listen) : '<small class="dim">📶 Kanäle abhören: das Modul prüft jede Frequenz der Kanalliste (im AFU-Modus die eingestellte) auf ein Signal – belegt oder frei. Es wird nicht gesendet. Geht nicht mit Squelch 0.</small>'}</div>` : ''}
     ${st.log?.length ? `<details class="sa-log"><summary>📜 Letzter Austausch mit dem Modul (${new Date((st.at || 0) * 1000).toLocaleTimeString(N8Kit.locale())})</summary><pre>${esc(st.log.join('\n'))}</pre></details>` : ''}`;
   const read = () => {
     const v = { enabled: $('#f_sa818_enabled').checked, program_on_start: $('#f_sa818_program_on_start').checked, port: $('#f_sa818_port').value, baud: Number($('#f_sa818_baud').value),
@@ -1527,7 +1542,8 @@ async function renderSa818() {
       emphasis: $('#f_sa818_emphasis').checked, highpass: $('#f_sa818_highpass').checked, lowpass: $('#f_sa818_lowpass').checked, close_tail: $('#f_sa818_close_tail').checked,
       rssi_poll: $('#f_sa818_rssi_poll').checked };
     v.model = v.band === '2m' ? 'SA818-V' : 'SA818-U';
-    if (v.op === 'afu') { v.tx_freq = $('#sa_tx_freq').value.replace(',', '.'); v.rx_freq = $('#saSame').checked ? v.tx_freq : $('#sa_rx_freq').value.replace(',', '.'); v.bandwidth = Number($('#f_sa818_bandwidth').value); }
+    if (v.op === 'afu') { v.tx_freq = $('#sa_tx_freq').value.replace(',', '.'); v.rx_freq = $('#saSame').checked ? v.tx_freq : $('#sa_rx_freq').value.replace(',', '.');
+      v.bandwidth = $('#f_sa818_bandwidth') ? Number($('#f_sa818_bandwidth').value) : 0; if ($('#saPow')) v.tx_power = $('#saPow .active').dataset.p; }
     else v.channel = Number($('#f_sa818_channel').value);
     for (const s of ['tx', 'rx']) { v[s + '_tone_type'] = $(`#sa_${s}_tone_type`).value; if ($(`#sa_${s}_tone`)) v[s + '_tone'] = $(`#sa_${s}_tone`).value; }
     return v;
@@ -1537,6 +1553,7 @@ async function renderSa818() {
     try { const r = await api('/api/admin/sa818/check', { method: 'POST', body: read() });
       $('#saCmd').textContent = r.ok ? r.command : '⚠️ ' + r.error; $('#saCmd').classList.toggle('bad', !r.ok); if (r.filter) $('#saFilt').textContent = r.filter; } catch { /* egal */ } }, 200); };
   $('#adminBody').addEventListener('input', check); $('#adminBody').addEventListener('change', check);
+  check();                                   // ungespeicherte Umschaltung (Band, AFU, Leistung) gleich im Befehl zeigen
   $('#f_sa818_squelch').oninput = e => { $('#saSqV').textContent = e.target.value; };
   $('#f_sa818_volume').oninput = e => { $('#saVolV').textContent = e.target.value; };
   const keep = async (patch) => { Object.assign(S.cfg.sa818, read(), patch); renderSa818(); };
@@ -1554,6 +1571,11 @@ async function renderSa818() {
     r.oninput = () => { t.value = Number(r.value).toFixed(5); if (k === 'tx_freq' && $('#saSame').checked) { $('#sa_rx_freq').value = t.value; $('#sa_rx_freq_r').value = t.value; } };
     t.onchange = () => { const f = Number(t.value.replace(',', '.')); if (f) { const q = Math.round(f / 0.00625) * 0.00625; t.value = q.toFixed(5); r.value = q; } if (k === 'tx_freq' && $('#saSame').checked) { $('#sa_rx_freq').value = t.value; $('#sa_rx_freq_r').value = t.value; } };
   }
+  $$('#saPow button').forEach(b => b.onclick = () => { $$('#saPow button').forEach(x => x.classList.toggle('active', x === b)); check(); });
+  if ($('#saListen')) $('#saListen').onclick = async (e) => {
+    e.target.disabled = true; $('#saListenBox').innerHTML = '<small>📶 Höre die Kanäle ab …</small>';
+    try { SA.listen = await api('/api/admin/sa818/listen', { method: 'POST' }); } catch (err) { SA.listen = { ok: false, error: err.message }; }
+    $('#saListenBox').innerHTML = listenHtml(SA.listen); e.target.disabled = false; };
   $('#sa_ack').onchange = async (e) => { await api('/api/admin/sa818/antenna', { method: 'POST', body: { ack: e.target.checked } }); S.cfg.sa818.antenna_ack = e.target.checked; S.cfgLite = { ...(S.cfgLite || {}), antenna_ack: e.target.checked }; antennaCheck(); };
   $('#saScan').onclick = async (e) => {
     e.target.disabled = true; $('#saScanNote').textContent = '🔎 Suche an allen seriellen Schnittstellen …';

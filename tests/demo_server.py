@@ -66,18 +66,21 @@ async def main(port: int) -> None:
     pre = control.board_preset("opi-zero")                       # VoltNode-Belegung inkl. Status-LEDs
     db.save_section("radio", {**pre["radio"], "simulate": True, "rx_name": "Funk"})
     db.save_section("leds", pre["leds"])
+    FW = "SA868S_V1.0" if os.environ.get("N8G_DEMO_SA868S") == "1" else "SA818_V4.2"
     db.save_section("sa818", {"enabled": True, "band": "70cm", "model": "SA818-U", "op": "free", "channel": 1, "port": "/dev/ttyS1",
                               "tx_tone_type": "ctcss", "tx_tone": "88.5", "rx_tone_type": "ctcss", "rx_tone": "88.5",
-                              "firmware": "SA818_V4.2", "antenna_ack": os.environ.get("N8G_DEMO_ANT") != "1"})
+                              "firmware": FW, "antenna_ack": os.environ.get("N8G_DEMO_ANT") != "1"})
     db.save_section("display", {"enabled": True, "driver": "ssd1306", "bus": "i2c", "width": 128, "height": 64})
     db.set_user("demo", "demo12345", "superadmin")
     gw = Gateway(db)
     await gw.start()
     radio = gw.router.ports["radio"]
     # SA818 ohne Hardware: so, als hätte der Start das Modul gefunden und geprüft
-    radio.sa_state.update(ok=True, version="SA818_V4.2", message="Gruppe stimmt (446.00625 MHz, CTCSS 88.5), Lautstärke 6, Filter",
+    radio.sa_state.update(ok=True, version=FW, family=("sa868s" if FW.startswith("SA868S") else "sa818"),
+                          message="Gruppe stimmt (446.00625 MHz, CTCSS 88.5), Lautstärke 6, Filter"
+                          + (", Leistung niedrig (lizenzfrei fest)" if FW.startswith("SA868S") else ""),
                           changed=False, at=time.time(), rssi=34,
-                          log=["» AT+DMOCONNECT", "« +DMOCONNECT:0", "» AT+VERSION", "« +VERSION:SA818_V4.2",
+                          log=["» AT+DMOCONNECT", "« +DMOCONNECT:0", "» AT+VERSION", f"« +VERSION:{FW}",
                                "» AT+DMOREADGROUP", "« +DMOREADGROUP:0,446.0062,446.0062,0008,4,0008", "» AT+DMOSETVOLUME=6", "« +DMOSETVOLUME:0"])
     # Display ohne Hardware: Vorschau läuft, Status wie mit angeschlossenem OLED
     gw.display.state, gw.display.frames = "läuft", 4711

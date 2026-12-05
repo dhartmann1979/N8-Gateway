@@ -98,3 +98,18 @@ def test_gateway_never_offers_client_mode():
 
 def test_vox_default_off():
     assert DEFAULTS["radio"]["vox"] is False
+
+
+def test_sa868s_caps_in_api():
+    """Die SA818-Seite bekommt die Fähigkeiten nach der gespeicherten Firmware – SA868S: Leistung statt Kanalbreite."""
+    c, gw = make_client()
+    login(c)
+    gw.db.save_section("sa818", {"firmware": "SA868S_V1.0", "band": "70cm", "op": "free", "channel": 1})
+    m = c.get("/api/admin/sa818").json()
+    assert m["caps"]["family"] == "sa868s" and m["caps"]["scan"] is True
+    assert m["command"].startswith("AT+DMOSETGROUP=1,446.006") and m["filter"] == "AT+SETFILTER=0,0,0"
+    r = c.post("/api/admin/sa818/check", json={"op": "afu", "tx_freq": "438.5", "rx_freq": "438.5", "tx_power": "high"}).json()
+    assert r["ok"] and r["command"].startswith("AT+DMOSETGROUP=0,438.5000") and r["family"] == "sa868s"
+    assert c.post("/api/admin/sa818/listen").status_code in (400, 503)   # ohne Funk-Port bzw. Steuerung aus → nichts abhören
+    gw.db.save_section("sa818", {"firmware": "SA818_V4.2"})
+    assert c.get("/api/admin/sa818").json()["caps"]["family"] == "sa818"

@@ -785,3 +785,16 @@ html[data-theme-mode="light"] #sndWave { background: rgba(20, 40, 80, 0.06); }
 .acc-modal .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; }
 html[data-theme-mode="light"] .modal-content.acc-modal { background: rgba(255, 255, 255, .94) !important; }
 html[data-theme-mode="light"] .acc-modal input[type=text], html[data-theme-mode="light"] .acc-modal input[type=password] { background: rgba(255, 255, 255, .85); border-color: rgba(20, 40, 80, .2); }
+
+/* SA868S: erkannte Zusatzfunktionen und Kanal-Abhören (1.8.0) */
+.sa-caps { margin: 10px 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--glass-border); background: rgba(80,180,120,.07); }
+.sa-caps-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; } .sa-caps-head .dim { font-size: 12px; }
+.sa-caps ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.sa-caps li { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.sa-caps li em { flex: none; font-style: normal; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: rgba(255,193,7,.16); color: #ffd666; }
+.sa-caps li em.ok { background: rgba(76,175,80,.18); color: #8be29a; }
+.sa-listen { margin: 10px 4px; } .sa-listen .bad { color: #ff8a80; }
+.sa-listen-grid { margin-top: 6px; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.sa-listen-grid > div { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--glass-border); display: flex; flex-direction: column; gap: 1px; font-size: 12px; }
+.sa-listen-grid span { font-family: var(--n8-mono, monospace); color: var(--text-dim); } .sa-listen-grid em { font-style: normal; font-weight: 700; }
+.sa-listen-grid .free em { color: #8be29a; } .sa-listen-grid .busy { border-color: rgba(255,138,128,.6); } .sa-listen-grid .busy em { color: #ff8a80; } .sa-listen-grid .unk em { color: var(--text-dim); }
