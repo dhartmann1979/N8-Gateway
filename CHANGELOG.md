@@ -58,6 +58,7 @@ Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/l
 **Doku**
 - Handbuch: neuer Abschnitt *SA868S – Zusatzfunktionen nach Firmware*; Anleitung (9 Sprachen) Abschnitt 5 ergänzt;
   README und TECHNIK.
+
 ## [1.7.5] – 2026-12-05
 
 ### 🎙️ Orange-Pi-Codec: Aufnahmequelle wird eingeschaltet – die eigentliche Ursache des pcm_read-Fehlers
