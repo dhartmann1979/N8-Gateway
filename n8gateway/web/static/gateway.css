@@ -750,3 +750,24 @@ html[data-theme-mode="light"] #sndWave { background: rgba(20, 40, 80, 0.06); }
 .disp-card .btn.sm { align-self: flex-start; padding: 4px 10px; font-size: 12px; margin-top: 4px; }
 @media (max-width: 560px) { .disp-card.big { grid-column: auto; } }
 #dgScene { margin: 4px 0 6px; }
+
+/* 🔑 Werks-Login im Login-Fenster und „Mein Konto“ – Optik 1:1 wie beim N8 Hotspot 3.3 */
+.n8-login-factory { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; margin: 2px 0 12px; padding: 10px 12px; border-radius: 12px;
+  border: 1px dashed rgba(255, 200, 80, .55); background: rgba(255, 200, 80, .10); cursor: pointer; font-size: 13.5px; text-align: left; }
+.n8-login-factory b { flex-basis: 100%; }
+.n8-login-factory code { font-weight: 700; font-size: 14px; }
+.n8-login-factory small { flex-basis: 100%; opacity: .75; }
+.n8-login-factory:hover { background: rgba(255, 200, 80, .18); }
+.acc-ov { z-index: 1200; }
+.modal-content.acc-modal { max-width: 420px; padding: 22px; background: rgba(22, 28, 48, .88); }
+.acc-modal h2 { margin: 0 0 4px; font-size: 20px; }
+.acc-modal p.acc-force { margin: 4px 0 10px; font-size: 13.5px; }
+.acc-modal .row { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 6px 0; }
+.acc-modal .row label { font-size: 13.5px; }
+.acc-modal input[type=text], .acc-modal input[type=password] { width: 100%; background: rgba(0,0,0,0.25); border: 1px solid var(--glass-border); color: var(--text);
+  border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 14px; }
+.acc-modal input:focus { outline: none; border-color: rgba(90, 200, 250, .6); box-shadow: 0 0 0 3px rgba(90, 200, 250, .15); }
+.acc-modal .err { color: #ff8a80; font-size: 13px; min-height: 18px; margin-top: 6px; }
+.acc-modal .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; }
+html[data-theme-mode="light"] .modal-content.acc-modal { background: rgba(255, 255, 255, .94) !important; }
+html[data-theme-mode="light"] .acc-modal input[type=text], html[data-theme-mode="light"] .acc-modal input[type=password] { background: rgba(255, 255, 255, .85); border-color: rgba(20, 40, 80, .2); }

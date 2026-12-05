@@ -289,6 +289,22 @@ class Database:
                 self.conn.execute("UPDATE users SET pw_hash=? WHERE username=?", (hash_password(password), username))
             self.conn.commit()
 
+    def rename_user(self, old: str, new: str) -> None:
+        """Benutzernamen ändern (wie beim N8 Hotspot: der Werks-Login darf einen eigenen Namen bekommen)."""
+        with self.lock:
+            if self.conn.execute("SELECT 1 FROM users WHERE username=?", (new,)).fetchone():
+                raise ValueError(new)
+            self.conn.execute("UPDATE users SET username=? WHERE username=?", (new, old))
+            self.conn.execute("UPDATE sessions SET username=? WHERE username=?", (new, old))
+            self.conn.commit()
+
+    def end_sessions(self, username: str) -> int:
+        """Alle Anmeldungen eines Benutzers beenden (nach „Mein Konto“: neu anmelden wie beim N8 Hotspot)."""
+        with self.lock:
+            n = self.conn.execute("DELETE FROM sessions WHERE username=?", (username,)).rowcount
+            self.conn.commit()
+        return n
+
     def delete_user(self, username: str) -> None:
         with self.lock:
             self.conn.execute("DELETE FROM users WHERE username=?", (username,))

@@ -62,7 +62,7 @@ Alle Einstellungen liegen danach in `/opt/n8gateway/data/gateway.db`.
 
 ## Weiter im Webinterface
 
-1. `http://<IP>/` öffnen, oben rechts **🔐 Anmelden** mit **n8schicht / n8schicht**, eigenes Passwort setzen.
+1. `http://<IP>/` öffnen, oben rechts **🔐 Anmelden** mit **n8schicht / n8schicht** – danach öffnet sich **🔑 Mein Konto** (wie beim N8 Hotspot): eigenen Benutzernamen und eigenes Passwort setzen, neu anmelden.
 2. Die **Warntafel** „Nie ohne Antenne senden“ bestätigen, sobald Antenne bzw. Dummy-Load dran ist.
 3. **🧭 Einrichtung starten** – der Assistent fragt in sechs Schritten:
    - **Funkmodul**: SA818 direkt steuern? **70 cm** (SA818-U, PMR446) oder **2 m** (SA818-V, Freenet); 🔎 Modul suchen liest die Firmware

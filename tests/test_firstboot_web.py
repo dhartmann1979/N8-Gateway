@@ -244,10 +244,12 @@ def test_login_hinweis_bis_zur_passwortaenderung():
 
 
 def test_login_fenster_zeigt_benutzer_und_passwort():
+    """1.7.0: Werks-Hinweis wie beim N8 Hotspot – gestrichelter Kasten, Klick trägt n8schicht/n8schicht ein."""
     js = (ROOT / "n8gateway" / "web" / "static" / "gateway.js").read_text()
-    assert "S.me?.factory_login" in js and "['Benutzername', 'n8schicht'], ['Passwort', 'n8schicht']" in js
-    kit = (ROOT / "n8gateway" / "web" / "static" / "n8-kit.js").read_text()
-    assert "n8-login-hint" in kit and "esc(r[1])" in kit
+    assert "S.me?.factory_login" in js and "n8-login-factory" in js and "<code>n8schicht</code>" in js
+    assert "f.username.value = 'n8schicht'; f.password.value = 'n8schicht'" in js
+    css = (ROOT / "n8gateway" / "web" / "static" / "gateway.css").read_text()
+    assert ".n8-login-factory { display: flex;" in css and "border: 1px dashed rgba(255, 200, 80, .55)" in css
 
 
 # ------------------------------------------------------------ 1.5.2: Fragen sind im Terminal sichtbar

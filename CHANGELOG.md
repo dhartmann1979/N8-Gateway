@@ -2,6 +2,56 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.7.0] – 2026-12-05
+
+### 🔑 Erster Login und Passwortänderung genau wie beim N8 Hotspot
+
+Der erste Login mit **n8schicht / n8schicht** und die Pflicht-Passwortänderung sehen jetzt so aus und laufen so ab wie
+beim **N8 Hotspot** (Vorlage 3.3) – Dialog, Felder, Prüfungen, Texte und Optik sind 1:1 übernommen.
+
+**Login-Fenster**
+- Neu: gestrichelter gelber Kasten **🔑 Erste Anmeldung** mit *Benutzer: n8schicht* und *Passwort: n8schicht* und dem Satz
+  „Danach eigenes Passwort setzen – der Werks-Login gilt dann nicht mehr.“ Ein **Klick** auf den Kasten trägt Benutzername
+  und Passwort ein und setzt den Fokus auf *Anmelden*.
+- Der Kasten erscheint nur, solange der Werks-Login gilt; der Benutzername wird nicht mehr von selbst vorbelegt
+  (wie beim Hotspot).
+
+**🔑 Mein Konto – direkt nach dem Werks-Login**
+- Wer sich mit dem Werks-Login anmeldet, bekommt sofort den Dialog **🔑 Mein Konto** mit dem Hinweis
+  „Du nutzt den Werks-Login. Wähle einen eigenen Benutzernamen und ein eigenes Passwort – der Werks-Login funktioniert
+  danach nicht mehr.“
+- Felder wie beim Hotspot: **Benutzername** (vorbelegt, darf geändert werden), **Aktuelles Passwort**,
+  **Neues Passwort (mind. 8)**, **Wiederholen**; Knöpfe **Später** und **Speichern**; Fehler rot unter den Feldern.
+- Prüfungen wie beim Hotspot: neue Passwörter gleich („Die neuen Passwörter sind verschieden.“), aktuelles Passwort richtig
+  („Das aktuelle Passwort ist falsch.“, Fehlversuch gebremst), nicht das Werkspasswort („Bitte wähle ein anderes Passwort
+  als das Werkspasswort.“), mindestens 8 Zeichen, Benutzername 3–32 Zeichen aus Buchstaben, Ziffern, `. _ -` und noch frei.
+- Nach **Speichern**: „Gespeichert. Bitte neu anmelden.“ – **alle** Anmeldungen des Kontos enden, die Seite lädt neu.
+  Mit einem neuen Benutzernamen gibt es `n8schicht` danach nicht mehr; Rolle (Superadmin) bleibt.
+- Das Benutzermenü (Avatar ▾) heißt jetzt **🔑 Mein Konto** statt „Passwort ändern“ und öffnet denselben Dialog.
+
+**Banner, solange der Werks-Login gilt**
+- Neuer Text wie beim Hotspot: „⚠️ **Der Werks-Login n8schicht / n8schicht ist noch aktiv.** Jeder in deinem Netz könnte
+  dein Gateway verändern. Bitte setze ein eigenes Passwort.“ mit Knopf **Jetzt ändern** (öffnet *Mein Konto*).
+- Speichern im Adminbereich wird bis dahin weiter abgelehnt, jetzt mit „Bitte zuerst ein eigenes Passwort setzen
+  (👤 → Mein Konto).“
+
+**Technik**
+- Neu: `POST /api/auth/password` (`old`, `new`, `username`) wie beim Hotspot; `POST /api/login` meldet `default_login`.
+- `Database.rename_user()` und `Database.end_sessions()`.
+- Alle neuen Texte in Deutsch, Englisch, Spanisch, Französisch, Ungarisch, Italienisch, Niederländisch und Schwedisch.
+
+**Tests**
+- `tests/test_account_hotspot.py`: `default_login` beim Login, jede Prüfung mit genauem Text, Umbenennen + neues Passwort
+  (alle Sitzungen enden, Werks-Login gilt nicht mehr), nur Passwort, ohne Anmeldung 401, Adminsperre, Dialogtexte.
+- `tests/test_firstboot_web.py`: Kasten „Erste Anmeldung“ mit Klick zum Eintragen und Hotspot-Optik.
+- Durchgeklickt im Browser: Kasten anklicken → Anmelden → *Mein Konto* öffnet sich → Fehler (Werkspasswort,
+  verschiedene Passwörter) → *Später* → Banner → *Jetzt ändern* → Name + Passwort speichern → abgemeldet, Werks-Login aus.
+
+**Doku**
+- Handbuch, Anleitung (DE/EN), Installation und Sicherheit beschreiben den neuen Ablauf; neue Screenshots
+  `anmeldung-erster-login.png`, `mein-konto-dialog.png`, `mein-konto-fehler.png`, `mein-konto-erster-login.png`,
+  `banner-werks-login.png`.
+
 ## [1.6.3] – 2026-12-05
 
 ### 🔊 Soundkarte im Webinterface auch bei deutscher Systemsprache

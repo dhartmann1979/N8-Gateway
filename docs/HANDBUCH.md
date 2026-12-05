@@ -1,13 +1,30 @@
 # 📗 Handbuch – N8 Gateway
 
-Anmelden über **🔐 Anmelden** oben rechts – Standard **n8schicht / n8schicht**. Solange das Standard-Passwort gilt, ist
-nichts anderes änderbar, bis unter *👥 Benutzer & Zugang* ein eigenes gesetzt ist. Bis dahin zeigt das
-Login-Fenster die Werks-Zugangsdaten (**Benutzername** und **Passwort** `n8schicht`) in einem gelben Kasten an und
-trägt den Benutzernamen schon ein – nach der Passwortänderung verschwindet der Hinweis.
+Anmelden über **🔐 Anmelden** oben rechts – Standard **n8schicht / n8schicht**. Erster Login und Passwortänderung laufen
+seit 1.7.0 **genau wie beim N8 Hotspot**:
 
-<p align="center"><img src="screenshots/anmeldung-erster-login.png" alt="Login-Fenster beim ersten Login mit den Standard-Zugangsdaten" width="40%"></p>
+1. Das Login-Fenster zeigt einen gestrichelten gelben Kasten **🔑 Erste Anmeldung** mit *Benutzer: n8schicht* und
+   *Passwort: n8schicht*. Ein Klick darauf trägt beides ein.
+2. Nach der Anmeldung mit dem Werks-Login geht sofort **🔑 Mein Konto** auf: *„Du nutzt den Werks-Login. Wähle einen eigenen
+   Benutzernamen und ein eigenes Passwort – der Werks-Login funktioniert danach nicht mehr.“* Felder: **Benutzername**
+   (vorbelegt, darf geändert werden), **Aktuelles Passwort**, **Neues Passwort (mind. 8)**, **Wiederholen** – Knöpfe
+   **Später** und **Speichern**.
+3. Geprüft wird wie beim Hotspot: aktuelles Passwort richtig, neues Passwort mindestens 8 Zeichen, nicht `n8schicht`,
+   beide Eingaben gleich, Benutzername 3–32 Zeichen (Buchstaben, Ziffern, `. _ -`) und noch nicht vergeben.
+   Fehler stehen rot unter den Feldern.
+4. Nach **Speichern**: „Gespeichert. Bitte neu anmelden.“ – alle Anmeldungen des Kontos enden, die Seite lädt neu, angemeldet
+   wird mit den neuen Zugangsdaten. Der Werks-Login gilt nicht mehr, der Kasten im Login-Fenster verschwindet.
+
+Wer **Später** wählt, sieht oben das gelbe Banner *„⚠️ Der Werks-Login n8schicht / n8schicht ist noch aktiv. Jeder in deinem
+Netz könnte dein Gateway verändern. Bitte setze ein eigenes Passwort.“* mit **Jetzt ändern**. Bis dahin lässt sich im
+Adminbereich nichts speichern („Bitte zuerst ein eigenes Passwort setzen (👤 → Mein Konto).“).
+
+<p align="center"><img src="screenshots/anmeldung-erster-login.png" alt="Login-Fenster beim ersten Login mit dem Kasten Erste Anmeldung" width="40%">
+<img src="screenshots/mein-konto-dialog.png" alt="Mein Konto nach dem Werks-Login" width="40%"></p>
+<p align="center"><img src="screenshots/mein-konto-fehler.png" alt="Fehlermeldung im Dialog Mein Konto" width="40%"></p>
+<p align="center"><img src="screenshots/banner-werks-login.png" alt="Banner: Werks-Login noch aktiv" width="90%"></p>
  Angemeldet zeigt die Kopfleiste
-**Avatar + Name ▾** mit ⚙️ Adminbereich, 🔑 eigenem Passwort und ⏻ Abmelden.
+**Avatar + Name ▾** mit ⚙️ Adminbereich, 🔑 Mein Konto und ⏻ Abmelden.
 
 Links steht das **Baum-Menü** wie in allen N8-Systemen:
 
@@ -725,7 +742,7 @@ Voraussetzungen und Hinweise:
 Anmeldung, Sitzungen, Schutz vor Brute-Force, verschlüsselte Verbindungen zu den anderen N8-Systemen und die abgesicherten Root-Helfer
 sind in [SICHERHEIT.md](SICHERHEIT.md) beschrieben. Kurz:
 
-- Mit dem Standard-Login `n8schicht / n8schicht` geht nur eins: das **eigene** Passwort ändern.
+- Mit dem Standard-Login `n8schicht / n8schicht` geht nur eins: unter **🔑 Mein Konto** eigenen Benutzernamen und eigenes Passwort setzen (wie beim N8 Hotspot).
 - Ein neues Passwort für einen anderen Benutzer beendet dessen Anmeldungen sofort (*👥 Benutzer & Zugang → 🔑 Sitzungen*).
 - Portal-Feed, Push, Impressum-Abgleich, News-Ticker und Logos laufen verschlüsselt (Sync-Schlüssel bzw. `https://`).
 - Die Root-Helfer (Keep-Alive, Absturz-Wächter, Update) fassen den Datenordner nur mit den Rechten des Dienstes an.

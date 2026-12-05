@@ -527,16 +527,64 @@ function openLogin(mode = 'login') {
     title: setup ? 'Superadmin anlegen' : (document.querySelector('header h1')?.textContent || 'N8 Gateway'),
     subtitle: setup ? 'Erster Start: lege das Superadmin-Konto an (Passwort min. 8 Zeichen).' : 'Adminbereich des N8 Gateway.',
     setup, minLength: setup ? 8 : 0,
-    // Erster Login: Werks-Zugangsdaten anzeigen, bis das Standard-Passwort geändert ist (der Server meldet das in /api/me)
-    hint: !setup && S.me?.factory_login ? { title: 'Erster Login – Standard-Zugangsdaten', rows: [['Benutzername', 'n8schicht'], ['Passwort', 'n8schicht']],
-      text: 'Nach der Anmeldung musst du das Passwort ändern – dann verschwindet dieser Hinweis.' } : null,
-    user: !setup && S.me?.factory_login ? 'n8schicht' : '',
     submit: async ({ username, password }) => {
+      let r = {};
       if (setup) await api('/api/setup', { method: 'POST', body: { username, password } });
-      else await api('/api/login', { method: 'POST', body: { username, password } });
-      setTimeout(async () => { await loadMe(); showTab('admin'); toast('Angemeldet als ' + username); }, 0);
+      else r = await api('/api/login', { method: 'POST', body: { username, password } });
+      // 🔑 wie beim N8 Hotspot: mit dem Werks-Login geht danach sofort „Mein Konto“ auf
+      setTimeout(async () => { await loadMe(); showTab('admin'); toast('Angemeldet als ' + username); if (r && r.default_login) openAccount(true); }, 0);
     },
   });
+  if (!setup) factoryHint();
+}
+// 🔑 frisches Gateway: die Werks-Zugangsdaten stehen im Login-Fenster, bis ein eigenes Passwort gesetzt ist (wie beim N8 Hotspot 3.3)
+function factoryHint() {
+  const f = document.querySelector('.n8-login-ov .n8-login');
+  if (!f || !S.me?.factory_login || f.querySelector('.n8-login-factory')) return;
+  const T = s => N8Kit.t ? N8Kit.t(s) : s;
+  const d = document.createElement('div');
+  d.className = 'n8-login-factory';
+  d.innerHTML = `<b>🔑 ${esc(T('Erste Anmeldung'))}</b><span>${esc(T('Benutzer'))}: <code>n8schicht</code></span><span>${esc(T('Passwort'))}: <code>n8schicht</code></span>
+    <small>${esc(T('Danach eigenes Passwort setzen – der Werks-Login gilt dann nicht mehr.'))}</small>`;
+  d.title = T('Eintragen');
+  d.addEventListener('click', () => { f.username.value = 'n8schicht'; f.password.value = 'n8schicht'; f.querySelector('.n8-login-go').focus(); });
+  (f.querySelector('.n8-login-sub') || f.querySelector('h2')).after(d);
+}
+// 🔑 Mein Konto – Dialog, Felder, Prüfungen und Texte wie beim N8 Hotspot
+function accModal(html) {
+  closeAccModal();
+  const ov = document.createElement('div');
+  ov.className = 'modal-overlay open acc-ov'; ov.id = 'accModal';
+  ov.innerHTML = `<div class="modal-content acc-modal">${html}</div>`;
+  ov.addEventListener('click', e => { if (e.target === ov) closeAccModal(); });
+  document.body.appendChild(ov);
+}
+function closeAccModal() { $('#accModal')?.remove(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAccModal(); });
+function openAccount(force) {
+  if (!S.me?.user) return openLogin();
+  accModal(`<h2>🔑 Mein Konto</h2>
+    ${force ? '<p class="dim acc-force">Du nutzt den Werks-Login. Wähle einen eigenen Benutzernamen und ein eigenes Passwort – der Werks-Login funktioniert danach nicht mehr.</p>' : ''}
+    <form id="accForm">
+      <div class="row"><label>Benutzername</label><input type="text" name="username" value="${esc(S.me.user)}" autocomplete="username"></div>
+      <div class="row"><label>Aktuelles Passwort</label><input type="password" name="old" required autocomplete="current-password"></div>
+      <div class="row"><label>Neues Passwort (mind. 8)</label><input type="password" name="new" required minlength="8" autocomplete="new-password"></div>
+      <div class="row"><label>Wiederholen</label><input type="password" name="rep" required minlength="8" autocomplete="new-password"></div>
+      <div class="err" id="accErr"></div>
+      <div class="actions"><button type="button" class="btn secondary" id="accLater">Später</button><button class="btn primary">Speichern</button></div>
+    </form>`);
+  $('#accLater').addEventListener('click', closeAccModal);
+  $('#accForm').addEventListener('submit', e => { e.preventDefault(); saveAccount(e.target); });
+  (force ? $('#accForm').old : $('#accForm').username).focus();
+}
+async function saveAccount(f) {
+  const T = s => N8Kit.t ? N8Kit.t(s) : s;
+  if (f.new.value !== f.rep.value) { $('#accErr').textContent = T('Die neuen Passwörter sind verschieden.'); return; }
+  try {
+    await api('/api/auth/password', { method: 'POST', body: { old: f.old.value, new: f.new.value, username: f.username.value.trim() } });
+    closeAccModal(); toast(T('Gespeichert. Bitte neu anmelden.'));
+    setTimeout(() => location.reload(), 1200);
+  } catch (e) { $('#accErr').textContent = e.message; }
 }
 $('#setupBtn').addEventListener('click', () => openLogin('setup'));
 async function loadMe() {
@@ -557,7 +605,7 @@ async function loadMe() {
     onLogout: async () => { await api('/api/logout', { method: 'POST' }); await loadMe(); showTab('live'); },
     items: [
       { icon: '⚙️', label: 'Adminbereich', onClick: () => showTab('admin') },
-      { icon: '🔑', label: 'Passwort ändern', onClick: () => openOwnAccount() },
+      { icon: '🔑', label: 'Mein Konto', onClick: () => openAccount() },
     ],
   });
   if (S.me.user) { checkCrashes(before === false); checkDbcrypt(); loadLite(); checkLegal(); }      // gerade angemeldet: neue Abstürze sofort zeigen
@@ -1001,7 +1049,7 @@ async function startUpdate(u) {
   });
 }
 function openOwnAccount() { S.openSelf = true; S.adminSec = 'users'; showTab('admin'); }
-$('#pwChangeBtn')?.addEventListener('click', openOwnAccount);
+$('#pwChangeBtn')?.addEventListener('click', () => openAccount(true));
 
 $('#spOk').addEventListener('click', () => $('#statusModal').classList.remove('open'));
 

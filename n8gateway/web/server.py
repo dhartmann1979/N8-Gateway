@@ -20,7 +20,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from .. import __version__
 from .. import backup as bk
 from .. import n8feed
-from ..db import DEFAULT_USER, DEFAULTS, Database
+from ..db import DEFAULT_PASSWORD, DEFAULT_USER, DEFAULTS, Database
 
 HERE = Path(__file__).parent
 COOKIE = "n8g_session"
@@ -76,7 +76,7 @@ def create_app(bridge) -> FastAPI:  # noqa: ANN001, C901
             own = path == f"/api/admin/users/{DEFAULT_USER}" and request.method == "PATCH"
             if (path.startswith("/api/admin/") and not own and default_pw_active()
                     and db.session_user(request.cookies.get(COOKIE)) == DEFAULT_USER):
-                return JSONResponse({"detail": "Bitte zuerst das Standard-Passwort ändern (Admin → Benutzer)."}, status_code=403)
+                return JSONResponse({"detail": "Bitte zuerst ein eigenes Passwort setzen (👤 → Mein Konto)."}, status_code=403)
         resp = await call_next(request)
         _sec.headers(resp, https=_sec.is_https(request))
         return resp
@@ -350,9 +350,44 @@ def create_app(bridge) -> FastAPI:  # noqa: ANN001, C901
             user = em_user
         login_guard.ok(ip, user)
         db.event("info", f"Anmeldung: {user} ({_client_ip(request)})")
-        resp = JSONResponse({"ok": True, "user": user})
+        # 🔑 wie beim N8 Hotspot: mit dem Werks-Login öffnet die Seite danach sofort „Mein Konto“
+        resp = JSONResponse({"ok": True, "user": user, "default_login": user == DEFAULT_USER and pw == DEFAULT_PASSWORD})
         resp.set_cookie(COOKIE, db.new_session(user, ip=_client_ip(request), user_agent=request.headers.get("user-agent", "")),
                         httponly=True, samesite="strict", secure=_sec.is_https(request), max_age=12 * 3600)
+        return resp
+
+    @app.post("/api/auth/password")
+    async def own_password(request: Request, data: dict = Body(...)) -> dict:
+        """🔑 Mein Konto – genau wie beim N8 Hotspot: Benutzername, aktuelles Passwort, neues Passwort (mind. 8) und Wiederholung.
+        Danach gelten alle Anmeldungen dieses Kontos nicht mehr – neu anmelden."""
+        u = current_user(request)
+        if not u:
+            raise HTTPException(401, "Bitte anmelden.")
+        old, new = str(data.get("old") or ""), str(data.get("new") or "")
+        name = str(data.get("username") or "").strip() or u
+        if not await asyncio.to_thread(db.verify_user, u, old):
+            await asyncio.sleep(0.4)                     # Raten bremsen
+            raise HTTPException(403, "Das aktuelle Passwort ist falsch.")
+        if new == DEFAULT_PASSWORD:
+            raise HTTPException(400, "Bitte wähle ein anderes Passwort als das Werkspasswort.")
+        if len(new) < 8:
+            raise HTTPException(400, "Das Passwort braucht mindestens 8 Zeichen.")
+        if name != u:
+            if not re.fullmatch(r"[A-Za-z0-9._-]{3,32}", name):
+                raise HTTPException(400, "Benutzername: 3–32 Zeichen, Buchstaben, Ziffern, . _ -")
+            if db.user_role(name):
+                raise HTTPException(400, "Diesen Benutzernamen gibt es schon.")
+        if name != u:
+            try:
+                db.rename_user(u, name)
+            except ValueError:
+                raise HTTPException(400, "Diesen Benutzernamen gibt es schon.") from None
+        db.update_user(name, password=new)
+        db.end_sessions(name)
+        _dflt["t"] = 0.0
+        bridge.router.event("info", f"Benutzer {u} hat das eigene Passwort geändert" + (f" (neuer Name {name})" if name != u else ""))
+        resp = JSONResponse({"user": name})
+        resp.delete_cookie(COOKIE)
         return resp
 
     @app.post("/api/logout")

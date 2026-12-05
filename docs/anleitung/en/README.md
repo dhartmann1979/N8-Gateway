@@ -43,9 +43,11 @@ The installer first checks the **network** (using dietpi-config if needed), enab
 
 ## 2. Log in and set a password
 
-<p align="center"><img src="../../screenshots/anmeldung.png" alt="Log in and set a password" width="60%"></p>
+<p align="center"><img src="../../screenshots/mein-konto-erster-login.png" alt="Log in and set a password" width="60%"></p>
 
-Top right **🔐 Log in** with **n8schicht / n8schicht**. The web interface asks for your own password right away (at least 8 characters).
+Top right **🔐 Log in** with **n8schicht / n8schicht** – on first login the box **🔑 First login** in the login window fills both in with one click.
+Right after that **🔑 My account** opens (exactly like the N8 Hotspot): choose your own username, current password `n8schicht`,
+new password (min. 8) twice, **Save** – then log in again.
 Until then nothing else is possible in the admin area – not even other accounts. Add more admins afterwards under
 *👥 Users & access*; *🔑 Sessions* lists every login and ends any of them at once.
 

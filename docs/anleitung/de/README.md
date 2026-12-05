@@ -45,10 +45,11 @@ Der Installer prüft zuerst das **Netzwerk** (bei Bedarf mit dietpi-config), sch
 
 ## 2. Anmelden und Passwort setzen
 
-<p align="center"><img src="../../screenshots/anmeldung.png" alt="Anmelden und Passwort setzen" width="60%"></p>
+<p align="center"><img src="../../screenshots/mein-konto-erster-login.png" alt="Anmelden und Passwort setzen" width="60%"></p>
 
-Oben rechts **🔐 Anmelden** mit **n8schicht / n8schicht** – beim ersten Login stehen Benutzername und Passwort
-auch direkt im Login-Fenster. Das Webinterface verlangt sofort ein eigenes Passwort (mindestens 8 Zeichen).
+Oben rechts **🔐 Anmelden** mit **n8schicht / n8schicht** – beim ersten Login steht der Kasten **🔑 Erste Anmeldung** im
+Login-Fenster, ein Klick trägt beides ein. Danach geht sofort **🔑 Mein Konto** auf (genau wie beim N8 Hotspot): eigenen
+Benutzernamen wählen, aktuelles Passwort `n8schicht`, neues Passwort (mind. 8) zweimal, **Speichern** – dann neu anmelden.
 Bis dahin ist im Adminbereich nichts anderes möglich – auch keine anderen Konten. Weitere Admins legst du danach unter
 *👥 Benutzer & Zugang* an; unter *🔑 Sitzungen* siehst du alle Anmeldungen und kannst jede sofort beenden.
 

@@ -45,13 +45,15 @@ Sitzungs-Cookie `HttpOnly`, `SameSite=Strict`, über HTTPS `Secure`. Jede schrei
 Das **Anmeldefenster** ist in allen N8-Systemen gleich: Logo und Titel des Systems, Benutzername und Passwort mit 👁 zum Anzeigen, Hinweis bei
 eingeschalteter Feststelltaste, Schalter „Angemeldet bleiben“, Sprachmenü und ein Hinweis, ob die Verbindung verschlüsselt ist. Ein falsches
 Passwort oder eine Sperre wird direkt im Fenster gemeldet. Angemeldet zeigt die Kopfleiste **Avatar + Name ▾** – das Menü darunter enthält
-Rolle, Konto bzw. Passwort, den Adminbereich, **🔑 Passwort ändern** und **Abmelden**.
+Rolle, Konto bzw. Passwort, den Adminbereich, **🔑 Mein Konto** und **Abmelden**.
 
 ### 🔑 Eigenes Passwort ändern (auch als Superadmin)
 
 
-Jeder angemeldete Benutzer – **auch der Superadmin** – ändert sein Passwort selbst: Benutzermenü → **🔑 Passwort ändern**
-(oder *⚙️ Admin → 👥 Benutzer & Zugang → Benutzer*, eigene Zeile mit **DU** → *Bearbeiten*). Es öffnet sich **🔑 Mein Konto**:
+Jeder angemeldete Benutzer – **auch der Superadmin** – ändert sein Passwort selbst: Benutzermenü → **🔑 Mein Konto**
+(Dialog wie beim N8 Hotspot: Benutzername, aktuelles Passwort, neues Passwort (mind. 8), Wiederholen; danach enden **alle**
+Anmeldungen des Kontos, neu anmelden). Alternativ *⚙️ Admin → 👥 Benutzer & Zugang → Benutzer*, eigene Zeile mit **DU** →
+*Bearbeiten* – dort gilt:
 
 - **Aktuelles Passwort** ist Pflicht (falsche Eingabe wird gebremst), das neue Passwort braucht mindestens 8 Zeichen und wird
   **zweimal** eingegeben; dasselbe wie das alte geht nicht.
