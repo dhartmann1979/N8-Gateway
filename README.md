@@ -57,6 +57,7 @@ Platine wählen, WLAN und Passwort eintragen, Image bauen, <b>SD-Karte direkt au
 | 💾 **Backup** | vollständig verschlüsselte Sicherung (Schlüssel: Superadmin-Passwort), Wiederherstellen im Webinterface, per CLI oder im Installer |
 | ⬆️ **Updates** | stündliche Prüfung, „Update jetzt“ im Webinterface, automatischer **Rollback**, wenn die neue Version nicht startet |
 | 🐕 **Keep-Alive & Abstürze** | Watchdogs für FRN, Funk und Display, systemd-Watchdog, Keep-Alive von außen, Absturz-Erkennung mit Ursache |
+| 📶 **WLAN (ab 1.9.0)** | Netze **suchen**, mit Passwort verbinden, **mehrere WLAN-Profile** mit Manager (anlegen, bearbeiten, Reihenfolge, automatisch, umschalten), feste IP oder DHCP, Ländercode – jede Änderung mit **Rückfall**, wenn die Verbindung nicht kommt; LAN bleibt unberührt. Auf dem Orange Pi Zero mit XR819-Treiberstatus und WLAN-Wächter |
 | 🌐 **Netz, Ports & Domains** | alle Ports an einer Stelle, eigene Domains mit Let's Encrypt |
 | 👥 **Benutzer & Zugang** | Rollen, Sitzungen, Protokoll, Pflicht zur Änderung des Standard-Logins |
 | 📰 **Portal-Feed** | Live-Zusammenfassung für die Portal-Seite des adn-frn-server (`POST /api/n8/feed`, nur LAN, verschlüsselt mit dem Sync-Schlüssel, ohne IPs, Ports und Konten) |

@@ -2,6 +2,71 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.9.0] – 2026-12-05
+
+### 📶 WLAN-Verwaltung mit Suche und Profil-Manager
+
+**Ausgangslage**
+- WLAN ließ sich bisher nur auf der Konsole einrichten (`dietpi-config`, Image-Builder beim ersten Start). Ein Wechsel des
+  Netzes, ein zweites Netz oder eine feste IP-Adresse ging im Webinterface nicht – und ein Tippfehler im Passwort konnte
+  ein Gateway ohne LAN aussperren.
+
+**Neu: ⚙️ Admin → 🌐 Netz, Ports & Domains → 📶 WLAN**
+- **Status:** verbundenes Netz mit Signal (Balken, dBm, %), IP-Adresse (DHCP/fest), Kanal und Band, Router,
+  Zugangspunkt, Übertragungsrate, MAC, Ländercode, LAN-Schnittstelle („bleibt unberührt“) und Schnittstelle der
+  Standardroute.
+- **🔍 Netze suchen:** alle Netze in Reichweite – je Name der stärkste Zugangspunkt, Anzahl Zugangspunkte, 2,4/5/6 GHz,
+  Kanal, Verschlüsselung (WPA, WPA2, WPA2/WPA3, WPA3, offen; Enterprise/WEP angezeigt, aber nicht unterstützt). Versteckte
+  Netze werden gezählt und über **➕ Verstecktes Netz** von Hand verbunden.
+- **📶 Verbinden** mit Passwortabfrage (👁️ zeigen): Netz wird als Profil gespeichert, nach oben gesetzt und sofort verbunden.
+- **⭐ WLAN-Profile (Manager, Wunsch von Daniel):** beliebig viele Profile **anlegen, bearbeiten** (Name, Passwort,
+  Sicherheit, versteckt), **löschen**, Reihenfolge mit **▲ ▼** (oben = bevorzugt) und je Profil **„Automatisch“**. Das Gateway
+  verbindet sich selbst mit dem obersten Profil in Reichweite und nimmt das nächste, wenn ein Netz wegfällt.
+  **📶 Umschalten** wechselt sofort; **💾 Speichern** legt ein Profil ab, ohne das Netz zu wechseln; **📶 Speichern & umschalten**
+  beides. Nach einer Suche steht bei jedem Profil „in Reichweite · %“ bzw. „nicht in Reichweite“.
+- **🌐 IP-Adresse im WLAN:** Automatisch (DHCP) oder fest mit Präfix, Gateway und bis zu drei DNS-Servern – vorher geprüft
+  (gültig, nicht Netz-/Broadcast-Adresse, Gateway im selben Netz).
+- **🗺️ Ländercode** (Standard DE, Kanäle 1–13).
+- **🧩 XR819 (Orange Pi Zero):** Treiber (N8-DKMS oder Kernel) mit Version, geladen/power_save, Firmware, **WLAN-Wächter**,
+  schwere Treiberfehler seit dem Start, letztes Neuladen und die letzten Protokollzeilen – die seit 0.2.0 vorbereitete Anzeige
+  (`n8g-wlan.sh status --json`) ist jetzt im Webinterface.
+
+**↩️ Schutz gegen Aussperren**
+- Jede Änderung sichert zuerst die alten Dateien, schreibt dann die neue Einstellung, verbindet **nur die
+  WLAN-Schnittstelle** neu und prüft bis zu 60 s: richtiges Netz **und** IP-Adresse? Wenn nicht, kommt die alte Einstellung
+  zurück und das Gateway verbindet sich wieder wie vorher. Der Hinweis oben nennt den Grund (z. B. „Das Gateway blieb im
+  bisherigen Netz – Passwort falsch?“) und mit welchem Netz es wieder verbunden ist.
+- Das letzte Profil lässt sich ohne verbundenes LAN nicht löschen bzw. auf „nicht automatisch“ stellen.
+- Die Änderung läuft als eigener Dienst `n8gateway-wifi-apply` weiter, auch wenn der Browser beim Netzwechsel die Verbindung
+  verliert; immer nur eine Änderung gleichzeitig. Kommt die Anfrage über dieses WLAN, warnt die Seite vorher.
+- LAN (`eth0`) wird nie angefasst: in `/etc/network/interfaces` wird nur der Block der WLAN-Schnittstelle neu geschrieben.
+
+**Technik & Sicherheit**
+- Neuer root-Helfer **`n8g-wifi.sh`** (ruft `n8gateway/wifi.py` mit dem Python des Systems und `-I` auf, nur
+  Standardbibliothek). In `/etc/sudoers.d/n8gateway` stehen nur die festen Befehle `status`, `scan`, `connect`, `save`,
+  `forget`, `priority`, `ip`, `country` – **ohne Platzhalter**. Eingaben inkl. Passwort kommen als JSON über stdin, nie über
+  die Befehlszeile. Prüfung im Webinterface **und** im Helfer. Schreibende Befehle verlassen die Dienst-Sandbox wie
+  `n8g-certs.sh` über `systemd-run`.
+- DietPi/Debian: ifupdown + wpa_supplicant (`/etc/wpa_supplicant/wpa_supplicant.conf`, Kopfzeilen bleiben erhalten). WPA/WPA2
+  wird nur als PSK-Schlüssel gespeichert (wie `wpa_passphrase`), Namen mit Umlauten/Sonderzeichen als Hex. Ein in DietPi
+  abgeschaltetes WLAN (`#allow-hotplug wlan0`) wird beim Verbinden eingeschaltet. Mit NetworkManager arbeitet der Helfer
+  über `nmcli` und eigene `n8g-*.nmconnection`-Dateien.
+- Suche über `wpa_cli scan`/`scan_results`, ohne laufenden wpa_supplicant über `iw dev … scan`.
+- Ergebnis, Sicherung und Protokoll unter `/var/lib/n8gateway/wifi/` (nur root), zusätzlich Journal `n8g-wifi` und
+  Ereignisprotokoll des Gateways.
+- Installer: `iw` und `wpasupplicant` nur auf Platinen mit WLAN-Schnittstelle; `n8g-wifi.sh` in Berechtigungsprüfung
+  (root:root 755) und `system.json` (`"wifi": true`). **Nach dem Update** sind die neuen sudo-Freigaben automatisch da.
+- Alle Texte in 9 Sprachen (DE, EN, FR, FR-BE, HU, SV, NL, IT, ES).
+
+**Tests & Doku**
+- `tests/test_wifi.py` (16 Tests): PSK-Testvektor IEEE 802.11i, wpa_supplicant.conf lesen/schreiben, LAN-Block bleibt Zeichen
+  für Zeichen gleich, Parser für `iw`, `wpa_cli`, `nmcli`, Eingabeprüfung, Verbinden mit Erfolg und **Rückfall bei falschem
+  Passwort** (Dateien wieder exakt wie vorher), feste IP, Aussperr-Schutz, Profile anlegen/umbenennen/automatisch aus,
+  Reihenfolge, Ländercode, Webinterface-Endpunkte.
+- Handbuch: neuer Abschnitt **📶 WLAN** mit 11 Screenshots; Anleitung in allen Sprachen um „12. WLAN einrichten“ ergänzt;
+  BETRIEB.md und SICHERHEIT.md um den neuen Helfer ergänzt. Screenshots: `node tests/screenshots.js wifi`.
+- **An echter Hardware noch ungeprüft** (Orange Pi Zero mit XR819, Raspberry Pi).
+
 ## [1.8.1] – 2026-12-05
 
 ### 📡 SA868S: Fehler „Modul meldet nach dem Schreiben …“ behoben · 📶 S-Meter aus dem RSSI
