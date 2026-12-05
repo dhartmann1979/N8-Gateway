@@ -2,6 +2,27 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.7.3] – 2026-12-05
+
+### ⏱️ Update auf langsamen Platinen wird nicht mehr zurückgenommen
+
+**Das Problem**
+- Das Update 1.6.3 → 1.7.1 über „Jetzt aktualisieren“ endete auf dem Orange Pi Zero mit „Weboberfläche wird geprüft ✗ –
+  Das Update wurde zurückgenommen“. Der Installer gab der neuen Version nach dem Neustart nur **60 s**, bis
+  `/api/info` antworten musste. Auf dem H2+/H3 braucht der Python-Start (FastAPI, numpy, Datenbank) nach einem Update
+  länger – also Rollback, obwohl die neue Version in Ordnung war.
+
+**Was behoben ist**
+- Beim Update wartet der Installer jetzt wie beim Erststart bis zu **240 s** und meldet alle 30 s, dass er noch wartet.
+- Ist der Dienst endgültig gescheitert (`systemctl is-failed`), wird nicht unnötig weitergewartet – dann greift der
+  Rollback wie bisher sofort.
+- **Einstellungen bleiben immer erhalten:** Update und Rollback tauschen nur das Programm. Passwort, FRN-Zugang und alle
+  Einstellungen in `/opt/n8gateway/data` werden nicht angefasst.
+
+**Tests**
+- `tests/test_firstboot_web.py`: Update wartet auf eine Platine, die erst nach 150 s antwortet; bricht ab, wenn der
+  Dienst „failed“ ist.
+
 ## [1.7.2] – 2026-12-05
 
 ### ⚠️ Antennen-Warnung nach dem Bestätigen nur noch als schmale Leiste

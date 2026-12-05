@@ -123,6 +123,31 @@ def test_auto_meldet_stummes_webinterface():
     assert re.search(r"if \(\( AUTO \)\); then .*exit 4; fi", INST)
 
 
+
+def _wait_block() -> str:
+    a = INST.index("WEB_OK=0; WAIT=60")
+    return INST[a:INST.index("done", a) + 4]
+
+
+def _run_wait(env_update: str, ok_after: int, failed: bool = False) -> str:
+    script = ("AUTO=0; MODE=update; N=0\ninfo() { :; }; sleep() { :; }\n"
+              f"web_ok() {{ N=$((N+1)); (( N >= {ok_after} )); }}\n"
+              f"systemctl() {{ {'return 0' if failed else 'return 1'}; }}\n"
+              + _wait_block() + "\necho \"WEB_OK=$WEB_OK N=$N\"\n")
+    return subprocess.run(["bash", "-c", script], env={**os.environ, "N8G_UPDATE": env_update},
+                          capture_output=True, text=True, timeout=10).stdout
+
+
+def test_update_wartet_auf_langsame_platine():
+    # 1.7.3: Orange Pi Zero brauchte beim Update 1.6.3 → 1.7.1 länger als 60 s – Update wurde zurückgenommen
+    assert "WEB_OK=1 N=150" in _run_wait("1", 150)
+
+
+def test_update_bricht_ab_wenn_dienst_failed():
+    out = _run_wait("1", 10_000, failed=True)
+    assert "WEB_OK=0 N=16" in out, out
+
+
 # ------------------------------------------------------------ Keep-Alive brach bei Neuinstallation ab
 def test_svc_own_bricht_bei_fehlender_datei_nicht_ab(tmp_path):
     script = "set -euo pipefail\nSVC_USER=root\n" + func(ADMIN, "svc_own") + f'svc_own "{tmp_path}/gibt-es-nicht.json"\necho WEITER\n'

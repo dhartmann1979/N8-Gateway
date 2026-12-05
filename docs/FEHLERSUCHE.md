@@ -116,6 +116,7 @@ sudo /opt/n8gateway/install.sh --diagnose        # alles zusammen als Bericht (o
 | Login n8schicht geht nicht | es gibt schon andere Benutzer. Passwort neu setzen: `echo 'neu12345' \| sudo -u n8gateway env N8G_DB=/opt/n8gateway/data/gateway.db /opt/n8gateway/venv/bin/python -m n8gateway.cli admin n8schicht` |
 | Datenbank lässt sich nicht öffnen (DB-Crypt) | Schlüsseldatei `data/.dbkey` fehlt – mit dem Salt wiederherstellen: `… -m n8gateway.cli db-key-recover` (siehe [Handbuch](HANDBUCH.md#-db-crypt)) |
 | Webinterface ohne Live-Daten hinter nginx | WebSocket-Weiterleitung fehlt (`Upgrade`/`Connection`-Header, siehe `systemd/nginx-n8gateway.conf`) |
+| Update wird zurückgenommen („Weboberfläche wird geprüft“ ✗) | vor 1.7.3 wartete der Installer nur 60 s – auf dem Orange Pi Zero zu kurz. Ab 1.7.3 bis 240 s. Einstellungen bleiben bei Update und Rollback immer erhalten. Ursache sehen: `tail -60 /opt/n8gateway/data/update.log` und `journalctl -u n8gateway -n 80` |
 
 Mehr Details im Log: in `/etc/systemd/system/n8gateway.service` an `ExecStart` ein ` --debug` anhängen,
 `systemctl daemon-reload && systemctl restart n8gateway`.

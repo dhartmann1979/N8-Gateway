@@ -992,7 +992,15 @@ PORT=$(cli show general | grep -oP '"web_port": \K[0-9]+' || echo 80)
 web_ok() { curl -fsS -m 3 -o /dev/null "http://127.0.0.1:$PORT/api/info" 2>/dev/null; }
 WEB_OK=0; WAIT=60
 (( AUTO )) && WAIT=240      # erster Start auf kleinen Platinen (Orange Pi Zero): Python braucht dort deutlich länger
-for i in $(seq 1 $WAIT); do web_ok && { WEB_OK=1; break; }; sleep 1; done
+# Update (1.7.3): auch hier 240 s – auf dem Orange Pi Zero reichten 60 s nicht, das Update 1.6.3 → 1.7.1 wurde
+# zurückgenommen, obwohl die neue Version startete. Schläft der Dienst endgültig (failed), nicht weiter warten.
+[[ "${N8G_UPDATE:-0}" == "1" || "$MODE" == "update" ]] && WAIT=240
+for i in $(seq 1 $WAIT); do
+  web_ok && { WEB_OK=1; break; }
+  (( i > 15 )) && systemctl is-failed -q n8gateway 2>/dev/null && break
+  (( i % 30 == 0 )) && info "Warte auf die Weboberfläche … (${i} s von ${WAIT} s)"
+  sleep 1
+done
 if (( WEB_OK )); then
   ok "Dienst n8gateway läuft – Webinterface antwortet auf Port $PORT"
 else
