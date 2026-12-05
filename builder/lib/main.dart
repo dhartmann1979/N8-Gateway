@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'core/drives.dart';
+import 'core/sd_writer.dart';
 import 'ui/state.dart';
 import 'ui/theme.dart';
 import 'ui/wizard.dart';
@@ -28,6 +30,26 @@ void main() {
     app.passwordRepeat = app.settings.rootPassword;
     app.outputDir = '/home/n8schicht/Downloads';
     if (p == pageBuild && env['N8_DONE'] == '1') app.demoDone();
+  }
+  // SD-Karte: N8_DRIVES=demo zeigt Beispiel-Laufwerke, N8_WRITE=progress|done einen Schreibvorgang
+  if (env['N8_DRIVES'] == 'demo') {
+    app.demoDrives = [
+      Drive(device: '/dev/sdb', name: 'Generic SD/MMC Reader', size: 31914983424, bus: 'usb', removable: true, mounts: ['/media/n8schicht/boot']),
+      Drive(device: '/dev/mmcblk0', name: 'SD-Karte', size: 15931539456, bus: 'mmc', removable: true),
+      Drive(device: '/dev/nvme0n1', name: 'Samsung SSD 980', size: 512110190592, bus: 'nvme', system: true, systemReason: 'eingehängt als /'),
+    ];
+    app.allDrives = app.demoDrives!;
+    app.selectedDrive = '/dev/sdb';
+    app.writeImagePath = '/home/n8schicht/Downloads/${app.imageName}';
+    app.demoImageSize = 2147483648;
+    if (env['N8_WRITE'] == 'progress') {
+      app.writing = true;
+      app.writeStarted = DateTime.now().subtract(const Duration(seconds: 41));
+      app.writeProgress = const WriteProgress(WritePhase.write, 1291845632, 2147483648);
+    } else if (env['N8_WRITE'] == 'done') {
+      app.writeResult = const WriteResult(bytes: 2147483648, sha256: '', verified: true);
+      app.writeProgress = const WriteProgress(WritePhase.done, 2147483648, 2147483648);
+    }
   }
   runApp(const N8ImageBuilderApp());
 }

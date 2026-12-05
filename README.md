@@ -22,7 +22,7 @@ Baummenü, Updates, Keep-Alive, Absturz-Erkennung, verschlüsselte Datenbank und
 <td width="150" align="center"><a href="docs/IMAGE.md"><img src="docs/screenshots/image-builder/app-icon.png" width="128" alt="N8 Gateway Image-Builder"></a></td>
 <td>
 <h3>💾 N8 Gateway Image-Builder – das fertige SD-Karten-Image per App</h3>
-Platine wählen, WLAN und Passwort eintragen, Image bauen, Karte schreiben – fertig. Ohne Shell, ohne Bildschirm.<br><br>
+Platine wählen, WLAN und Passwort eintragen, Image bauen, <b>SD-Karte direkt aus der App schreiben und prüfen</b> – fertig. Ohne Shell, ohne Bildschirm, ohne Zusatzprogramm.<br><br>
 <b>Download:</b>
 <a href="https://github.com/dhartmann1979/N8-Gateway/releases/latest/download/N8-Gateway-Image-Builder-Windows-x64.zip">🪟 Windows</a> ·
 <a href="https://github.com/dhartmann1979/N8-Gateway/releases/latest/download/N8-Gateway-Image-Builder-macOS.zip">🍎 macOS</a> ·

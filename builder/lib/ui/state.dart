@@ -5,9 +5,11 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/boards.dart';
+import '../core/drives.dart';
 import '../core/embedded.dart';
 import '../core/image_builder.dart';
 import '../core/net.dart';
+import '../core/sd_writer.dart';
 import '../core/settings.dart';
 import '../core/version.dart';
 
@@ -143,6 +145,103 @@ class AppState extends ChangeNotifier {
   }
 
   void cancelBuild() => _cancel?.cancel();
+
+  // ------------------------------------------------------------ 💾 SD-Karte direkt schreiben
+  List<Drive> allDrives = [];
+  bool drivesLoading = false, showAllDrives = false, verifyWrite = true;
+  String? drivesError, selectedDrive;
+  WriteProgress? writeProgress;
+  String? writeError;
+  WriteResult? writeResult;
+  bool writing = false, writeCancelled = false;
+  DateTime? writeStarted;
+  CancelToken? _wcancel;
+
+  /// Nur für Screenshots der Anleitung (N8_DRIVES=demo)
+  List<Drive>? demoDrives;
+
+  /// eigene Image-Datei (leer = das eben gebaute)
+  String writeImagePath = '';
+  /// Nur für Screenshots (N8_DRIVES=demo): Image gilt als vorhanden.
+  int? demoImageSize;
+  bool get writeImageExists => demoImageSize != null || writeImage.existsSync();
+  int get writeImageSize => demoImageSize ?? (writeImage.existsSync() ? writeImage.lengthSync() : 0);
+  File get writeImage => writeImagePath.trim().isNotEmpty ? File(writeImagePath.trim()) : (result ?? File(outputPath));
+  List<Drive> get drives => allDrives.where((d) => d.eligible(all: showAllDrives)).toList();
+  Drive? get drive => drives.where((d) => d.device == selectedDrive).firstOrNull;
+
+  Future<void> refreshDrives() async {
+    if (writing) return;
+    drivesLoading = true;
+    drivesError = null;
+    notifyListeners();
+    try {
+      allDrives = demoDrives ?? await listDrives();
+      final ok = drives;
+      if (ok.length == 1) selectedDrive = ok.first.device;
+      if (!ok.any((d) => d.device == selectedDrive)) selectedDrive = ok.length == 1 ? ok.first.device : null;
+    } catch (e) {
+      drivesError = '$e';
+      allDrives = [];
+    }
+    drivesLoading = false;
+    notifyListeners();
+  }
+
+  /// Bytes pro Sekunde seit Beginn der aktuellen Phase (grob)
+  double get writeSpeed {
+    final p = writeProgress, s = writeStarted;
+    if (p == null || s == null) return 0;
+    final sec = DateTime.now().difference(s).inMilliseconds / 1000;
+    return sec > 0.5 ? p.done / sec : 0;
+  }
+
+  Future<void> startWrite() async {
+    final d = drive;
+    if (writing || d == null) return;
+    writing = true;
+    writeCancelled = false;
+    writeError = null;
+    writeResult = null;
+    writeProgress = WriteProgress(WritePhase.prepare, 0, 0);
+    writeStarted = DateTime.now();
+    _wcancel = CancelToken();
+    notifyListeners();
+    var phase = WritePhase.prepare;
+    var lastNotify = DateTime.now();
+    try {
+      // Unmittelbar vorher noch einmal nachsehen: steckt noch dieselbe Karte, ist es kein Systemlaufwerk?
+      if (demoDrives == null) {
+        final now = await listDrives();
+        final again = now.where((x) => x.device == d.device).firstOrNull;
+        if (again == null || again.size != d.size || !again.eligible(all: showAllDrives)) {
+          throw WriteError(t('Die Karte hat sich geändert – bitte Laufwerke aktualisieren und erneut wählen.',
+              'The card has changed – please refresh the drives and choose again.'));
+        }
+      }
+      writeResult = await SdWriter().write(writeImage, d, verify: verifyWrite, cancel: _wcancel, onProgress: (p) {
+        if (p.phase != phase) {
+          phase = p.phase;
+          writeStarted = DateTime.now();
+        }
+        writeProgress = p;
+        final n = DateTime.now();
+        if (n.difference(lastNotify).inMilliseconds > 120 || p.phase == WritePhase.done) {
+          lastNotify = n;
+          notifyListeners();
+        }
+      });
+    } on CancelledError {
+      writeCancelled = true;
+    } catch (e) {
+      writeError = '$e';
+    }
+    writing = false;
+    notifyListeners();
+    if (writeResult != null) unawaited(refreshDrives());
+  }
+
+  void cancelWrite() => _wcancel?.cancel();
 
   /// Für Screenshots der Anleitung: fertigen Bau vortäuschen
   void demoDone() {

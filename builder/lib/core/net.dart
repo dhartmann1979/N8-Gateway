@@ -18,6 +18,7 @@ class CancelToken {
   }
 
   void onCancel(void Function() f) => _listeners.add(f);
+  void offCancel(void Function() f) => _listeners.remove(f);
   void check() {
     if (_cancelled) throw const CancelledError();
   }

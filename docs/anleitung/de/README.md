@@ -23,7 +23,7 @@ N8 Gateway verbindet ein Funkgerät oder ein SA818-Modul mit einem FRN-Raum. Die
 ## 1. Installieren
 
 **Am einfachsten** mit dem **N8 Gateway Image-Builder** (Windows, macOS, Linux): Platine wählen, WLAN und Passwort eintragen,
-Image bauen, mit dem Raspberry Pi Imager auf die Karte schreiben, Antenne dran, einschalten, 15–30 Minuten warten –
+Image bauen, direkt in der App auf die SD-Karte schreiben (oder mit dem Raspberry Pi Imager), Antenne dran, einschalten, 15–30 Minuten warten –
 fertig. Ausführlich mit Bildern: [Fertiges Image](../../IMAGE.md).
 
 <p align="center"><img src="../../screenshots/image-builder/5-bauen.png" alt="N8 Gateway Image-Builder – Image bauen" width="80%"></p>

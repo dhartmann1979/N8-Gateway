@@ -94,8 +94,10 @@ dietpi.com ──► DietPi_<Platine>-Trixie.img.xz ──► SHA-256 prüfen �
 * **Zwischenspeicher:** Das DietPi-Image wird nur einmal geladen. Ein zweites Image (z. B. für ein weiteres Gateway)
   ist in einer Minute fertig. Abgebrochene Downloads werden fortgesetzt.
 * **Datenschutz:** WLAN- und System-Passwort landen nur im Image auf deinem Computer.
-* **Schreiben auf die SD-Karte** übernimmt ein bewährtes Programm (**Raspberry Pi Imager** oder **balenaEtcher**).
-  Die App zeigt, wie – so kann kein Programmfehler versehentlich die falsche Festplatte löschen.
+* **Schreiben auf die SD-Karte** (neu in 1.6.0) macht die App direkt: Laufwerk wählen, bestätigen, schreiben,
+  zurücklesen und per SHA-256 prüfen. **Systemlaufwerke werden nie angeboten** (auch nicht mit „alle zeigen“), große
+  interne Platten (> 256 GB) nur auf ausdrücklichen Wunsch. Wer lieber **Raspberry Pi Imager** oder **balenaEtcher**
+  nimmt, findet die Anleitung darunter.
 
 Was im Image eingetragen wird:
 
@@ -214,9 +216,31 @@ Fortschritt. Das fertige Image ist etwa 1–2 GB groß.
 
 ### Schritt 7 – SD-Karte
 
-<p align="center"><img src="screenshots/image-builder/6-sd-karte.png" width="820" alt="SD-Karte schreiben"></p>
+<p align="center"><img src="screenshots/image-builder/6-sd-karte.png" width="820" alt="SD-Karte direkt schreiben"></p>
 
-Empfohlen ist der **[Raspberry Pi Imager](https://www.raspberrypi.com/software/)** (funktioniert für alle Platinen):
+**Direkt aus der App (neu in 1.6.0):**
+
+1. microSD-Karte in den Kartenleser stecken, **Aktualisieren** drücken.
+2. Die Karte in der Liste anklicken. Gezeigt werden nur Wechseldatenträger und USB-/SD-Laufwerke bis 256 GB.
+   **Systemlaufwerke** (eingehängt als `/`, `/boot`, `/home`, `/usr` … bzw. Windows-Start-/Systemplatte,
+   macOS-Startvolume) **fehlen immer** – auch mit dem Haken „Auch interne und große Laufwerke zeigen“.
+3. **Auf SD-Karte schreiben** → Sicherheitsabfrage: Gerät, Name und Größe prüfen, Haken „Ja, alles auf diesem
+   Laufwerk darf gelöscht werden“ setzen, **Jetzt schreiben**.
+4. Das System fragt **einmal** nach dem Administrator-Passwort (Linux: `pkexec`/Polkit, macOS: Systemdialog,
+   Windows: Benutzerkontensteuerung).
+5. Die App hängt die Karte aus, schreibt (MB/s und Restzeit) und liest danach alles zurück. Erst wenn die
+   **SHA-256-Prüfsumme** von Image und Karte gleich ist, steht dort **Fertig ✓**.
+
+<p align="center">
+  <img src="screenshots/image-builder/6-sd-karte-schreiben.png" width="400" alt="Schreiben mit Fortschritt">
+  <img src="screenshots/image-builder/6-sd-karte-fertig.png" width="400" alt="Geschrieben und geprüft">
+</p>
+
+**Abbrechen** ist jederzeit möglich – die Karte ist danach unbrauchbar und muss neu geschrieben werden.
+Ist die Karte kleiner als das Image, lässt die App sie gar nicht erst auswählen.
+
+**Andere Wege:** Wer keine Administrator-Rechte hat, nimmt den
+**[Raspberry Pi Imager](https://www.raspberrypi.com/software/)** (funktioniert für alle Platinen):
 *Betriebssystem wählen → Eigenes Image → Datei wählen → SD-Karte wählen*. Bei der Frage nach
 **OS-Anpassungen „Nein“** wählen – die Einstellungen stecken schon im Image. Alternativ
 **[balenaEtcher](https://etcher.balena.io/)** oder `dd`.
@@ -349,8 +373,17 @@ N8_PASSWORD='geheim123' n8image build --board opi-zero --preset voltnode \
 n8image build --board rpi --variant rpi5 --static 192.168.1.50/24 --gateway 192.168.1.1
 n8image check                                     # alle Quellen erreichbar?
 n8image wiring --board nanopi-neo                 # Verdrahtung SA818, Ton, Displays als Tabelle (--lang en)
+n8image drives                                    # SD-Karten/USB-Laufwerke (--all: auch interne, nie System)
+n8image write --image N8-Gateway_….img --device /dev/sdb    # schreiben + prüfen (--no-verify, --yes)
+n8image build --board opi-zero … --write /dev/sdb # bauen und gleich auf die Karte schreiben
 n8image help                                      # alle Optionen
 ```
+
+`write` fragt zur Sicherheit nach dem Gerätenamen – genau so, wie er bei `--device` steht (Windows:
+`\\.\PhysicalDrive2` oder nur die Nummer aus `n8image drives`). Erst dann wird geschrieben. `--yes` überspringt die Frage – nur in
+Skripten verwenden, die das Gerät selbst geprüft haben. Systemlaufwerke lehnt `write` immer ab. Als normaler
+Benutzer wird über `pkexec` bzw. den macOS-Dialog nach dem Passwort gefragt; als root (`sudo n8image write …`) geht
+es ohne Rückfrage nach dem Passwort.
 
 Ohne `--password` bzw. `N8_PASSWORD` fragt das Werkzeug verdeckt nach. Downloads landen im Zwischenspeicher
 (`--cache`, Vorgabe im Temp-Ordner), `--image` nimmt ein schon geladenes DietPi-Image.
@@ -365,6 +398,9 @@ Ohne `--password` bzw. `N8_PASSWORD` fragt das Werkzeug verdeckt nach. Downloads
 | „Prüfsumme stimmt nicht“ | Datei wurde gelöscht, einfach erneut bauen (Netz/Proxy prüfen) |
 | Gateway nach 30 min nicht erreichbar | im Router nach dem Gerätenamen suchen; per SSH `cat /var/lib/n8gateway/firstboot.log` |
 | Gerät bootet, Webinterface kommt nicht | bis 1.4.0: fehlender Compiler unter DietPi (pip scheiterte an `spidev`). Mit 1.5.0 behoben – auf dem Gerät `sudo bash /boot/Automation_Custom_Script.sh`, neues Image nicht nötig. Siehe [Fehlersuche](FEHLERSUCHE.md#webinterface-nach-dem-ersten-start-eines-images-nicht-erreichbar) |
+| SD-Karte fehlt in der Liste | **Aktualisieren**; Karte steckt in einem internen Leser, der nicht als Wechseldatenträger gilt → Haken „Auch interne und große Laufwerke zeigen“. Systemlaufwerke erscheinen absichtlich nie |
+| „Keine Administrator-Rechte“ beim Schreiben | Linux: Polkit (`pkexec`) fehlt → `sudo n8image write …` oder Raspberry Pi Imager; Passwortdialog abgebrochen → erneut |
+| „Prüfung fehlgeschlagen“ | Karte oder Kartenleser defekt/gefälscht – andere Karte nehmen; kein Gerät damit starten |
 | `.local`-Name geht nicht | IP aus dem Router nehmen (manche Android-Geräte kennen mDNS nicht) |
 | macOS: „App kann nicht geöffnet werden“ | Rechtsklick → Öffnen, oder *Systemeinstellungen → Datenschutz & Sicherheit → Trotzdem öffnen* |
 | Orange Pi Zero bootet nicht | Karte neu schreiben; Rückmeldung mit Foto der seriellen Ausgabe (Debug-UART, 115200 Baud) als Issue |

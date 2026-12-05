@@ -2,6 +2,66 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.6.0] – 2026-12-05
+
+### 💾 Image-Builder: SD-Karte direkt aus der App schreiben – mit Prüfung
+
+Bisher baute der Image-Builder das Image, und zum Schreiben brauchte man ein zweites Programm (Raspberry Pi Imager,
+balenaEtcher). Jetzt geht beides in **einer** App – unter Windows, macOS und Linux, und genauso auf der Kommandozeile.
+
+**So geht's (Seite „SD-Karte“)**
+1. Karte einstecken, **Aktualisieren**.
+2. Laufwerk anklicken – Name, Gerät (`/dev/sdb`, `/dev/disk4`, `PhysicalDrive2`), Anschluss und Größe stehen dabei.
+3. **Auf SD-Karte schreiben** → Sicherheitsabfrage „Alles auf der Karte wird gelöscht“ mit Gerät, Name und Größe.
+   **Jetzt schreiben** geht erst, wenn der Haken „Ja, alles auf diesem Laufwerk darf gelöscht werden“ gesetzt ist.
+4. Einmal das Administrator-Passwort (Linux: Polkit/`pkexec`, macOS: Systemdialog, Windows: Benutzerkontensteuerung).
+5. Die App hängt die Karte aus, schreibt mit **Fortschritt, MB/s und Restzeit**, liest danach alles zurück und
+   vergleicht die **SHA-256-Prüfsumme**. Erst wenn sie stimmt: **Fertig ✓**. **Abbrechen** geht jederzeit.
+
+**Sicherheit – die falsche Platte kann nicht erwischt werden**
+- **Systemlaufwerke werden nie angeboten** – auch nicht mit „Auch interne und große Laufwerke zeigen“ und auch nicht
+  auf der Kommandozeile mit `--all`:
+  - Linux: Laufwerke mit einer Partition auf `/`, `/boot`, `/boot/efi`, `/home`, `/usr`, `/var`, `/opt`, `/srv` oder Swap
+  - macOS: das Startvolume und interne Platten
+  - Windows: Start- und Systemplatte (`IsBoot`/`IsSystem`), schreibgeschützte und Offline-Platten
+- Ohne den Haken zeigt die App nur **Wechseldatenträger und USB-/SD-/MMC-Laufwerke bis 256 GB**.
+- Ist die Karte kleiner als das Image, lässt sie sich nicht auswählen.
+- Direkt vor dem Schreiben wird die Laufwerksliste **neu gelesen**: Steckt inzwischen eine andere Karte drin oder ist
+  das Laufwerk plötzlich ein Systemlaufwerk, wird abgebrochen. Das Schreib-Hilfsskript prüft das als root ein
+  zweites Mal.
+
+**Technik**
+- Linux/macOS: ein kleines Hilfsskript mit Administrator-Rechten schreibt mit `dd` (macOS auf `/dev/rdiskN`, viel
+  schneller). Die App streamt das Image über eine Named Pipe hinein und rechnet die Prüfsumme dabei mit; zum Prüfen
+  liest `dd` die Karte über eine zweite Pipe zurück. Die App selbst braucht keine Root-Rechte.
+- Windows: PowerShell-Hilfsskript über die Benutzerkontensteuerung – Datenträger leeren (`Clear-Disk`), Rohzugriff
+  auf `\\.\PhysicalDriveN`, Prüfung per SHA-256, Fortschritt über eine Statusdatei. Das erste MiB wird zuletzt
+  geschrieben, damit Windows nicht mitten im Schreiben eine halbe Partitionstabelle einbindet.
+- Klare Fehlermeldungen auf Deutsch und Englisch: keine Admin-Rechte, Laufwerk weg, Aushängen fehlgeschlagen,
+  Karte zu klein, Prüfung fehlgeschlagen (= Karte/Leser defekt oder gefälscht), abgebrochen.
+
+**Kommandozeile `n8image`**
+- `n8image drives [--all]` – SD-Karten und USB-Laufwerke als Liste (Systemlaufwerke markiert).
+- `n8image write --image DATEI --device GERÄT [--no-verify] [--yes] [--all]` – schreiben und prüfen, mit
+  Fortschrittsbalken. Zur Bestätigung muss der Gerätename eingetippt werden (`--yes` nur für Skripte).
+- `n8image build … --write GERÄT` – bauen und gleich auf die Karte schreiben.
+
+**Raspberry Pi Imager, balenaEtcher, dd** stehen weiter auf derselben Seite unter „Andere Wege“ – für Rechner ohne
+Administrator-Rechte.
+
+**Doku und Screenshots**
+- `docs/IMAGE.md`: Schritt 7 neu (Auswahl, Fortschritt, Fertig), `n8image drives/write`, drei neue Zeilen in der
+  Fehlersuche. Neue Screenshots `6-sd-karte.png`, `6-sd-karte-schreiben.png`, `6-sd-karte-fertig.png`.
+- README und Anleitung: „SD-Karte direkt aus der App schreiben“.
+
+**Tests**
+- `builder/test/sd_writer_test.dart`: Laufwerkslisten von `lsblk` (Systemplatte, eMMC-boot0, Loop, leerer Kartenleser),
+  `diskutil` (Startvolume, intern/extern) und `Get-Disk` (IsBoot/IsSystem/Offline/schreibgeschützt) werden richtig gefiltert;
+  Hilfsskripte enthalten die Sicherheitsprüfungen; **echter Schreib- und Prüflauf auf ein Loop-Gerät** (Inhalt und
+  SHA-256 stimmen, Abbrechen, verweigertes Admin-Passwort).
+- `builder/test/write_page_test.dart`: Systemlaufwerk taucht nie auf, große Platten erst mit Haken, „Jetzt schreiben“
+  erst nach dem Bestätigungs-Haken.
+
 ## [1.5.3] – 2026-12-05
 
 ### 🧩 Installer: alle C-Erweiterungen auf armhf/ARM64 ohne Recommends geprüft – cffi und SQLCipher bauen wieder
