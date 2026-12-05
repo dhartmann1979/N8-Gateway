@@ -583,10 +583,22 @@
                 const t0 = Date.now();
                 let wentDown = false, seen = null;
                 await new Promise(r => setTimeout(r, 2500));
+                // Solange noch die alte Version antwortet, läuft der Installer meist noch (apt/pip dauern auf einem
+                // Orange Pi Zero Minuten). Erst aufhören, wenn die neue Version da ist oder update.sh ein frisches
+                // Ergebnis geschrieben hat – vorher meldete der Dialog nach 20 s fälschlich „zurückgenommen“ (1.7.3).
+                const freshResult = async () => {
+                    try {
+                        const d = await (await fetch(o.resultUrl || '/api/admin/update-log', { credentials: 'same-origin', cache: 'no-store' })).json();
+                        const r = d && d.result;
+                        return !!(r && r.time && r.time * 1000 >= t0 - 15000);
+                    } catch (e) { return false; }
+                };
                 while (Date.now() - t0 < (o.timeout || 240000)) {
                     try {
                         seen = await o.version();
-                        if (wentDown || Date.now() - t0 > 20000 || (seen && o.to && String(seen).indexOf(o.to) >= 0)) break;
+                        if (seen && o.to && String(seen).indexOf(o.to) >= 0) break;
+                        if (!o.to && (wentDown || Date.now() - t0 > 20000)) break;
+                        if (o.to && Date.now() - t0 > 20000 && await freshResult()) break;
                     } catch (e) { wentDown = true; }
                     await new Promise(r => setTimeout(r, 2000));
                 }
@@ -603,6 +615,11 @@
                         step(0, 'bad');
                         finish(false, esc(t('Nicht aktualisiert – es läuft unverändert die bisherige Version.')) + ' <b>' + esc(seen) + '</b><br>' + esc(t(r.message || ''))
                             + '<br><span class="n8-help">' + esc(t('Einzelheiten im Update-Protokoll (System → Update).')) + '</span>');
+                        return;
+                    }
+                    if (!fresh) {                                              // kein Ergebnis: Installer läuft noch
+                        step(1, 'run');
+                        finish(false, esc(t('Das Update läuft noch im Hintergrund. Bitte in ein paar Minuten neu laden – Einzelheiten im Update-Protokoll (System → Update).')));
                         return;
                     }
                     step(2, 'bad'); finish(false, esc(t('Das Update wurde zurückgenommen – es läuft wieder die vorherige Version.')) + ' <b>' + esc(seen) + '</b>'
@@ -1177,6 +1194,7 @@
             'Update installiert. Die Seite wird neu geladen …': 'Update installed. Reloading the page …',
             'Update installiert.': 'Update installed.',
             'Das Update wurde zurückgenommen – es läuft wieder die vorherige Version.': 'The update was rolled back – the previous version is running again.',
+            'Das Update läuft noch im Hintergrund. Bitte in ein paar Minuten neu laden – Einzelheiten im Update-Protokoll (System → Update).': 'The update is still running in the background. Please reload in a few minutes – details in the update log (System → Update).',
             'Nicht aktualisiert – es läuft unverändert die bisherige Version.': 'Not updated – the previous version keeps running unchanged.',
             'Diesen Befund löschen': 'Delete this record', 'Angezeigte löschen': 'Delete shown', 'Alle löschen': 'Delete all',
             'Die angezeigten Befunde samt Protokoll löschen?': 'Delete the shown records with their logs?',

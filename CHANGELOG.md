@@ -2,6 +2,26 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.7.4] – 2026-12-05
+
+### ⬆️ Update-Dialog meldet „zurückgenommen“ nur noch, wenn es wirklich so ist
+
+**Das Problem**
+- Der Update-Dialog im Webinterface hörte nach 20 s auf zu warten, wenn noch die alte Version antwortete. Auf dem
+  Orange Pi Zero laufen apt und pip da aber noch minutenlang – der Dialog zeigte „Das Update wurde zurückgenommen –
+  es läuft wieder die vorherige Version“, obwohl das Update im Hintergrund weiterlief.
+
+**Was behoben ist**
+- Der Dialog wartet jetzt (bis 10 min), bis die **neue Version antwortet** oder `update.sh` ein **frisches Ergebnis**
+  geschrieben hat. Nur ein echtes Rollback-Ergebnis zeigt „zurückgenommen“.
+- Kommt in der Zeit kein Ergebnis: „Das Update läuft noch im Hintergrund – bitte in ein paar Minuten neu laden“.
+- Zusammen mit 1.7.3 (Installer wartet beim Update bis 240 s auf die Weboberfläche) klappt „Jetzt aktualisieren“ auf
+  dem Orange Pi Zero. Einstellungen, Passwort und FRN-Zugang bleiben dabei immer erhalten.
+
+**Tests**
+- `tests/test_update_dialog.py` (Playwright, echter Dialog aus `n8-kit.js` mit beschleunigter Uhr): Installer braucht
+  70 s → Dialog wartet und meldet „installiert“; ohne Ergebnis kein falsches „zurückgenommen“; echter Rollback wird gemeldet.
+
 ## [1.7.3] – 2026-12-05
 
 ### ⏱️ Update auf langsamen Platinen wird nicht mehr zurückgenommen
