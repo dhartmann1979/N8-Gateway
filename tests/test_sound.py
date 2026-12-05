@@ -486,3 +486,26 @@ def test_fehlende_karte_wird_ersetzt_oder_erklaert():
     # gar keine Karte: klarer Hinweis auf das Overlay
     assert "analog-codec" in audio_io.no_card_hint([], "opi-zero")
     assert audio_io.no_card_hint(cm, "opi-zero") == ""
+
+
+def test_aplay_l_deutsch_und_englisch(monkeypatch):
+    # 1.6.3: DietPi mit deutscher Systemsprache – „aplay -l“ schrieb „Karte 0: Codec …, Gerät 0“, das Webinterface fand
+    # keine Karte, obwohl sie im Terminal da war. Jetzt läuft aplay mit LC_ALL=C, und beide Fassungen werden gelesen.
+    de = ("**** Liste der Hardware-Geräte (PLAYBACK) ****\n"
+          "Karte 0: Codec [H3 Audio Codec], Gerät 0: CDC PCM Codec-0 [CDC PCM Codec-0]\n"
+          "  Sub-Geräte: 1/1\n")
+    en = "card 1: Device [USB PnP Sound Device], device 0: USB Audio [USB Audio]\n"
+    seen_env = []
+
+    class R:
+        def __init__(self, out): self.stdout = out
+
+    def fake_run(cmd, **kw):
+        seen_env.append(kw.get("env") or {})
+        return R(de + en)
+    monkeypatch.setattr(audio_io.shutil, "which", lambda t: "/usr/bin/" + t)
+    monkeypatch.setattr(audio_io.subprocess, "run", fake_run)
+    d = audio_io.list_devices()
+    ids = [x["id"] for x in d["playback"]]
+    assert "plughw:CARD=Codec,DEV=0" in ids and "plughw:CARD=Device,DEV=0" in ids
+    assert all(e.get("LC_ALL") == "C" for e in seen_env)

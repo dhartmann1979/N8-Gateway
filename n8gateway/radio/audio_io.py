@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import collections
 import logging
+import os
 import re
 import shutil
 import subprocess
@@ -28,6 +29,18 @@ class AudioError(Exception):
     """Meldung für den Admin."""
 
 
+def c_env() -> dict:
+    """Umgebung für ALSA-Werkzeuge, deren Ausgabe wir auswerten: immer englisch. Mit deutscher Systemsprache (DietPi
+    AUTO_SETUP_LOCALE=de_DE) schreibt ``aplay -l`` „Karte 0: Codec …, Gerät 0“ statt „card 0 … device 0“ – dann wurde
+    keine Karte erkannt, obwohl sie da war (1.6.3)."""
+    return {**os.environ, "LC_ALL": "C", "LANG": "C", "LANGUAGE": "C"}
+
+
+# „card 0: Codec [H3 Audio Codec], device 0: CDC PCM Codec-0 [CDC PCM Codec-0]“ – auch die deutsche Fassung
+# („Karte 0: …, Gerät 0: …“) wird erkannt, falls die Umgebung doch einmal nicht greift.
+_LIST_RE = re.compile(r"^(?:card|Karte) (\d+): (\S+) \[(.*?)\], (?:device|Gerät) (\d+): .*?\[(.*?)\]", re.M)
+
+
 def list_devices() -> dict:
     """ALSA-Karten: {"capture": [...], "playback": [...]} mit {"id": "plughw:CARD=Device,DEV=0", "name": ...}."""
     out = {"capture": [{"id": "default", "name": "Standard (default)"}], "playback": [{"id": "default", "name": "Standard (default)"}]}
@@ -35,10 +48,10 @@ def list_devices() -> dict:
         if not shutil.which(tool):
             continue
         try:
-            txt = subprocess.run([tool, "-l"], capture_output=True, text=True, timeout=5).stdout
+            txt = subprocess.run([tool, "-l"], capture_output=True, text=True, timeout=5, env=c_env()).stdout
         except (OSError, subprocess.TimeoutExpired):
             continue
-        for m in re.finditer(r"^card (\d+): (\S+) \[(.*?)\], device (\d+): .*?\[(.*?)\]", txt, re.M):
+        for m in _LIST_RE.finditer(txt):
             card, cid, cname, dev, dname = m.groups()
             out[kind].append({"id": f"plughw:CARD={cid},DEV={dev}", "name": f"{cname} – {dname} (Karte {card})", "card": cid})
     return out
@@ -58,7 +71,7 @@ def set_mixer(dev: str, capture_pct: int | None, playback_pct: int | None) -> li
 
     def sset(ctrl: str, *val: str) -> bool:
         try:
-            r = subprocess.run(["amixer", "-q", "-c", card, "sset", ctrl, *val], capture_output=True, timeout=5)
+            r = subprocess.run(["amixer", "-q", "-c", card, "sset", ctrl, *val], capture_output=True, timeout=5, env=c_env())
             return r.returncode == 0
         except (OSError, subprocess.TimeoutExpired):
             return False

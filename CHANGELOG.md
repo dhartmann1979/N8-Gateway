@@ -2,6 +2,26 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.6.3] – 2026-12-05
+
+### 🔊 Soundkarte im Webinterface auch bei deutscher Systemsprache
+
+**Das Problem**
+- Im Terminal zeigte `aplay -l` die Karte „Codec“, das Webinterface (Admin → Audio) meldete aber weiter
+  „Keine Soundkarte gefunden“ – auch nach „Geräte neu suchen“ und einem Neustart des Dienstes.
+- **Ursache:** Die Geräteliste wird aus der Ausgabe von `aplay -l` / `arecord -l` gelesen. Mit deutscher Systemsprache
+  (DietPi mit `AUTO_SETUP_LOCALE=de_DE`, so auch jedes Image vom Image-Builder mit deutscher Sprache) steht dort
+  „**Karte** 0: Codec …, **Gerät** 0: …“ statt „card 0 … device 0“. Das Muster erkannte nur die englische Fassung.
+
+**Was behoben ist**
+- `aplay`, `arecord` und `amixer` laufen für alles, was das Gateway auswertet, mit `LC_ALL=C` – die Ausgabe ist immer
+  englisch, egal welche Systemsprache eingestellt ist.
+- Zusätzlich erkennt das Muster auch die deutsche Fassung („Karte … Gerät …“).
+- Wirkt sofort nach dem Update – kein Neustart des Geräts nötig.
+
+**Tests**
+- `tests/test_sound.py`: deutsche und englische `aplay -l`-Ausgabe werden erkannt, die Werkzeuge laufen mit `LC_ALL=C`.
+
 ## [1.6.2] – 2026-12-05
 
 ### 🔊 Codec-Kernelmodule werden beim Start immer geladen

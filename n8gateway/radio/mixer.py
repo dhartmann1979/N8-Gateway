@@ -20,6 +20,8 @@ import re
 import shutil
 import subprocess
 
+from .audio_io import c_env
+
 FIELDS = ("pvol", "cvol", "pswitch", "cswitch", "enum")
 
 
@@ -210,7 +212,7 @@ class AlsaMixer:
         if not self.available():
             raise MixerError("amixer fehlt – Paket alsa-utils installieren (System → Berechtigungen → Korrigieren)")
         try:
-            r = subprocess.run(["amixer", "-c", self.card, *args], capture_output=True, text=True, timeout=5)
+            r = subprocess.run(["amixer", "-c", self.card, *args], capture_output=True, text=True, timeout=5, env=c_env())
         except subprocess.TimeoutExpired:
             raise MixerError(f"Soundkarte {self.card} antwortet nicht (amixer hängt)") from None
         except OSError as e:
