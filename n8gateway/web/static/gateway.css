@@ -798,3 +798,22 @@ html[data-theme-mode="light"] .acc-modal input[type=text], html[data-theme-mode=
 .sa-listen-grid > div { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--glass-border); display: flex; flex-direction: column; gap: 1px; font-size: 12px; }
 .sa-listen-grid span { font-family: var(--n8-mono, monospace); color: var(--text-dim); } .sa-listen-grid em { font-style: normal; font-weight: 700; }
 .sa-listen-grid .free em { color: #8be29a; } .sa-listen-grid .busy { border-color: rgba(255,138,128,.6); } .sa-listen-grid .busy em { color: #ff8a80; } .sa-listen-grid .unk em { color: var(--text-dim); }
+
+/* 📶 S-Meter aus dem RSSI (1.8.1) – Skala S1…S9 (6 dB je Stufe) und +20/+40/+60 dB, Balken grün → gelb → rot */
+.smeter { --sm-s9: 47.4%; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; margin: 6px 0 2px; }
+.smeter .sm-scale { grid-column: 1; position: relative; height: 12px; font: 600 9px/12px var(--n8-mono, monospace); color: var(--text-dim); }
+.smeter .sm-scale span { position: absolute; transform: translateX(-50%); }
+.smeter .sm-scale span:nth-child(1) { left: 5.3%; } .smeter .sm-scale span:nth-child(2) { left: 15.8%; } .smeter .sm-scale span:nth-child(3) { left: 26.3%; }
+.smeter .sm-scale span:nth-child(4) { left: 36.8%; } .smeter .sm-scale span:nth-child(5) { left: var(--sm-s9); }
+.smeter .sm-scale span.ov { color: #ff8a80; } .smeter .sm-scale span:nth-child(6) { left: 64.9%; } .smeter .sm-scale span:nth-child(7) { left: 82.5%; } .smeter .sm-scale span:nth-child(8) { left: 97%; }
+.smeter .sm-bar { grid-column: 1; position: relative; height: 8px; border-radius: 4px; background: repeating-linear-gradient(90deg, rgba(255,255,255,.08) 0 2px, transparent 2px 5.26%), rgba(0,0,0,.35); overflow: hidden; }
+.smeter .sm-bar i { position: absolute; inset: 0; border-radius: 4px; transition: clip-path .35s ease;
+  background: linear-gradient(90deg, #2ecc71 0, #8be29a 30%, #ffd666 var(--sm-s9), #ff8a80 70%, #ff4d4d 100%); }
+.smeter .sm-peak { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; opacity: .8; }
+.smeter .sm-val { grid-column: 2; grid-row: 1 / span 2; text-align: right; font: 800 15px/1.1 var(--n8-mono, monospace); color: #8be29a; min-width: 64px; }
+.smeter.over .sm-val { color: #ff8a80; } .smeter.off .sm-val { color: var(--text-dim); }
+.smeter .sm-val small { display: block; font: 500 10px/1.2 var(--n8-mono, monospace); color: var(--text-dim); }
+.smeter.big .sm-scale { height: 16px; font-size: 11px; line-height: 16px; } .smeter.big .sm-bar { height: 14px; border-radius: 7px; } .smeter.big .sm-val { font-size: 24px; min-width: 96px; }
+.sa-smeter { margin: 10px 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--glass-border); background: rgba(0,0,0,.25); }
+.sa-smeter-h { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; } .sa-smeter-h .dim { font-size: 12px; }
+.oa-smeter { margin: 2px 0 4px; }

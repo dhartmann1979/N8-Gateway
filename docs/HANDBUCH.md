@@ -186,9 +186,32 @@ echten Modul bestätigt ist.
 
 ![Kanäle abhören](screenshots/admin-sa868s-abhoeren.png)
 
+> **Rücklesen beim SA868S (ab 1.8.1):** `AT+DMOREADGROUP` steht nicht im SA868S-Datenblatt. Das SA868S_V1.0 antwortet
+> zwar, meldet im ersten Feld aber immer „0“, auch nachdem „1“ (niedrig) geschrieben wurde. Das Gateway vergleicht beim
+> SA868S darum nur Frequenzen, Töne und Squelch und setzt die Leistung bei jedem Start einmal neu
+> („Leistung meldet das SA868S nicht zurück – Kanal mit Leistung niedrig neu gesetzt“).
+
 > **Wichtig für ältere Versionen:** Bis 1.7.4 schickte das Gateway auch an ein SA868S im lizenzfreien Betrieb
 > „0“ als erstes Feld – beim SA868S bedeutet das **hohe Leistung (≈ 2 W)**. Ab 1.8.0 geht lizenzfrei immer „1“
 > (niedrig) raus. Nach dem Update einmal **🔍 Modul prüfen** – die Abweichung wird erkannt und korrigiert.
+
+### 📶 S-Meter (ab 1.8.1)
+
+Aus dem RSSI-Wert des Moduls (`AT+RSSI?`) macht das Gateway ein **S-Meter für den HF-Empfang**: in der Live-Ansicht
+(Instrument *Funkmodul* und Karte *SA818*) und groß oben auf der Seite **📡 SA818 Funkmodul**. Bei offenem Squelch wird
+jede Sekunde gemessen, sonst alle 5 s; beim Senden nie. Ein weißer Strich zeigt die Spitze des laufenden Durchgangs.
+
+![S-Meter in der Live-Ansicht](screenshots/live-smeter.png)
+
+![S-Meter auf der SA818-Seite](screenshots/admin-smeter.png)
+
+- **Skala nach IARU Region 1** (über 30 MHz): **S9 = −93 dBm**, **6 dB je S-Stufe**, darüber S9+20/+40/+60.
+- **Umrechnung RSSI → dBm:** steht in **keinem** Datenblatt (SA818 und SA868S sagen nur „größer = stärker“). Darum ist
+  sie einstellbar: `dBm = Nullpunkt + RSSI × Steigung`. Vorgabe Nullpunkt −200 dBm, Steigung 1,0 – so zeigt ein ruhiger
+  Kanal (RSSI ≈ 47) etwa S0. **Ungeprüft.**
+- **🎯 Ruhe = S0:** bei freiem Kanal (Squelch zu) drücken – der jetzige RSSI-Wert wird zum Nullpunkt.
+- **Genauer kalibrieren:** mit Messsender oder bekanntem Signal zwei Pegel anlegen (z. B. −93 dBm = S9 und −123 dBm = S4)
+  und Steigung/Nullpunkt so einstellen, dass beide passen.
 
 ### Kanallisten
 

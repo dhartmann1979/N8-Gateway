@@ -128,6 +128,9 @@ def register(app: FastAPI, gw, require_admin, require_human) -> None:  # noqa: A
         p = gw.router.ports.get("radio")
         c = db.load_config()["sa818"]
         st = getattr(p, "sa_state", None) or {}
+        if st.get("version") and st["version"] != c.get("firmware"):       # beim Start gelesene Firmware merken
+            db.save_section("sa818", {"firmware": st["version"]})
+            c["firmware"] = gw.cfg["sa818"]["firmware"] = st["version"]
         caps = sa818.capabilities(st.get("version") or c.get("firmware") or "")
         try:
             cmd, err = sa818.group_command(c, caps), ""
@@ -199,6 +202,23 @@ def register(app: FastAPI, gw, require_admin, require_human) -> None:  # noqa: A
         busy = [str(x["channel"]) for x in r["results"] if x["busy"]]
         gw.router.event("info", f"SA868S Kanäle abgehört von {user}: " + (("belegt " + ", ".join(busy)) if busy else "alles frei"))
         return {**r, "log": dev.log}
+
+    @app.post("/api/admin/sa818/smeter-zero")
+    async def sa818_smeter_zero(user: str = Depends(require_admin)) -> dict:
+        """S-Meter-Nullpunkt: der jetzige RSSI-Wert (Kanal ohne Signal) wird zu S0."""
+        p = radio()
+        rssi = (getattr(p, "sa_state", None) or {}).get("rssi")
+        if rssi is None:
+            raise HTTPException(409, "Noch kein RSSI-Wert vom Modul – „Signalstärke (RSSI) anzeigen“ einschalten und kurz warten")
+        if p.cos:
+            raise HTTPException(409, "Squelch ist offen – den Nullpunkt nur ohne Signal setzen")
+        slope = float(p.sa.get("rssi_dbm_slope", sa818.RSSI_DBM_SLOPE) or sa818.RSSI_DBM_SLOPE)
+        off = sa818.zero_offset(int(rssi), slope)
+        db.save_section("sa818", {"rssi_dbm_offset": off})
+        p.sa["rssi_dbm_offset"] = gw.cfg["sa818"]["rssi_dbm_offset"] = off
+        p.update_smeter()
+        gw.router.event("info", f"S-Meter-Nullpunkt gesetzt (RSSI {rssi} = S0, Nullpunkt {off} dBm) von {user}")
+        return {"ok": True, "rssi": rssi, "rssi_dbm_offset": off, "smeter": p.sa_state.get("smeter")}
 
     @app.post("/api/admin/sa818/antenna")
     async def sa818_antenna(data: dict = Body(...), user: str = Depends(require_admin)) -> dict:

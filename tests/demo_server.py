@@ -82,6 +82,10 @@ async def main(port: int) -> None:
                           changed=False, at=time.time(), rssi=34,
                           log=["» AT+DMOCONNECT", "« +DMOCONNECT:0", "» AT+VERSION", f"« +VERSION:{FW}",
                                "» AT+DMOREADGROUP", "« +DMOREADGROUP:0,446.0062,446.0062,0008,4,0008", "» AT+DMOSETVOLUME=6", "« +DMOSETVOLUME:0"])
+    radio.update_smeter()                                        # S-Meter aus RSSI 34 (Vorgabe-Umrechnung)
+    if os.environ.get("N8G_DEMO_SMETER"):                        # Screenshot S-Meter: Empfang mit S7-Signal
+        radio.sa_state["rssi"] = int(os.environ["N8G_DEMO_SMETER"])
+        radio.update_smeter()
     # Display ohne Hardware: Vorschau läuft, Status wie mit angeschlossenem OLED
     gw.display.state, gw.display.frames = "läuft", 4711
     sim.FakeWeb.version = "0.2.0"

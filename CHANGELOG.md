@@ -2,6 +2,52 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.8.1] – 2026-12-05
+
+### 📡 SA868S: Fehler „Modul meldet nach dem Schreiben …“ behoben · 📶 S-Meter aus dem RSSI
+
+**Das Problem (gemeldet von Daniel mit SA868S_V1.0, PMR K6)**
+- Nach dem Start stand das Funkmodul auf **Fehler**: „Modul meldet nach dem Schreiben (0, '446.0687', '446.0687', '0000',
+  1, '0000'), erwartet (1, '446.0688', '446.0688', '0000', 1, '0000')“, und die Firmware wurde als „–“ angezeigt.
+- **Ursache 1:** 1.8.0 schreibt beim SA868S im ersten Feld die Leistung („1“ = niedrig). Das Modul meldet beim
+  Zurücklesen (`AT+DMOREADGROUP`, steht nicht im SA868S-Datenblatt) dort aber immer „0“. Der Vergleich hielt das für eine
+  Abweichung. Die Frequenz war **kein** Fehler: 446,06875 MHz wird als 446.0687 bzw. 446.0688 gemeldet, das lag schon
+  vorher in der Toleranz (± 0,7 kHz).
+- **Ursache 2:** Bei einem Fehler wurde die gelesene Firmware nicht in den Status übernommen – darum „Firmware –“.
+
+**Was behoben ist**
+- Beim SA868S vergleicht das Gateway beim Rücklesen nur Frequenzen, Töne und Squelch – nicht das Leistungsfeld.
+- Weil die Leistung nicht rücklesbar ist, setzt das Gateway beim SA868S bei jedem Start den Kanal einmal neu, damit die
+  Leistung sicher stimmt (lizenzfrei niedrig). Meldung: „Leistung meldet das SA868S nicht zurück – Kanal mit Leistung
+  niedrig neu gesetzt“.
+- Die Firmware wird auch bei Fehlern angezeigt, und die beim Start gelesene Firmware wird gespeichert (damit stimmt die
+  SA868S-Erkennung auf der Seite sofort).
+
+**Neu: 📶 S-Meter für den HF-Empfang**
+- Aus dem RSSI-Wert des Moduls (`AT+RSSI?`) entsteht ein **S-Meter**: im Live-Instrument *Funkmodul* (Kopfzeile zeigt
+  z. B. „S7“), auf der Karte *SA818* und groß oben auf der Seite **📡 SA818 Funkmodul** – mit Skala S1–S9 und
+  S9+20/+40/+60, Farbverlauf grün → gelb → rot und Spitzenmarke für den laufenden Durchgang.
+- Skala nach **IARU Region 1** über 30 MHz: **S9 = −93 dBm, 6 dB je Stufe**.
+- **Die Umrechnung RSSI → dBm steht in keinem Datenblatt** (SA818/SA868S: nur „größer = stärker“). Darum einstellbar:
+  **dBm = Nullpunkt + RSSI × Steigung**, Vorgabe −200 dBm und 1,0 (ein ruhiger Kanal mit RSSI ≈ 47 zeigt S0). Überall als
+  **ungeprüft** gekennzeichnet.
+- **🎯 Ruhe = S0**: bei freiem Kanal den jetzigen RSSI-Wert zum Nullpunkt machen (`POST /api/admin/sa818/smeter-zero`,
+  nur bei geschlossenem Squelch).
+- Messung bei offenem Squelch **jede Sekunde**, sonst alle 5 s, beim Senden und beim Kanal-Abhören nie.
+
+**So testest du am Gerät**
+1. Update auf 1.8.1, dann **📡 SA818 Funkmodul → 🔍 Modul prüfen**: Status grün, Firmware „SA868S_V1.0“.
+2. Bei freiem Kanal **🎯 Ruhe = S0** drücken. Mit einem Handfunkgerät in einigen Metern Abstand senden: das S-Meter
+   sollte deutlich steigen. Mit einem Messsender lassen sich Nullpunkt und Steigung genau einstellen.
+3. Leistung prüfen (optional): Stromaufnahme beim Senden – laut Datenblatt niedrig 450–550 mA, hoch 900–1000 mA.
+
+**Tests**
+- `tests/test_sa818.py`: simuliertes SA868S wie Daniels Modul (meldet im ersten Feld immer 0, rastet 446.0688 auf
+  446.0687) – kein Fehler mehr, zweiter Start setzt die Leistung neu; SA818 vergleicht weiter alle Felder; S-Meter-Skala
+  (S0/S1/S5/S9/S9+20), Kalibrierung, „Ruhe = S0“.
+- `tests/test_gateway_api.py`: „Ruhe = S0“ ohne RSSI wird abgelehnt.
+- Screenshots `live-smeter.png`, `admin-smeter.png`, `admin-sa868s*.png` neu.
+
 ## [1.8.0] – 2026-12-05
 
 ### 📡 SA868S: Zusatzfunktionen nach ausgelesener Firmware

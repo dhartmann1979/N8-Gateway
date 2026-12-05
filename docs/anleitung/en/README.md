@@ -79,6 +79,8 @@ Under **⚙️ Admin → 📻 SA818**, **licence-free** is the default: channel 
 
 <p align="center"><img src="../../screenshots/admin-sa868s.png" alt="SA868S detected" width="90%"></p>
 
+**New in 1.8.1 – S-meter:** From the module's RSSI the gateway shows an S-meter (S1–S9, S9+20/+40/+60; IARU: S9 = −93 dBm, 6 dB per unit) in the live view and on the SA818 page. No datasheet gives the RSSI → dBm conversion: press **🎯 Quiet = S0** on a free channel; for exact values set zero point and slope with a signal generator.
+
 ## 6. Set up the display
 
 <p align="center"><img src="../../screenshots/admin-display-stil.png" alt="Set up the display" width="90%"></p>

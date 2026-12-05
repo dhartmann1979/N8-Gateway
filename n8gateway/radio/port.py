@@ -330,6 +330,8 @@ class RadioPort(Port):
         except (Sa818Error, asyncio.TimeoutError) as e:
             msg = str(e) or "keine Antwort (Zeitüberschreitung)"
             self.sa_state.update(ok=False, message=msg, log=dev.log)
+            if dev.version:                         # Firmware auch bei Fehlern anzeigen und merken
+                self.sa_state.update(version=dev.version, family=dev.caps(s)["family"])
             self.router.event("warn", f"SA818: {msg}")
         finally:
             await asyncio.to_thread(dev.close)
@@ -337,9 +339,25 @@ class RadioPort(Port):
         self.router.notify()
         return dict(self.sa_state)
 
+    def update_smeter(self) -> None:
+        from .sa818 import RSSI_DBM_OFFSET, RSSI_DBM_SLOPE, s_meter
+        try:
+            off, sl = float(self.sa.get("rssi_dbm_offset", RSSI_DBM_OFFSET)), float(self.sa.get("rssi_dbm_slope", RSSI_DBM_SLOPE))
+        except (TypeError, ValueError):
+            off, sl = RSSI_DBM_OFFSET, RSSI_DBM_SLOPE
+        sm = s_meter(self.sa_state.get("rssi"), off, sl)
+        self.sa_state["smeter"] = sm
+        if sm and self.cos:                      # Spitze des laufenden Empfangs für die Anzeige
+            pk = self.sa_state.get("smeter_peak")
+            if not pk or sm["dbm"] > pk["dbm"]:
+                self.sa_state["smeter_peak"] = sm
+        elif not self.cos:
+            self.sa_state.pop("smeter_peak", None)
+
     async def _rssi_loop(self) -> None:
+        """RSSI fürs S-Meter: bei offenem Squelch jede Sekunde, sonst alle 5 s. Nie beim Senden oder Abhören."""
         while True:
-            await asyncio.sleep(2.0)
+            await asyncio.sleep(1.0)
             if self.ptt or self.tx_state != "idle" or getattr(self, "sa_busy", False):
                 continue
             dev = Sa818(self.sa.get("port", "/dev/ttyS1"), int(self.sa.get("baud", 9600)), timeout=0.5)
@@ -347,7 +365,12 @@ class RadioPort(Port):
                 self.sa_state["rssi"] = await asyncio.to_thread(dev.rssi)
             finally:
                 await asyncio.to_thread(dev.close)
-            await asyncio.sleep(3.0)
+            self.update_smeter()
+            self.router.notify()
+            for _ in range(4):                   # ohne Empfang seltener fragen – bei Squelch-Öffnung sofort weiter
+                if self.cos:
+                    break
+                await asyncio.sleep(1.0)
 
     # ------------------------------------------------------------ PTT (Ton aus FRN zum Funkgerät)
     def _write_ptt(self, on: bool) -> None:

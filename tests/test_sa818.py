@@ -241,3 +241,52 @@ def test_sa868s_listen_channels():
     with pytest.raises(S.Sa818Error):                                        # SA818: Abhören gibt es nicht
         S.Sa818("/dev/ttyS1", serial_factory=FakeModule()).channel_scan(cfg())
     assert S.Sa818("/dev/ttyS1", serial_factory=FakeSa868s()).rssi() == 45   # „RSSI:XXX“ laut Datenblatt
+
+
+class FakeSa868sReadback(FakeSa868s):
+    """Wie Daniels SA868S_V1.0 (05.12.2026): kennt DMOREADGROUP, meldet im ersten Feld aber immer „0“ und Frequenzen auf
+    aufs 6,25-kHz-Raster gerastet und auf 4 Stellen abgeschnitten (gesendet 446.0688 → 446.06875 → 446.0687)."""
+    def __init__(self):
+        super().__init__()
+        self.readgroup = True
+
+    def write(self, data):
+        line = data.decode().strip()
+        if line.startswith("AT+DMOSETGROUP="):
+            self.writes.append(line)
+            _, tx, rx, txt, sq, rxt = line.split("=", 1)[1].split(",")
+            cut = lambda f: f"{int(round(float(f) / 0.00625) * 62.5 + 1e-6) / 10000:.4f}"   # aufs Raster, dann abschneiden  # noqa: E731
+            self.group = f"0,{cut(tx)},{cut(rx)},{txt},{sq},{rxt}"
+            self.out = b"+DMOSETGROUP:0\r\n"
+        else:
+            super().write(data)
+
+
+def test_sa868s_readback_power_not_compared():
+    """Fehler aus 1.8.0: „Modul meldet nach dem Schreiben (0, '446.0687', …), erwartet (1, '446.0688', …)“."""
+    m = FakeSa868sReadback()
+    c = cfg(band="70cm", op="free", channel=6, squelch=1)
+    r = S.Sa818("/dev/ttyS1", serial_factory=m).verify(c)               # erster Start: Abweichung → schreiben, kein Fehler
+    assert r["ok"] and r["version"] == "SA868S_V1.0"
+    assert any(w.startswith("AT+DMOSETGROUP=1,446.068") for w in m.writes)
+    assert m.group.startswith("0,446.0687,446.0687")
+    m.writes.clear()
+    r = S.Sa818("/dev/ttyS1", serial_factory=m).verify(c)               # zweiter Start: stimmt, Leistung trotzdem gesetzt
+    assert r["ok"] and not r["changed"] and "Leistung meldet das SA868S nicht zurück" in r["lines"][-1]
+    assert [w for w in m.writes if w.startswith("AT+DMOSETGROUP=")] == [S.group_command(c, S.capabilities("SA868S_V1.0"))]
+    # SA818 vergleicht das erste Feld weiter
+    assert not S.same_group((0, "446.0687", "446.0687", "0000", 1, "0000"), (1, "446.0688", "446.0688", "0000", 1, "0000"))
+    assert S.same_group((0, "446.0687", "446.0687", "0000", 1, "0000"), (1, "446.0688", "446.0688", "0000", 1, "0000"), True)
+
+
+def test_s_meter_scale():
+    """IARU: S9 = -93 dBm, 6 dB je Stufe. Vorgabe dBm = -200 + RSSI (ungeprüft): Ruhe RSSI 47 → S0."""
+    assert S.s_meter(None) is None
+    assert S.s_meter(47)["label"] == "S0" and S.s_meter(47)["dbm"] == -153.0
+    assert S.s_meter(107)["label"] == "S9" and S.s_meter(107)["dbm"] == -93.0
+    assert S.s_meter(127)["label"] == "S9+20" and S.s_meter(127)["over"] == 20
+    assert S.s_meter(59)["label"] == "S1" and S.s_meter(83)["label"] == "S5"
+    assert S.s_meter(250)["frac"] == 1.0 and S.s_meter(0)["frac"] == 0.0
+    assert S.s_meter(60, offset=-160, slope=0.5)["dbm"] == -130.0                 # Kalibrierung greift
+    off = S.zero_offset(52)                                                       # „Ruhe = S0“
+    assert S.s_meter(52, offset=off)["label"] == "S0" and S.s_meter(52 + 12, offset=off)["s"] >= 1

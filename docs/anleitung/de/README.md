@@ -81,6 +81,8 @@ Unter **⚙️ Admin → 📻 SA818** ist **Lizenzfrei** voreingestellt: Kanalli
 
 <p align="center"><img src="../../screenshots/admin-sa868s.png" alt="SA868S erkannt" width="90%"></p>
 
+**Neu in 1.8.1 – S-Meter:** Aus dem RSSI des Moduls zeigt das Gateway ein S-Meter (S1–S9, S9+20/+40/+60; IARU: S9 = −93 dBm, 6 dB je Stufe) in der Live-Ansicht und auf der SA818-Seite. Die Umrechnung RSSI → dBm steht in keinem Datenblatt: bei freiem Kanal **🎯 Ruhe = S0** drücken, für genaue Werte mit einem Messsender Nullpunkt und Steigung einstellen.
+
 ## 6. Display einrichten
 
 <p align="center"><img src="../../screenshots/admin-display-stil.png" alt="Display einrichten" width="90%"></p>

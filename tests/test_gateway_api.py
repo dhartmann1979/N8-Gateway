@@ -113,3 +113,21 @@ def test_sa868s_caps_in_api():
     assert c.post("/api/admin/sa818/listen").status_code in (400, 503)   # ohne Funk-Port bzw. Steuerung aus → nichts abhören
     gw.db.save_section("sa818", {"firmware": "SA818_V4.2"})
     assert c.get("/api/admin/sa818").json()["caps"]["family"] == "sa818"
+
+
+def test_sa818_firmware_from_start_is_saved():
+    """Firmware, die beim Start gelesen wurde (auch wenn danach ein Fehler kam), wird gemerkt und angezeigt."""
+    c, gw = make_client()
+    login(c)
+    p = gw.router.ports.get("radio")
+    if p is None:
+        pytest.skip("kein Funk-Port im Testaufbau")
+    p.sa_state.update(ok=False, version="SA868S_V1.0", message="Fehler")
+    assert c.get("/api/admin/sa818").json()["caps"]["family"] == "sa868s"
+    assert gw.db.load_config()["sa818"]["firmware"] == "SA868S_V1.0"
+
+
+def test_smeter_zero_needs_rssi():
+    c, gw = make_client()
+    login(c)
+    assert c.post("/api/admin/sa818/smeter-zero").status_code in (409, 503)

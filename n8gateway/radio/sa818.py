@@ -92,6 +92,46 @@ def capabilities(version: str) -> dict:
             "filter_zero_on": False, "scan": False, "settail": "ja", "features": []}
 
 
+# S-Meter (IARU Region 1, über 30 MHz): S9 = −93 dBm an 50 Ω, 6 dB je S-Stufe → S1 = −141 dBm.
+# Die Umrechnung RSSI → dBm steht in KEINEM Datenblatt (SA818/SA868S: nur „größer = stärker“). Darum frei einstellbar:
+# dBm = Nullpunkt + RSSI × Steigung. Vorgabe: Steigung 1 dB je Schritt, Nullpunkt so, dass ein ruhiger Kanal
+# (Daniels SA868S: RSSI ≈ 47) etwa S0 zeigt. Ungeprüft – mit Messsender oder bekanntem Signal kalibrieren.
+S9_DBM = -93.0
+S_STEP_DB = 6.0
+S0_DBM = S9_DBM - 9 * S_STEP_DB - S_STEP_DB      # −153 dBm: unter S1
+RSSI_DBM_OFFSET = -200.0
+RSSI_DBM_SLOPE = 1.0
+
+
+def rssi_dbm(rssi: int | None, offset: float = RSSI_DBM_OFFSET, slope: float = RSSI_DBM_SLOPE) -> float | None:
+    if rssi is None:
+        return None
+    return round(float(offset) + float(rssi) * float(slope), 1)
+
+
+def s_meter(rssi: int | None, offset: float = RSSI_DBM_OFFSET, slope: float = RSSI_DBM_SLOPE) -> dict | None:
+    """RSSI des Moduls → {"dbm", "s" (0…9), "over" (dB über S9), "label" „S7“ / „S9+20“, "frac" 0…1 für Balken}."""
+    dbm = rssi_dbm(rssi, offset, slope)
+    if dbm is None:
+        return None
+    s = (dbm - S9_DBM) / S_STEP_DB + 9
+    if dbm > S9_DBM:
+        over = int(round(dbm - S9_DBM))
+        label = f"S9+{over}" if over >= 1 else "S9"
+        lvl = 9
+    else:
+        over = 0
+        lvl = max(0, min(9, int(s + 0.5)))
+        label = f"S{lvl}"
+    frac = max(0.0, min(1.0, (dbm - (S9_DBM - 9 * S_STEP_DB)) / (9 * S_STEP_DB + 60)))   # S0 … S9+60
+    return {"dbm": dbm, "s": lvl, "over": over, "label": label, "frac": round(frac, 3)}
+
+
+def zero_offset(rssi: int, slope: float = RSSI_DBM_SLOPE) -> float:
+    """Nullpunkt so wählen, dass der jetzige RSSI-Wert (Kanal ohne Signal) knapp unter S1 liegt (S0)."""
+    return round(S0_DBM + S_STEP_DB / 2 - float(rssi) * float(slope), 1)
+
+
 def caps_of(c: dict, caps: dict | None = None) -> dict:
     return caps if caps is not None else capabilities(c.get("firmware") or "")
 
@@ -198,12 +238,16 @@ def group_values(c: dict, caps: dict | None = None) -> tuple:
             int(c.get("squelch", 4)), tone_code(c.get("rx_tone_type"), c.get("rx_tone")))
 
 
-def same_group(have: tuple | None, want: tuple) -> bool:
+def same_group(have: tuple | None, want: tuple, skip_first: bool = False) -> bool:
     """Rückmeldung des Moduls mit dem Soll vergleichen. Frequenzen mit Toleranz: das Modul rastet auf 6,25/12,5 kHz und
-    meldet z. B. 446.00625 je nach Firmware als 446.0062 oder 446.0063."""
+    meldet z. B. 446.00625 je nach Firmware als 446.0062 oder 446.0063 (446.06875 → 446.0687 oder 446.0688).
+    ``skip_first``: SA868S – das erste Feld (Leistung) meldet das Modul nicht verlässlich zurück (AT+DMOREADGROUP steht
+    nicht im Datenblatt; Daniels SA868S_V1.0 meldet nach dem Schreiben von „1“ = niedrig trotzdem „0“)."""
     if have is None or len(have) != len(want):
         return False
     for i, (a, b) in enumerate(zip(have, want)):
+        if i == 0 and skip_first:
+            continue
         if i in (1, 2):
             try:
                 if abs(float(a) - float(b)) > 0.0007:
@@ -340,17 +384,22 @@ class Sa818:
         caps = self.caps(c)
         want = group_values(c, caps)
         have = self.read_group()
-        if same_group(have, want):
+        skip = bool(caps.get("power"))
+        if same_group(have, want, skip):
+            lines = [f"Modul: {ver or 'SA818'}",
+                     f"Konfiguration geprüft – stimmt (TX {want[1]} / RX {want[2]} MHz, Squelch {want[4]}, {describe_first(c, caps)})"]
+            if skip:                                # Leistung nicht rücklesbar → Gruppe mit der richtigen Leistung setzen
+                self.cmd(group_command(c, caps), "+DMOSETGROUP:0")
+                lines.append("Leistung meldet das SA868S nicht zurück – Kanal mit " + describe_first(c, caps) + " neu gesetzt")
             vol = max(1, min(8, int(c.get("volume", 6))))
             self.cmd(f"AT+DMOSETVOLUME={vol}", "+DMOSETVOLUME:0")          # Lautstärke/Filter kann man nicht zurücklesen
             self.cmd(filter_command(c, caps), "+DMOSETFILTER:0")
-            return {"ok": True, "changed": False, "version": ver, "family": caps["family"], "lines": [f"Modul: {ver or 'SA818'}",
-                    f"Konfiguration geprüft – stimmt (TX {want[1]} / RX {want[2]} MHz, Squelch {want[4]}, {describe_first(c, caps)})"]}
+            return {"ok": True, "changed": False, "version": ver, "family": caps["family"], "lines": lines}
         lines = self.program(c, connected=True)
         after = self.read_group()
         if have is None:
             lines.append("Das Modul kann seine Einstellung nicht zurückmelden – neu geschrieben")
-        elif after is not None and not same_group(after, want):
+        elif after is not None and not same_group(after, want, skip):
             raise Sa818Error(f"Modul meldet nach dem Schreiben {after}, erwartet {want}")
         else:
             lines.append(f"Abweichung korrigiert (vorher TX {have[1]} / RX {have[2]} MHz, Squelch {have[4]})")

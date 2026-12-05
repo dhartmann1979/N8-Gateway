@@ -112,6 +112,8 @@ DEFAULTS: dict = {
         "emphasis": True, "highpass": True, "lowpass": True, "close_tail": True,
         "program_on_start": True,    # bei jedem Start prüfen und bei Abweichung neu schreiben
         "rssi_poll": True,
+        "rssi_dbm_offset": -200.0,   # S-Meter: dBm = Nullpunkt + RSSI × Steigung (kein Datenblattwert – kalibrieren)
+        "rssi_dbm_slope": 1.0,
         "firmware": "",              # zuletzt gelesene Firmware (Anzeige)
         "antenna_ack": False,        # Warnhinweis „nie ohne Antenne senden“ bestätigt
     },

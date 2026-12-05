@@ -259,6 +259,8 @@ function renderInstruments(a) {
   $('#oaPkts').textContent = tdy.talks ? `Ø ${fmtDur((tdy.airtime || 0) / tdy.talks)} je Durchgang · ${tdy.talks} heute` : 'noch kein Durchgang heute';
   // Funkmodul: mit SA818 Signalstärke (RSSI), Firmware und Prüfung beim Start – sonst Pegel und Leitungen des Interfaces
   const rp = (st.ports || {}).radio || {}, sa = rp.sa818, ring = $('#oaVocRing');
+  const smBox = $('#oaSmeter');
+  if (smBox) { smBox.hidden = !sa?.smeter; if (sa?.smeter) smBox.innerHTML = smeterHtml(sa.smeter, sa.smeter_peak, false); }
   if (!sa) {
     const lv = rp.level ?? -90;
     $('#oaVocQ').textContent = rp.ptt ? 'TX' : rp.cos ? 'RX' : rp.ready ? 'bereit' : (rp.enabled ? 'Interface fehlt' : 'aus');
@@ -268,9 +270,9 @@ function renderInstruments(a) {
     $('#oaVocF').textContent = rp.freq || '–';
     return;
   }
-  const rssi = sa.rssi;
-  $('#oaVocQ').textContent = sa.ok === false ? 'Fehler' : rssi == null ? (sa.ok ? 'geprüft' : 'prüft …') : `RSSI ${rssi}`;
-  ring.style.strokeDashoffset = 113.1 * (1 - (rssi == null ? (sa.ok ? 1 : 0) : Math.min(1, rssi / 255)));
+  const rssi = sa.rssi, sm = sa.smeter;
+  $('#oaVocQ').textContent = sa.ok === false ? 'Fehler' : rssi == null ? (sa.ok ? 'geprüft' : 'prüft …') : sm ? sm.label : `RSSI ${rssi}`;
+  ring.style.strokeDashoffset = 113.1 * (1 - (rssi == null ? (sa.ok ? 1 : 0) : sm ? sm.frac : Math.min(1, rssi / 255)));
   ring.style.stroke = sa.ok === false || rp.ptt ? 'var(--red)' : rp.cos ? '#ff2dd1' : 'var(--green)';
   $('#oaVocT').innerHTML = `${esc(rp.freq || '')}<br>Firmware <b>${esc(sa.version || '–')}</b><br>${sa.ok === false ? '⚠️ ' + esc(sa.message || '') : sa.changed ? 'beim Start neu geschrieben' : 'Einstellung geprüft ✓'}`;
   $('#oaVocF').textContent = `${rp.ptt ? '● sendet' : rp.cos ? '● empfängt' : '○ bereit'} · PTT ${rp.ptt_desc || '–'} · SQL ${rp.cos_desc || '–'}`;
@@ -392,7 +394,8 @@ function renderNetCards() {
         <div class="grow"><div class="nc-title"><span class="nc-dot ${sa.ok ? 'on' : sa.ok === false ? 'off' : 'warn'}"></span>SA818</div><div class="nc-sub">${esc(ports.radio?.freq || '')}</div></div>
         <div class="rt"><span class="rx ${ports.radio?.cos ? 'on' : ''}">SQL</span><span class="tx ${ports.radio?.ptt ? 'on' : ''}">PTT</span></div></div>
       <div class="nc-now">${sa.ok === false ? '⚠️ ' + esc(sa.message || 'keine Antwort') : sa.ok ? `<span style="color:var(--text-dim)">${sa.changed ? 'beim Start neu eingestellt' : 'Einstellung beim Start geprüft ✓'}</span>` : '<span style="color:var(--text-dim)">wird geprüft …</span>'}</div>
-      <div class="nc-meta"><span>Firmware ${esc(sa.version || '–')}</span>${sa.rssi != null ? `<span>·</span><span>RSSI ${sa.rssi}</span>` : ''}</div>
+      ${sa.smeter ? smeterHtml(sa.smeter, sa.smeter_peak, false) : ''}
+      <div class="nc-meta"><span>Firmware ${esc(sa.version || '–')}</span>${sa.rssi != null ? `<span>·</span><span>RSSI ${sa.rssi}${sa.smeter ? ' · ' + esc(sa.smeter.label) : ''}</span>` : ''}</div>
       <div class="nc-foot"><div class="nc-routes"><span class="badge dim">${esc(S.cfgLite?.band || '')}</span></div></div></div>`);
   if (dp?.enabled) cards.push(`<div class="net-card disp">
       <div class="nc-head">${netLogo('disp', '🖥️')}
@@ -512,7 +515,7 @@ function renderNetDetails() {
       ['Fehler', esc(r.error || r.audio_error || '')], ['Durchgänge', `⇣ ${r.counters?.rx || 0} empfangen · ⇡ ${r.counters?.tx || 0} gesendet`], ...wd(r)])) +
     card('sa', 'SA818 Funkmodul', sa ? kv([['Status', sa.ok ? '<span class="badge ok">geprüft</span>' : sa.ok === false ? '<span class="badge off">Fehler</span>' : '<span class="badge warn">prüft</span>'],
       ['Firmware', esc(sa.version || '–')], ['Beim Start', sa.changed ? 'abweichend – neu geschrieben' : 'Einstellung stimmte'], ['Meldung', esc(sa.message)],
-      ['Signalstärke', sa.rssi != null ? 'RSSI ' + sa.rssi : '–'], ['Geprüft', sa.at ? new Date(sa.at * 1000).toLocaleString(N8Kit.locale()) : '–']]) : '<div class="empty">SA818-Steuerung ist aus – externes Funkgerät.</div>') +
+      ['Signalstärke', sa.rssi != null ? 'RSSI ' + sa.rssi + (sa.smeter ? ` · ${esc(sa.smeter.label)} (≈ ${sa.smeter.dbm.toFixed(0)} dBm, ungeprüft)` : '') : '–'], ['Geprüft', sa.at ? new Date(sa.at * 1000).toLocaleString(N8Kit.locale()) : '–']]) : '<div class="empty">SA818-Steuerung ist aus – externes Funkgerät.</div>') +
     card('disp', 'Display', dp?.enabled ? kv([['Status', dp.state === 'läuft' ? '<span class="badge ok">läuft</span>' : `<span class="badge off">${esc(dp.state)}</span>`],
       ['Treiber', esc(dp.driver)], ['Größe', esc(dp.size)], ['Bilder', dp.frames], ['Fehler', esc(dp.error)]]) + '<div class="disp-mirror big"><img src="/api/display.png?scale=3" alt=""></div>' : '<div class="empty">Kein Display eingerichtet.</div>');
 }
@@ -1471,6 +1474,15 @@ function voxLive() {
 
 // ---------------------------------------------------------------- 📡 SA818-Funkmodul
 const SA = { meta: null, scan: null };
+// S-Meter (IARU: S9 = -93 dBm, 6 dB je Stufe) aus dem RSSI des Moduls – Umrechnung ungeprüft, siehe sa818.py
+function smeterHtml(sm, peak, big) {
+  const scale = `<div class="sm-scale">${[1, 3, 5, 7, 9].map(n => `<span>S${n}</span>`).join('')}<span class="ov">+20</span><span class="ov">+40</span><span class="ov">+60</span></div>`;
+  if (!sm) return `<div class="smeter ${big ? 'big' : ''} off">${scale}<div class="sm-bar"><i style="clip-path:inset(0 100% 0 0)"></i></div><div class="sm-val">S– <small>kein RSSI</small></div></div>`;
+  const pk = peak && peak.dbm > sm.dbm ? `<b class="sm-peak" style="left:${(peak.frac * 100).toFixed(1)}%"></b>` : '';
+  return `<div class="smeter ${big ? 'big' : ''} ${sm.over ? 'over' : ''}">${scale}
+    <div class="sm-bar"><i style="clip-path:inset(0 ${(100 - sm.frac * 100).toFixed(1)}% 0 0)"></i>${pk}</div><div class="sm-val">${esc(sm.label)} <small>≈ ${sm.dbm.toFixed(0)} dBm</small></div></div>`;
+}
+
 function listenHtml(r) {
   if (!r?.ok) return `<small class="bad">⚠️ ${esc(r?.error || 'Abhören fehlgeschlagen')}</small>`;
   return `<small>📶 Abgehört ${new Date().toLocaleTimeString(N8Kit.locale())}${r.restored ? ' · eigene Einstellung wieder geschrieben' : ' · ⚠️ eigene Einstellung konnte nicht zurückgeschrieben werden – Modul prüfen'}</small>
@@ -1508,6 +1520,7 @@ async function renderSa818() {
         <div class="dim">${esc(st.message || (c.enabled ? 'Beim Start wird das Modul gesucht, die Firmware gelesen und die Einstellung geprüft.' : 'Einschalten, dann sucht das Gateway das Modul beim Start.'))}</div></div>
       <div class="sa-fw"><small>Firmware</small><b>${esc(st.version || c.firmware || '–')}</b>${st.rssi != null ? `<small>RSSI ${st.rssi}</small>` : ''}</div>
     </div>
+    ${c.rssi_poll ? `<div class="sa-smeter"><div class="sa-smeter-h"><b>📶 S-Meter (Empfang)</b><span class="dim">aus dem RSSI des Moduls · IARU: S9 = −93 dBm, 6 dB je Stufe · Umrechnung ungeprüft – kalibrieren</span></div><div id="saSmeter">${smeterHtml(st.smeter, st.smeter_peak, true)}</div></div>` : ''}
     ${capsHtml}
     <div class="form">
       ${fieldHtml('sa818', F('enabled', 'SA818/SA868 direkt steuern', 'bool', { help: 'Frequenz, Ton, Squelch, Lautstärke und Filter werden per AT-Befehl gesetzt' }), c.enabled)}
@@ -1530,7 +1543,10 @@ async function renderSa818() {
       ${fieldHtml('sa818', F('highpass', 'Hochpass (unterdrückt CTCSS im NF)', 'bool'), c.highpass)}
       ${fieldHtml('sa818', F('lowpass', 'Tiefpass', 'bool'), c.lowpass)}
       ${fieldHtml('sa818', F('close_tail', is868 ? 'Squelch-Tail unterdrücken (nicht im SA868S-Datenblatt – wird nur versucht)' : 'Squelch-Tail unterdrücken', 'bool'), c.close_tail)}
-      ${fieldHtml('sa818', F('rssi_poll', 'Signalstärke (RSSI) anzeigen', 'bool'), c.rssi_poll)}
+      ${fieldHtml('sa818', F('rssi_poll', 'Signalstärke (RSSI) und S-Meter anzeigen', 'bool'), c.rssi_poll)}
+      <div class="field"><label>S-Meter Nullpunkt (dBm bei RSSI 0)</label><div class="room-pick"><input type="number" id="f_sa818_rssi_dbm_offset" step="0.5" value="${esc(c.rssi_dbm_offset ?? -200)}">
+        <button class="btn secondary" type="button" id="saSmZero" title="Jetzigen RSSI-Wert (Kanal ohne Signal) als S0 übernehmen">🎯 Ruhe = S0</button></div><small>dBm = Nullpunkt + RSSI × Steigung. Kein Datenblattwert – „Ruhe = S0“ bei freiem Kanal, mit Messsender genauer.</small></div>
+      <div class="field"><label>S-Meter Steigung (dB je RSSI-Schritt)</label><input type="number" id="f_sa818_rssi_dbm_slope" step="0.05" min="0.1" max="5" value="${esc(c.rssi_dbm_slope ?? 1)}"><small>Vorgabe 1,0 (ungeprüft)</small></div>
     </div>
     <div class="sa-cmd"><small>Wird ins Modul geschrieben</small><code id="saCmd">${esc(m.command || m.error)}</code><code id="saFilt">${esc(m.filter)}</code><small>FRN-Band: <b id="saFrn">${esc(m.frn_band)}</b></small></div>
     <div class="form-actions"><button class="btn secondary" id="saVerify">🔍 Modul prüfen</button>${caps.scan ? '<button class="btn secondary" id="saListen" title="Kanäle mit S+ abhören (sendet nicht)">📶 Kanäle abhören</button>' : ''}<button class="btn danger" id="saProg">⚡ Jetzt ins Modul schreiben</button><button class="btn" id="saSave">💾 Speichern</button></div>
@@ -1540,7 +1556,7 @@ async function renderSa818() {
     const v = { enabled: $('#f_sa818_enabled').checked, program_on_start: $('#f_sa818_program_on_start').checked, port: $('#f_sa818_port').value, baud: Number($('#f_sa818_baud').value),
       band: $('#saBand .active').dataset.b, op: $('#saOp .active').dataset.o, squelch: Number($('#f_sa818_squelch').value), volume: Number($('#f_sa818_volume').value),
       emphasis: $('#f_sa818_emphasis').checked, highpass: $('#f_sa818_highpass').checked, lowpass: $('#f_sa818_lowpass').checked, close_tail: $('#f_sa818_close_tail').checked,
-      rssi_poll: $('#f_sa818_rssi_poll').checked };
+      rssi_poll: $('#f_sa818_rssi_poll').checked, rssi_dbm_offset: Number($('#f_sa818_rssi_dbm_offset').value), rssi_dbm_slope: Number($('#f_sa818_rssi_dbm_slope').value) || 1 };
     v.model = v.band === '2m' ? 'SA818-V' : 'SA818-U';
     if (v.op === 'afu') { v.tx_freq = $('#sa_tx_freq').value.replace(',', '.'); v.rx_freq = $('#saSame').checked ? v.tx_freq : $('#sa_rx_freq').value.replace(',', '.');
       v.bandwidth = $('#f_sa818_bandwidth') ? Number($('#f_sa818_bandwidth').value) : 0; if ($('#saPow')) v.tx_power = $('#saPow .active').dataset.p; }
@@ -1571,6 +1587,9 @@ async function renderSa818() {
     r.oninput = () => { t.value = Number(r.value).toFixed(5); if (k === 'tx_freq' && $('#saSame').checked) { $('#sa_rx_freq').value = t.value; $('#sa_rx_freq_r').value = t.value; } };
     t.onchange = () => { const f = Number(t.value.replace(',', '.')); if (f) { const q = Math.round(f / 0.00625) * 0.00625; t.value = q.toFixed(5); r.value = q; } if (k === 'tx_freq' && $('#saSame').checked) { $('#sa_rx_freq').value = t.value; $('#sa_rx_freq_r').value = t.value; } };
   }
+  $('#saSmZero').onclick = async () => { try { const r = await api('/api/admin/sa818/smeter-zero', { method: 'POST' });
+    S.cfg.sa818.rssi_dbm_offset = r.rssi_dbm_offset; $('#f_sa818_rssi_dbm_offset').value = r.rssi_dbm_offset; if ($('#saSmeter')) $('#saSmeter').innerHTML = smeterHtml(r.smeter, null, true);
+    toast(`🎯 RSSI ${r.rssi} ist jetzt S0`); } catch (e) { toast('⚠️ ' + e.message); } };
   $$('#saPow button').forEach(b => b.onclick = () => { $$('#saPow button').forEach(x => x.classList.toggle('active', x === b)); check(); });
   if ($('#saListen')) $('#saListen').onclick = async (e) => {
     e.target.disabled = true; $('#saListenBox').innerHTML = '<small>📶 Höre die Kanäle ab …</small>';
