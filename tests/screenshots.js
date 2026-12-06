@@ -9,6 +9,8 @@
  *   node tests/screenshots.js security                   → nur Benutzer, Sitzungen, Protokoll, Keep-Alive, Berechtigungen (docs/SICHERHEIT.md)
  *   N8G_DEMO_SA868S=1 N8G_DEMO_SMETER=95 python3 tests/demo_server.py &   → Modul meldet „SA868S_V1.0“, S-Meter zeigt S7
  *   node tests/screenshots.js sa868s                     → SA818-Seite mit SA868S-Zusatzfunktionen (lizenzfrei, AFU, Kanäle abhören)
+ *   node tests/screenshots.js cps                        → 🗂️ CPS (Freifunk/AFU, Leistung, Kanalspeicher, Import, Profile) und Menü-Schalter
+ *                                                          (am besten mit N8G_DEMO_SA868S=1)
  *   node tests/screenshots.js klang                      → nur 🎚️ Klang & AGC (Brumm-Filter, Torschwelle)
  *   node tests/screenshots.js wifi                       → nur die 📶 WLAN-Seite (Status, XR819, Suche, Verbinden, Rückfall, Englisch)
  *   node tests/screenshots.js display                    → nur die 🖥️ Display-Seiten (Hardware, Stil, Beispiele, Zeichen-LCD)
@@ -159,6 +161,44 @@ async function shot(ctx, file, url, png) {   // Display-Vorschau direkt als Bild
       const r = await ctx.request.post(BASE + '/api/admin/display/preview', { headers: { 'X-N8': '1' }, data: { options: o, scale: o.width > 400 ? 1 : 2 } });
       require('fs').writeFileSync(path.join(OUT, f), await r.body());
     }
+    await b.close(); return;
+  }
+  if (MODE === 'cps') {                       // 🗂️ CPS und Umschaltung Freifunk ⇄ AFU im Menü (1.12.0)
+    await login(page);
+    const post = (u, b) => page.evaluate(([u, b]) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-N8': '1' }, body: JSON.stringify(b) }).then(r => r.json()), [u, b]);
+    const demo = require('fs').readFileSync(path.join(__dirname, 'fixtures', 'repeatermap-demo.csv'), 'utf8');
+    await post('/api/admin/sa818/op', { op: 'free' }); await sleep(1500);
+    await post('/api/admin/cps/locator', { locator: 'JO42' });
+    await post('/api/admin/cps/channels', { channels: [{ service: 'pmr446', channel: 1, name: 'Gateway PMR K1', rx_tone_type: 'ctcss', rx_tone: '88.5', tx_tone_type: 'ctcss', tx_tone: '88.5' },
+      { service: 'pmr446', channel: 8, name: 'Ortsrunde K8' }] });
+    await post('/api/admin/cps/import', { what: 'channels', text: demo, source: 'repeatermap-demo.csv' });
+    await post('/api/admin/cps/profile/save', { name: 'Grundeinstellung PMR', default: true });
+    await page.click('button[data-tab=admin]'); await sleep(1200);
+    await admin(page, 'cps', 'admin-cps.png');
+    const nav = await page.$('#opSwitch'); if (nav) await nav.screenshot({ path: path.join(OUT, 'menue-betriebsart.png') });
+    const tree = await page.$('#adminNav'); if (tree) await tree.screenshot({ path: path.join(OUT, 'menue-betriebsart-baum.png') });
+    const op = await page.$('.cps-op'); if (op) await op.screenshot({ path: path.join(OUT, 'admin-cps-freifunk.png') });
+    // Import mit Vorschau (RepeaterMap-Export)
+    const fi = await page.$('#cpsImpCh'); await fi.setInputFiles({ name: 'repeatermap-demo.csv', mimeType: 'text/csv', buffer: Buffer.from(demo) }); await sleep(1500);
+    const pv = await page.$('#cpsPrev .cps-prev'); if (pv) { await pv.evaluate(e => { e.querySelector('details')?.setAttribute('open', ''); }); await pv.screenshot({ path: path.join(OUT, 'admin-cps-import.png') }); }
+    await page.click('#cpsImpX'); await sleep(300);
+    const tbl = await page.$('.cps-tbl'); if (tbl) await tbl.screenshot({ path: path.join(OUT, 'admin-cps-kanalspeicher.png') });
+    const pr = await page.$('.cps-profs'); if (pr) { const h = await pr.evaluateHandle(e => e.previousElementSibling.previousElementSibling.previousElementSibling);
+      const b1 = await h.asElement().boundingBox(), b2 = await pr.boundingBox();
+      await page.screenshot({ path: path.join(OUT, 'admin-cps-profile.png'), fullPage: true, clip: { x: b1.x - 8, y: b1.y - 8, width: b2.width + 16, height: b2.y + b2.height - b1.y + 16 } }); }
+    // auf AFU umschalten (Dialog wird bestätigt) – Bandplan und beide Leistungsstufen
+    await page.click('#opSwitch button[data-o=afu]'); await sleep(2500);
+    await page.evaluate(() => document.getElementById('statusModal')?.classList.remove('open'));
+    await sleep(2500); await page.evaluate(() => { S.adminSec = 'cps'; loadAdmin(); }); await sleep(1800);
+    await page.evaluate(() => window.scrollTo(0, 0)); await sleep(400);
+    await page.screenshot({ path: path.join(OUT, 'admin-cps-afu.png') });
+    const nav2 = await page.$('#opSwitch'); if (nav2) await nav2.screenshot({ path: path.join(OUT, 'menue-betriebsart-afu.png') });
+    const plan = await page.$('.cps-plan'); if (plan) await plan.screenshot({ path: path.join(OUT, 'admin-cps-bandplan.png') });
+    const pw = await page.$('.cps-power'); if (pw) await pw.screenshot({ path: path.join(OUT, 'admin-cps-leistung-afu.png') });
+    await post('/api/admin/sa818/op', { op: 'free' }); await sleep(3000);
+    await ctx.addCookies([{ name: 'n8_lang', value: 'en', url: BASE }]); await page.reload(); await sleep(2500);
+    await page.click('button[data-tab=admin]'); await sleep(1200);
+    await admin(page, 'cps', 'en-admin-cps.png', false);
     await b.close(); return;
   }
   if (MODE === 'sa868s') {

@@ -121,6 +121,13 @@ Az oldal egy **keverőpult**: húzd a fadereket, a *Rádióból* alatti **REC** 
 
 Az **⚙️ Admin → 🌐 Hálózat, portok és domainek → 📶 Wi-Fi** alatt koppints a **🔍 Hálózatok keresése** gombra, majd a hálózatnál a **📶 Kapcsolódás** gombra, és add meg a jelszót. A **⭐ Wi-Fi profilok** több hálózatot kezel: létrehozás, szerkesztés, törlés, sorrend ▲ ▼ és profilonként **Automatikus**. Az átjáró magától a legfelső elérhető profilhoz kapcsolódik; az **📶 Átváltás** azonnal vált. Ha a kapcsolat nem jön létre, kb. 1½ percen belül visszaáll a régi beállítás – a LAN-hoz soha nem nyúl. Orange Pi Zerón az XR819 illesztőprogram és az őr is látszik.
 
+## 13. CPS: engedélymentes ⇄ rádióamatőr, csatornák és profilok (1.12.0-tól)
+
+<p align="center"><img src="../../screenshots/en-admin-cps.png" alt="CPS" width="90%"></p>
+<p align="center"><img src="../../screenshots/menue-betriebsart-baum.png" alt="Menu" width="220"></p>
+
+Az **admin menü** tetején a **Rádió üzemmód: 🆓 Engedélymentes | 🎓 Rádióamatőr** kapcsoló vált – engedélymentes = PMR446 (70 cm, legfeljebb 500 mW ERP) vagy Freenet (2 m, legfeljebb 1 W ERP); rádióamatőr csak engedéllyel. Az **⚙️ Admin → 🗂️ CPS – csatornák és profilok** oldal a **modul teljesítményfokozatait** mutatja (SA868S: alacsony/magas szoftverből, SA818: H/L láb a panelen), és tiltja, ami a határ fölött van. A **csatornamemória** elmenti az aktuális beállítást, és CHIRP-CSV, CSV vagy JSON (RepeaterMap) fájlt importál előnézettel; a digitális átjátszókat kihagyja, a modul csak FM-et tud. A **profilok** az alapbeállításokat mentik, **⭐** = előbeállítás, **⬇️** fájlba exportál. **Sávtervek**: beépített IARU-terv, saját CSV/JSON-ból.
+
 ---
 
 Minden beállítás részletesen: [Kézikönyv (német)](../../HANDBUCH.md) · Hibák: [Hibakeresés (német)](../../FEHLERSUCHE.md)

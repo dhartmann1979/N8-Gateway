@@ -131,6 +131,13 @@ The page is a **mixing desk**: drag the faders, **REC** under *From radio* must 
 
 Under **⚙️ Admin → 🌐 Network, ports & domains → 📶 Wi-Fi** tap **🔍 Search networks**, then **📶 Connect** on the network and enter the password. **⭐ Wi-Fi profiles** manages several networks: **➕ Add profile**, **✏️ Edit**, **🗑️ Delete**, order with ▲ ▼ and **Automatic** per profile. The gateway connects by itself to the topmost profile in range; **📶 Switch** changes at once. If a connection fails (e.g. wrong password), the gateway restores the old setting within about 1½ minutes – the LAN is never touched. On the Orange Pi Zero the page also shows the XR819 driver and the Wi-Fi watchdog.
 
+## 13. CPS: licence-free ⇄ ham radio, channels and profiles (from 1.12.0)
+
+<p align="center"><img src="../../screenshots/en-admin-cps.png" alt="CPS" width="90%"></p>
+<p align="center"><img src="../../screenshots/menue-betriebsart-baum.png" alt="Menu" width="220"></p>
+
+At the top of the **admin menu**, **Radio mode: 🆓 Licence-free | 🎓 Ham radio** switches over – licence-free is PMR446 (70 cm, at most 500 mW ERP) or Freenet (2 m, at most 1 W ERP); ham radio only with a licence. Under **⚙️ Admin → 📡 Operation → 🗂️ CPS – channels & profiles** the page shows the **power levels of the module** (SA868S: low/high by software, SA818: H/L pin on the board) and locks what is above the limit. In the **📒 channel memory**, **➕ Save current setting** stores the channel, **📥 Import frequency list / RepeaterMap** takes CHIRP CSV, CSV or JSON (with preview; digital repeaters are skipped, the module only does FM), **▶** tunes an entry. Under **👤 Profiles**, **💾 Save basic settings as a profile** keeps everything, **⭐ Preset** marks the profile for **↩️ Reset to preset**, **⬇️** saves it as a file. **🗺️ Band plans**: built-in IARU plan, your own as CSV/JSON.
+
 ---
 
 All settings in detail: [Manual (German)](../../HANDBUCH.md) · Problems: [Troubleshooting (German)](../../FEHLERSUCHE.md)

@@ -335,7 +335,7 @@ def test_calibrate_record_and_tone():
 
 def test_admin_menu_has_audio_page():
     js = (ROOT / "n8gateway/web/static/gateway.js").read_text()
-    assert "sound: { title: '🔊 Audio'" in js and "'sa818', 'sound', 'vox'" in js
+    assert "sound: { title: '🔊 Audio'" in js and "'sa818', 'cps', 'sound', 'vox'" in js
     assert "gateway-sound.js" in (ROOT / "n8gateway/web/templates/index.html").read_text()
 
 

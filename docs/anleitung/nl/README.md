@@ -121,6 +121,13 @@ De pagina is een **mengpaneel**: schuif de faders, **REC** onder *Van de radio* 
 
 Onder **⚙️ Admin → 🌐 Netwerk, poorten en domeinen → 📶 Wifi** tik je op **🔍 Netwerken zoeken**, dan bij het netwerk op **📶 Verbinden** en voer je het wachtwoord in. **⭐ Wifi-profielen** beheert meerdere netwerken: toevoegen, bewerken, verwijderen, volgorde met ▲ ▼ en **Automatisch** per profiel. De gateway verbindt zelf met het bovenste profiel binnen bereik; **📶 Overschakelen** wisselt meteen. Lukt een verbinding niet, dan zet de gateway binnen ongeveer 1½ minuut de oude instelling terug – het LAN blijft altijd ongemoeid. Op de Orange Pi Zero toont de pagina ook het XR819-stuurprogramma en de bewaker.
 
+## 13. CPS: licentievrij ⇄ zendamateur, kanalen en profielen (vanaf 1.12.0)
+
+<p align="center"><img src="../../screenshots/en-admin-cps.png" alt="CPS" width="90%"></p>
+<p align="center"><img src="../../screenshots/menue-betriebsart-baum.png" alt="Menu" width="220"></p>
+
+Bovenaan het **adminmenu** schakelt **Radiomodus: 🆓 Licentievrij | 🎓 Zendamateur** om – licentievrij = PMR446 (70 cm, max. 500 mW ERP) of Freenet (2 m, max. 1 W ERP); zendamateur alleen met machtiging. Onder **⚙️ Admin → 🗂️ CPS – kanalen en profielen** toont de pagina de **vermogensstanden van de module** (SA868S: laag/hoog via software, SA818: H/L-pin op de print) en blokkeert wat boven de grens ligt. Het **kanaalgeheugen** bewaart de huidige instelling en importeert CHIRP-CSV, CSV of JSON (RepeaterMap, met voorbeeld; digitale repeaters worden overgeslagen, de module kan alleen FM). **Profielen** bewaren de basisinstellingen, **⭐** = voorinstelling, **⬇️** exporteert als bestand. **Bandplannen**: ingebouwd IARU-plan, eigen als CSV/JSON.
+
 ---
 
 Alle instellingen in detail: [Handboek (Duits)](../../HANDBUCH.md) · Problemen: [Probleemoplossing (Duits)](../../FEHLERSUCHE.md)

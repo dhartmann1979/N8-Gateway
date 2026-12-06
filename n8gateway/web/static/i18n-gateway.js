@@ -796,3 +796,21 @@ N8Kit.i18n.add({ base: 'en',
  es: {"Left channel": "Canal izquierdo", "Right channel": "Canal derecho"}, fr: {"Left channel": "Canal gauche", "Right channel": "Canal droit"},
  hu: {"Left channel": "Bal csatorna", "Right channel": "Jobb csatorna"}, it: {"Left channel": "Canale sinistro", "Right channel": "Canale destro"},
  nl: {"Left channel": "Linkerkanaal", "Right channel": "Rechterkanaal"}, sv: {"Left channel": "Vänster kanal", "Right channel": "Höger kanal"} });
+/* ---- N8 Gateway 1.12: 🗂️ CPS und Umschaltung Freifunk ⇄ AFU im Menü ---- */
+N8Kit.i18n.add({ base: 'de', en: {"Funkbetrieb": "Radio mode", "Freifunk": "Licence-free", "AFU": "Ham radio", "CPS – Kanäle & Profile": "CPS – channels & profiles",
+  "SA818-Steuerung ist aus": "SA818 control is off", "Sendeleistung": "Transmit power", "Niedrig": "Low", "Hoch": "High", "Jetzt": "Now",
+  "Kanalspeicher": "Channel memory", "Aktuelle Einstellung speichern": "Save current setting", "Frequenzliste / RepeaterMap importieren": "Import frequency list / RepeaterMap",
+  "CHIRP-CSV": "CHIRP CSV", "Eigener Locator (für Entfernungen)": "Own locator (for distances)", "Speichern": "Save", "Name": "Name", "Betriebsart": "Mode", "RX MHz": "RX MHz",
+  "Ablage": "Offset", "Ton": "Tone", "Ort": "Location", "Simplex": "Simplex", "Profile – Grundeinstellungen sichern & voreinstellen": "Profiles – back up & preset the basic settings",
+  "Grundeinstellung als Profil sichern": "Save basic settings as a profile", "Auf Voreinstellung zurücksetzen": "Reset to preset", "Profil-Datei laden": "Load profile file",
+  "Aktuelle Einstellung als Datei": "Current setting as a file", "Laden": "Load", "Voreinstellung": "Preset", "Bandpläne": "Band plans", "Bandplan importieren": "Import band plan",
+  "Bandplan als JSON": "Band plan as JSON", "Anhängen": "Append", "Kanalspeicher ersetzen": "Replace channel memory", "Abbrechen": "Cancel", "Als Profil speichern": "Save as profile",
+  "Übernehmen": "Apply", "Noch kein Profil gesichert": "No profile saved yet", "Ins Modul übernehmen": "Write to the module", "Umbenennen": "Rename", "Löschen": "Delete",
+  "Suchen: Name, Ort, Locator …": "Search: name, location, locator …", "eingebaut": "built in", "übersprungen": "skipped"} });
+N8Kit.i18n.add({ base: 'en',
+ es: {"Radio mode": "Modo de radio", "Licence-free": "Libre de licencia", "Ham radio": "Radioaficionado", "CPS – channels & profiles": "CPS – canales y perfiles", "Transmit power": "Potencia de transmisión", "Channel memory": "Memoria de canales", "Band plans": "Planes de banda"},
+ fr: {"Radio mode": "Mode radio", "Licence-free": "Sans licence", "Ham radio": "Radioamateur", "CPS – channels & profiles": "CPS – canaux et profils", "Transmit power": "Puissance d’émission", "Channel memory": "Mémoire des canaux", "Band plans": "Plans de bande"},
+ hu: {"Radio mode": "Rádió üzemmód", "Licence-free": "Engedélymentes", "Ham radio": "Rádióamatőr", "CPS – channels & profiles": "CPS – csatornák és profilok", "Transmit power": "Adóteljesítmény", "Channel memory": "Csatornamemória", "Band plans": "Sávtervek"},
+ it: {"Radio mode": "Modalità radio", "Licence-free": "Senza licenza", "Ham radio": "Radioamatore", "CPS – channels & profiles": "CPS – canali e profili", "Transmit power": "Potenza di trasmissione", "Channel memory": "Memoria canali", "Band plans": "Piani di banda"},
+ nl: {"Radio mode": "Radiomodus", "Licence-free": "Licentievrij", "Ham radio": "Zendamateur", "CPS – channels & profiles": "CPS – kanalen en profielen", "Transmit power": "Zendvermogen", "Channel memory": "Kanaalgeheugen", "Band plans": "Bandplannen"},
+ sv: {"Radio mode": "Radioläge", "Licence-free": "Licensfri", "Ham radio": "Amatörradio", "CPS – channels & profiles": "CPS – kanaler och profiler", "Transmit power": "Sändeffekt", "Channel memory": "Kanalminne", "Band plans": "Bandplaner"} });

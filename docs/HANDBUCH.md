@@ -49,6 +49,7 @@ Klartext angezeigt (Feld leer lassen = unverändert).
 - [🧭 Einrichtungsassistent](#-einrichtungsassistent)
 - [🔀 Betriebsart & Routing](#-betriebsart--routing)
 - [📡 SA818 Funkmodul](#-sa818-funkmodul)
+- [🗂️ CPS – Kanäle & Profile, Freifunk ⇄ AFU](#️-cps--kanäle--profile)
 - [📻 Funkgerät & Interface](#-funkgerät--interface)
 - [🔌 Anschluss am 40-Pin-Header](#-anschluss-am-40-pin-header)
 - [🧷 Orange Pi Zero mit VoltNode-Belegung](#-orange-pi-zero-mit-voltnode-belegung)
@@ -225,9 +226,114 @@ jede Sekunde gemessen, sonst alle 5 s; beim Senden nie. Ein weißer Strich zeigt
 | K5 … K8 | 446,05625 … 446,09375 | | K5 | 149,10000 |
 | K9 … K16 | 446,10625 … 446,19375 | | K6 | 149,11250 |
 
-> ⚖️ Lizenzfrei heißt nicht regelfrei: PMR446 und Freenet erlauben nur bestimmte Geräte und Leistungen (z. B. PMR446
-> 0,5 W ERP, feste Antenne). Ein SA818 sendet bis 1 W – Leistung (Pin H/L) und Antenne entsprechend wählen. Für den
+> ⚖️ Lizenzfrei heißt nicht regelfrei: PMR446 und Freenet erlauben nur bestimmte Geräte und Leistungen (PMR446
+> 0,5 W ERP, Freenet 1 W ERP). Ein SA818 sendet bis 1 W – Leistung (Pin H/L) und Antenne entsprechend wählen. Für den
 > AFU-Modus braucht es eine gültige Amateurfunk-Zulassung und ein eigenes Rufzeichen.
+
+## 🗂️ CPS – Kanäle & Profile
+
+<p align="center"><img src="screenshots/admin-cps.png" width="900" alt="CPS – Freifunk, Leistung, Kanalspeicher, Profile, Bandpläne"></p>
+
+Seit **1.12.0** hat das Gateway eine eigene **CPS** (Kanal-Programmier-Software, wie man sie von Handfunkgeräten kennt) unter
+**⚙️ Admin → 📡 Betrieb → 🗂️ CPS – Kanäle & Profile**. Sie bietet nur, was das Funkmodul wirklich kann:
+**analoges FM** (das SA818/SA868S kann kein DMR) und die **Leistungsstufen des Moduls** – keine erfundenen mW-Zwischenwerte.
+
+### 🆓 Freifunk ⇄ 🎓 AFU – direkt im Menü
+
+<p align="center"><img src="screenshots/menue-betriebsart-baum.png" width="240" alt="Schalter Funkbetrieb oben im Admin-Menü">
+&nbsp;&nbsp;<img src="screenshots/menue-betriebsart-afu.png" width="240" alt="Schalter auf AFU"></p>
+
+Oben im Admin-Baummenü steht auf **jeder** Admin-Seite der Schalter **Funkbetrieb: 🆓 Freifunk | 🎓 AFU**.
+
+| | 🆓 Freifunk (lizenzfrei) | 🎓 AFU (Amateurfunk) |
+|---|---|---|
+| 70 cm | **PMR446**: 16 Kanäle 446,00625–446,19375 MHz, 12,5 kHz, **höchstens 500 mW ERP** | Frequenz frei 430–440 MHz |
+| 2 m | **Freenet**: 6 Kanäle 149,0250–149,1125 MHz, 12,5 kHz, **höchstens 1 W ERP** | Frequenz frei 144–146 MHz |
+| Betriebsart | FM analog | FM analog (SA818: 12,5 oder 25 kHz, SA868S: nur 12,5 kHz) |
+| Leistung | nur die Stufe, die unter der Grenze bleibt | niedrig oder hoch |
+
+- Der Wechsel auf AFU fragt nach: **nur mit gültiger Zulassung und eigenem Rufzeichen**.
+- Beim Wechsel speichert das Gateway sofort, startet die Funkseite neu, **prüft das Modul und schreibt es bei Abweichung neu**;
+  FRN meldet danach das neue Band (Frequenz + Ton).
+- Zurück auf Freifunk merkt sich das Gateway die letzte AFU-Frequenz – beim nächsten Wechsel auf AFU ist sie wieder da. Ohne
+  gemerkte Frequenz startet AFU auf einem FM-Simplex-Kanal (2 m: 145,2875 MHz · 70 cm: 433,4500 MHz).
+- Die Umschaltung auf der Seite 📡 SA818 Funkmodul gibt es weiterhin; beide wirken auf dieselbe Einstellung.
+
+### ⚡ Sendeleistung – nur echte Stufen
+
+<p align="center"><img src="screenshots/admin-cps-freifunk.png" width="760" alt="Freifunk PMR446: nur niedrig erlaubt">
+<br><img src="screenshots/admin-cps-leistung-afu.png" width="760" alt="AFU: niedrig und hoch"></p>
+
+| Modul | Umschaltung | Niedrig | Hoch | PMR446 (500 mW) | Freenet (1 W) | AFU |
+|---|---|---|---|---|---|---|
+| **SA868S** | per AT-Befehl (Software) | 24–26 dBm ≈ 251–398 mW | 31–33 dBm ≈ 1,26–2 W | niedrig | niedrig | niedrig/hoch |
+| **SA818** | **nur H/L-Pin** auf der Platine | 27 dBm ± 1 dB ≈ 0,4–0,63 W | ≈ 30 dBm ≈ 1 W | H/L auf Masse | H/L auf Masse | Pin nach Wunsch |
+
+Werte laut Datenblatt NiceRF, am Antennenanschluss. Die Grenzen von PMR446 und Freenet gelten als **ERP** – eine Antenne mit
+Gewinn erhöht die abgestrahlte Leistung. Beim **SA818** zeigt die Seite die Stufen nur an: die Software kann den H/L-Pin
+nicht umschalten. Ein Regler 0–500 mW bzw. 0–1 W wäre gelogen, darum gibt es ihn nicht. Bei den lizenzfreien Diensten gelten
+außerdem die Gerätevorgaben der Allgemeinzuteilung.
+
+### 📒 Kanalspeicher
+
+<p align="center"><img src="screenshots/admin-cps-kanalspeicher.png" width="900" alt="Kanalspeicher mit Freifunk-Kanälen und Relais"></p>
+
+- **➕ Aktuelle Einstellung speichern** legt den jetzigen Kanal bzw. die AFU-Frequenz mit Tönen und Squelch als Eintrag an.
+- **▶** stellt einen Eintrag sofort ein (AFU-Einträge fragen nach der Zulassung), **✏️** benennt um, **🗑️** löscht.
+- Suche über Name, Ort, Locator, Frequenz. Der aktive Kanal ist grün markiert. Höchstens 500 Einträge.
+- **⬇️ CHIRP-CSV** gibt den Kanalspeicher im CHIRP-Format aus (für CHIRP und viele Handfunkgeräte).
+
+### 📥 Frequenzlisten und RepeaterMap importieren
+
+<p align="center"><img src="screenshots/admin-cps-import.png" width="900" alt="Vorschau vor dem Import"></p>
+
+**📥 Frequenzliste / RepeaterMap importieren** nimmt eine Datei (höchstens 1 MB) und zeigt zuerst eine **Vorschau**: wie
+viele Einträge passen, welche übersprungen werden und warum. Dann **➕ Anhängen** oder **♻️ Kanalspeicher ersetzen**.
+
+| Format | Erkennung | Beispiel |
+|---|---|---|
+| **CHIRP-CSV** | Spalten `Location, Frequency, Duplex, Offset` | Export aus CHIRP oder RepeaterBook |
+| **CSV mit Kopfzeile** | Trenner `;` `,` Tab; Dezimalkomma geht | `Rufzeichen;QRG;Ablage;CTCSS;Locator;Ort;Betriebsart` |
+| **JSON** | Liste oder `{"relais": […]}` / `{"repeaters": […]}` | `{"callsign":"DB0XY","output":438.65,"input":431.05,"ctcss":"67.0","mode":"FM"}` |
+
+Erkannte Spaltennamen (Groß-/Kleinschreibung egal): Name/Rufzeichen/Call · Ausgabe/QRG/Output/Frequency (Relais sendet =
+dein RX) · Eingabe/Input · Ablage/Offset/Shift (MHz oder kHz) · CTCSS/Subton/Tone · Locator · Ort/City/QTH · Lat/Lon ·
+Betriebsart/Mode · Kommentar. Für Relais gilt: **TX des Gateways = Eingabe**, **RX = Ausgabe**.
+
+Übersprungen werden: **digitale Relais** (DMR, D-STAR, C4FM/YSF, M17, TETRA …) – das Modul kann nur FM –, Frequenzen
+außerhalb des Bands des Moduls (ein 70-cm-Modul nimmt keine 2-m-Relais) und Einträge ohne Frequenz. Gemischte Relais
+(„FM/DMR“) werden übernommen. PMR446- und Freenet-Frequenzen landen als Freifunk-Kanal.
+
+**📍 Eigener Locator** (z. B. JO42 oder JO42AB): damit zeigt die Liste die **Entfernung** zu jedem Relais und sortiert danach.
+Leer = der Locator aus dem FRN-Ort (z. B. „Minden - JO42“).
+
+### 👤 Profile – Grundeinstellungen sichern und voreinstellen
+
+<p align="center"><img src="screenshots/admin-cps-profile.png" width="900" alt="Profile mit Voreinstellung"></p>
+
+- **💾 Grundeinstellung als Profil sichern**: Band, Freifunk/AFU, Kanal bzw. Frequenz, Töne, Kanalbreite, Leistung, Squelch,
+  Lautstärke, Filter, Schwanzton, Prüfung beim Start, S-Meter-Kalibrierung, Schnittstelle und der ganze Kanalspeicher.
+- **⭐ Voreinstellung**: ein Profil ist die Voreinstellung (das erste gesicherte wird es automatisch).
+  **↩️ Auf Voreinstellung zurücksetzen** lädt es und schreibt das Modul neu.
+- **▶ Laden** stellt ein Profil ein, **⬇️** lädt es als Datei herunter, **🗑️** löscht es. Höchstens 20 Profile.
+- **📥 Profil-Datei laden** übernimmt eine Datei (auch von einem anderen Gateway) als neues Profil – mit Vorschau. Die
+  Schnittstelle (`/dev/tty…`) übernimmt das Gateway beim Laden nicht, sie bleibt die eigene.
+- **⬇️ Aktuelle Einstellung als Datei** sichert den Stand sofort, ohne ein Profil anzulegen.
+- Dateiformat `n8-gateway-cps` (JSON, Version 1) – jede Datei wird vor dem Speichern geprüft (Band, Frequenz im Band,
+  Töne, Squelch); eine fremde oder kaputte Datei lehnt das Gateway mit Klartext ab.
+
+### 🗺️ Bandpläne
+
+<p align="center"><img src="screenshots/admin-cps-bandplan.png" width="900" alt="Bandplan 70 cm mit Markierung der Sendefrequenz"></p>
+
+Im AFU-Modus zeigt die CPS das Band als Balken: **grün** = Segmente mit FM, **grau** = CW/SSB/Baken/Satelliten, **magenta** =
+deine Sendefrequenz. Darunter steht das Segment, und eine Warnung, wenn dort kein FM vorgesehen ist.
+
+- Eingebaut: **IARU Region 1 (vereinfacht)** für 2 m und 70 cm und **Lizenzfrei** (PMR446, Freenet). Maßgeblich ist immer
+  der aktuelle Bandplan des DARC/der IARU.
+- **📥 Bandplan importieren**: CSV `von;bis;nutzung;fm` (fm = ja/nein, leer = aus dem Text erraten) oder JSON
+  `{"name": "…", "segments": [{"from": 438.0, "to": 440.0, "label": "FM-Relais", "fm": true}]}`. Bis zu 10 eigene Pläne.
+- **⬇️ Bandplan als JSON** gibt die eigenen Pläne (oder den eingebauten als Vorlage) aus.
 
 ## 📻 Funkgerät & Interface
 

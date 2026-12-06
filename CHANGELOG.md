@@ -2,6 +2,57 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.12.0] – 2026-12-06
+
+### 🗂️ CPS – Kanäle & Profile, Umschaltung Freifunk ⇄ AFU direkt im Menü
+
+**🆓 Freifunk ⇄ 🎓 AFU im Admin-Menü**
+- Oben im Admin-Baummenü steht auf jeder Admin-Seite der Schalter **Funkbetrieb: 🆓 Freifunk | 🎓 AFU** – auch auf dem Handy
+  über dem eingeklappten Menü.
+- **Freifunk** = lizenzfrei: auf 70 cm **PMR446** (16 Kanäle, 12,5 kHz, **höchstens 500 mW ERP**), auf 2 m **Freenet**
+  (6 Kanäle, 12,5 kHz, **höchstens 1 W ERP**). **AFU** = Frequenz frei im Amateurfunkband, Leistung niedrig oder hoch.
+- Der Wechsel auf AFU fragt nach (nur mit Zulassung und eigenem Rufzeichen) – auch der Server lehnt ihn ohne Bestätigung ab.
+- Gespeichert wird sofort; die Funkseite startet neu, das Modul wird geprüft und bei Abweichung neu geschrieben, FRN meldet
+  das neue Band. Die letzte AFU-Frequenz bleibt gemerkt, ohne sie startet AFU auf FM-Simplex (145,2875 / 433,4500 MHz).
+
+**⚡ Sendeleistung – nur, was die Hardware kann**
+- Die CPS zeigt die **echten Leistungsstufen** laut Datenblatt: **SA868S** niedrig 24–26 dBm (≈ 251–398 mW) / hoch 31–33 dBm
+  (≈ 1,26–2 W), per AT-Befehl umschaltbar. **SA818** niedrig 27 dBm ± 1 dB / hoch ≈ 1 W – nur über den **H/L-Pin** auf der
+  Platine, die Software kann ihn nicht schalten (wird angezeigt, nicht vorgetäuscht).
+- Bei Freifunk ist nur die Stufe wählbar, die sicher unter der Grenze bleibt (PMR446 und Freenet: niedrig); „hoch“ ist
+  gesperrt und sagt warum. Einen mW-Regler gibt es bewusst nicht – das Modul kennt keine Zwischenwerte.
+- **Kein DMR**: PMR446 und Freenet erlauben zwar auch Digitalfunk, das SA818/SA868S kann aber nur analoges FM.
+
+**📒 Kanalspeicher, 📥 Frequenzlisten und RepeaterMap**
+- Neue Seite **⚙️ Admin → 📡 Betrieb → 🗂️ CPS – Kanäle & Profile** mit Kanalspeicher (bis 500 Einträge): aktuelle Einstellung
+  speichern, ▶ einstellen, umbenennen, löschen, suchen; Export als **CHIRP-CSV**.
+- **Import** mit Vorschau aus **CHIRP-CSV**, **CSV mit Kopfzeile** (z. B. `Rufzeichen;QRG;Ablage;CTCSS;Locator;Ort;Betriebsart`,
+  Dezimalkomma, Ablage in MHz oder kHz) und **JSON** (z. B. ein RepeaterMap-Export). Relais: TX des Gateways = Eingabe,
+  RX = Ausgabe. Digitale Relais (DMR, D-STAR, C4FM, M17, TETRA …), andere Bänder und Einträge ohne Frequenz werden mit Grund
+  übersprungen; PMR446-/Freenet-Frequenzen werden Freifunk-Kanäle.
+- **📍 Eigener Locator** (oder automatisch aus dem FRN-Ort): Entfernung zu jedem Relais, Liste danach sortiert.
+
+**👤 Profile – Grundeinstellungen sichern und voreinstellen**
+- **💾 Grundeinstellung als Profil sichern**: Band, Freifunk/AFU, Kanal/Frequenz, Töne, Kanalbreite, Leistung, Squelch,
+  Lautstärke, Filter, Schwanzton, Startprüfung, S-Meter-Kalibrierung, Schnittstelle und Kanalspeicher (bis 20 Profile).
+- **⭐ Voreinstellung** und **↩️ Auf Voreinstellung zurücksetzen**; Profile als Datei herunterladen und (auch auf einem anderen
+  Gateway) mit Vorschau laden. Dateiformat `n8-gateway-cps` (JSON); jede Datei wird geprüft, die fremde Schnittstelle nicht
+  übernommen.
+
+**🗺️ Bandpläne**
+- Eingebaut: **IARU Region 1 (vereinfacht)** für 2 m und 70 cm und **Lizenzfrei**. Im AFU-Modus zeigt ein Balken die Segmente
+  (grün = FM), die eigene Sendefrequenz und eine Warnung, wenn dort kein FM vorgesehen ist.
+- Eigene Bandpläne als CSV (`von;bis;nutzung;fm`) oder JSON importieren (bis 10), löschen, exportieren.
+
+**Technik**
+- Neu: `n8gateway/radio/cps.py`, `n8gateway/web/cps_api.py`, `n8gateway/web/static/gateway-cps.js`; DB-Abschnitt `cps`,
+  `sa818.afu_last`. Übersetzungen der neuen Menü- und Seitentexte (EN, Kurzformen in ES/FR/HU/IT/NL/SV).
+- Tests: `tests/test_cps.py` (16 Tests: Leistungsgrenzen je Modul, Umschaltung mit Bestätigung, Kanalprüfung, CHIRP/CSV/JSON-
+  Import und -Export, Bandplan-Import, Profile hin und zurück, Zugriffsschutz). Screenshots: `node tests/screenshots.js cps`.
+- Doku: [Handbuch → CPS](docs/HANDBUCH.md#️-cps--kanäle--profile), [Anleitung](docs/anleitung/README.md) (Schritt 13, 9 Sprachen),
+  [Technik → CPS](docs/TECHNIK.md#cps-ab-1120).
+- ⚠️ An echter Hardware ungeprüft: Umschaltung und Leistungsstufe am SA868S bitte einmal mit Leistungsmesser bestätigen.
+
 ## [1.11.1] – 2026-12-06
 
 ### 🧰 N8 Guard 1.2.1 – Pfade ohne Rücksicht auf Groß-/Kleinschreibung

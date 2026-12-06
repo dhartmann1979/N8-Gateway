@@ -121,6 +121,13 @@ La página es una **mesa de mezclas**: mueve los faders, **REC** bajo *Desde la 
 
 En **⚙️ Admin → 🌐 Red, puertos y dominios → 📶 Wi-Fi** pulsa **🔍 Buscar redes**, luego **📶 Conectar** en la red e introduce la contraseña. **⭐ Perfiles Wi-Fi** gestiona varias redes: crear, editar, borrar, ordenar con ▲ ▼ y **Automático** por perfil. La pasarela se conecta sola al perfil más alto al alcance; **📶 Cambiar** cambia al momento. Si una conexión falla, restaura sola la configuración anterior en aprox. 1½ minutos – la LAN no se toca nunca. En el Orange Pi Zero la página muestra también el controlador XR819 y su vigilante.
 
+## 13. CPS: libre de licencia ⇄ radioaficionado, canales y perfiles (desde 1.12.0)
+
+<p align="center"><img src="../../screenshots/en-admin-cps.png" alt="CPS" width="90%"></p>
+<p align="center"><img src="../../screenshots/menue-betriebsart-baum.png" alt="Menu" width="220"></p>
+
+Arriba del **menú admin**, **Modo de radio: 🆓 Libre de licencia | 🎓 Radioaficionado** conmuta – libre de licencia = PMR446 (70 cm, máx. 500 mW PRA) o Freenet (2 m, máx. 1 W PRA); radioaficionado solo con licencia. En **⚙️ Admin → 🗂️ CPS – canales y perfiles** la página muestra los **niveles de potencia del módulo** (SA868S: bajo/alto por software, SA818: pin H/L en la placa) y bloquea lo que supera el límite. La **memoria de canales** guarda el ajuste actual e importa CHIRP-CSV, CSV o JSON (RepeaterMap, con vista previa; los repetidores digitales se omiten, el módulo solo hace FM). Los **perfiles** guardan los ajustes básicos, **⭐** = preajuste, **⬇️** exporta como archivo. **Planes de banda**: plan IARU integrado, propios en CSV/JSON.
+
 ---
 
 Todos los ajustes en detalle: [Manual (alemán)](../../HANDBUCH.md) · Problemas: [Solución de problemas (alemán)](../../FEHLERSUCHE.md)

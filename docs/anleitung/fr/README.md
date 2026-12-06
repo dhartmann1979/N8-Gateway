@@ -121,6 +121,13 @@ La page est une **table de mixage** : déplacez les faders, **REC** sous *Depuis
 
 Sous **⚙️ Admin → 🌐 Réseau, ports et domaines → 📶 Wi-Fi**, touchez **🔍 Rechercher des réseaux**, puis **📶 Connecter** sur le réseau et saisissez le mot de passe. **⭐ Profils Wi-Fi** gère plusieurs réseaux : créer, modifier, supprimer, ordre avec ▲ ▼ et **Automatique** par profil. La passerelle se connecte d’elle-même au premier profil à portée ; **📶 Basculer** change aussitôt. Si une connexion échoue, l’ancien réglage revient en 1½ minute environ – le LAN n’est jamais touché. Sur l’Orange Pi Zero, la page montre aussi le pilote XR819 et sa surveillance.
 
+## 13. CPS : sans licence ⇄ radioamateur, canaux et profils (dès 1.12.0)
+
+<p align="center"><img src="../../screenshots/en-admin-cps.png" alt="CPS" width="90%"></p>
+<p align="center"><img src="../../screenshots/menue-betriebsart-baum.png" alt="Menu" width="220"></p>
+
+En haut du **menu admin**, **Mode radio : 🆓 Sans licence | 🎓 Radioamateur** bascule – sans licence = PMR446 (70 cm, 500 mW PAR max.) ou Freenet (2 m, 1 W PAR max.) ; radioamateur seulement avec licence. Sous **⚙️ Admin → 🗂️ CPS – canaux et profils**, la page montre les **niveaux de puissance du module** (SA868S : bas/haut par logiciel, SA818 : broche H/L) et bloque ce qui dépasse la limite. La **mémoire des canaux** enregistre le réglage actuel et importe CHIRP-CSV, CSV ou JSON (RepeaterMap, avec aperçu ; relais numériques ignorés, le module ne fait que la FM). Les **profils** sauvegardent les réglages de base, **⭐** fixe le préréglage, **⬇️** l’exporte en fichier. **Plans de bande** : plan IARU intégré, les vôtres en CSV/JSON.
+
 ---
 
 Tous les réglages en détail : [Manuel (allemand)](../../HANDBUCH.md) · Problèmes : [Dépannage (allemand)](../../FEHLERSUCHE.md)

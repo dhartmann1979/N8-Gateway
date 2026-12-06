@@ -121,6 +121,13 @@ Sidan är ett **mixerbord**: dra i fadrarna, **REC** under *Från radion* ska ly
 
 Under **⚙️ Admin → 🌐 Nätverk, portar och domäner → 📶 Wi-Fi** trycker du på **🔍 Sök nätverk**, sedan **📶 Anslut** vid nätverket och anger lösenordet. **⭐ Wi-Fi-profiler** hanterar flera nätverk: lägg till, redigera, radera, ordning med ▲ ▼ och **Automatiskt** per profil. Gatewayen ansluter själv till den översta profilen inom räckhåll; **📶 Växla** byter direkt. Misslyckas en anslutning återställs den gamla inställningen inom ungefär 1½ minut – LAN rörs aldrig. På Orange Pi Zero visar sidan även XR819-drivrutinen och vakten.
 
+## 13. CPS: licensfri ⇄ amatörradio, kanaler och profiler (från 1.12.0)
+
+<p align="center"><img src="../../screenshots/en-admin-cps.png" alt="CPS" width="90%"></p>
+<p align="center"><img src="../../screenshots/menue-betriebsart-baum.png" alt="Menu" width="220"></p>
+
+Överst i **adminmenyn** växlar **Radioläge: 🆓 Licensfri | 🎓 Amatörradio** – licensfri = PMR446 (70 cm, högst 500 mW ERP) eller Freenet (2 m, högst 1 W ERP); amatörradio bara med licens. Under **⚙️ Admin → 🗂️ CPS – kanaler och profiler** visar sidan **modulens effektsteg** (SA868S: låg/hög via mjukvara, SA818: H/L-stift på kortet) och spärrar det som ligger över gränsen. **Kanalminnet** sparar aktuell inställning och importerar CHIRP-CSV, CSV eller JSON (RepeaterMap, med förhandsvisning; digitala repeatrar hoppas över, modulen kan bara FM). **Profiler** sparar grundinställningarna, **⭐** = förinställning, **⬇️** exporterar som fil. **Bandplaner**: inbyggd IARU-plan, egna som CSV/JSON.
+
 ---
 
 Alla inställningar i detalj: [Handbok (tyska)](../../HANDBUCH.md) · Problem: [Felsökning (tyska)](../../FEHLERSUCHE.md)

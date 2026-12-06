@@ -1331,6 +1331,8 @@ def create_app(bridge) -> FastAPI:  # noqa: ANN001, C901
 
     from .gateway_api import register
     register(app, bridge, require_admin, require_human)
+    from .cps_api import register as register_cps
+    register_cps(app, bridge, require_admin)
     from .sound_api import register as register_sound
     register_sound(app, bridge, require_admin, _ws_same_origin)
     return app

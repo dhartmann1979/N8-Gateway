@@ -117,6 +117,15 @@ DEFAULTS: dict = {
         "rssi_dbm_slope": 1.0,
         "firmware": "",              # zuletzt gelesene Firmware (Anzeige)
         "antenna_ack": False,        # Warnhinweis „nie ohne Antenne senden“ bestätigt
+        "afu_last": {},              # zuletzt benutzte AFU-Frequenz – für die Umschaltung Freifunk ⇄ AFU im Menü (1.12.0)
+    },
+    # 🗂️ CPS: Kanalspeicher, Profile (Grundeinstellungen), Bandpläne (radio/cps.py) – nur analog FM, was das Modul kann
+    "cps": {
+        "channels": [],              # Kanalspeicher (Freifunk-Kanäle mit Ton/Namen, AFU-Frequenzen, Relais aus der RepeaterMap)
+        "profiles": {},              # {Name: Profil im Dateiformat n8-gateway-cps}
+        "default_profile": "",       # Voreinstellung: dieses Profil lädt „Auf Voreinstellung zurücksetzen“
+        "bandplans": [],             # importierte Bandpläne (zusätzlich zum eingebauten IARU-R1-Plan)
+        "locator": "",               # eigener Locator für Entfernungen in der RepeaterMap (leer = aus FRN-Ort)
     },
     # Status-LEDs an GPIO (n8gateway/leds.py): bis zu 8 LEDs, Funktion, Leitung und Logik frei wählbar
     "leds": {

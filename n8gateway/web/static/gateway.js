@@ -705,6 +705,7 @@ const SCHEMA = {
       <a class="btn secondary" href="http://log.freeradionetwork.de:60080/error_log.php" target="_blank" rel="noopener">📋 Komplettes Fehlerprotokoll öffnen ↗</a></div>` },
   radio: { title: '📻 Funkgerät & Interface', custom: renderRadio },
   sa818: { title: '📡 SA818 Funkmodul', custom: renderSa818 },
+  cps: { title: '🗂️ CPS – Kanäle & Profile', custom: () => renderCps() },
   sound: { title: '🔊 Audio', custom: () => renderSound() },
   vox: { title: '🎙️ VOX & Kennung', custom: renderVox },
   leds: { title: '💡 Status-LEDs', custom: renderLeds },
@@ -732,7 +733,7 @@ const SCHEMA = {
   'sys-crashes': { title: '💥 Abstürze', custom: () => sysView('crashes') },
 };
 // Admin-Menü: derselbe Baum wie in allen N8-Systemen (N8 Kit) – Betrieb · Display · Benutzer & Zugang · Darstellung · Netz & Domains · System
-const ADMIN_GROUPS = [['betrieb', ['general', 'setup', 'routes', 'frn', 'radio', 'sa818', 'sound', 'vox', 'leds', 'audio']], ['display', ['disp-hw', 'disp-style', 'disp-gallery']], ['zugang', ['users', 'sessions', 'emergency', 'audit']], ['darstellung', ['appearance', 'legal']],
+const ADMIN_GROUPS = [['betrieb', ['general', 'setup', 'routes', 'frn', 'radio', 'sa818', 'cps', 'sound', 'vox', 'leds', 'audio']], ['display', ['disp-hw', 'disp-style', 'disp-gallery']], ['zugang', ['users', 'sessions', 'emergency', 'audit']], ['darstellung', ['appearance', 'legal']],
   ['netz', ['wifi', 'ports', 'domains']], ['system', ['system', 'sys-dbcrypt', 'sys-update', 'sys-services', 'sys-perms', 'sys-keepalive', 'sys-crashes', 'backup']]];
 const GROUP_LABELS = { display: '🖥️ Display' };
 const ADMIN_OLD = { update: 'sys-update' };
@@ -773,6 +774,7 @@ async function loadAdmin() {
       ...(id === 'sys-crashes' && S.crashNew ? { badge: String(S.crashNew), badgeClass: 'bad' } : {}),
       ...(id === 'legal' && S.legalWarn ? { badge: '!', badgeClass: 'warn' } : {}) })) })),
     { active: S.adminSec, key: 'n8g-admin', onSelect: id => { S.adminSec = id; loadAdmin(); } });
+  opSwitchMount($('#adminNav'));             // 🆓 Freifunk ⇄ 🎓 AFU – immer oben im Menü (gateway-cps.js)
   $('#adminBody').classList.add('card'); $('#adminBody').classList.remove('n8-sys');
   const sec = SCHEMA[S.adminSec];
   if (sec.custom) return sec.custom();

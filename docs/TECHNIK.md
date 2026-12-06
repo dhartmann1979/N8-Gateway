@@ -65,6 +65,29 @@ UART 9600 Baud 8N1, Befehle mit `\r\n`:
 
 Beim Vergleich gilt für Frequenzen eine Toleranz von 0,7 kHz (Rundung der Firmware auf 4 Stellen).
 
+## CPS (ab 1.12.0)
+
+`radio/cps.py` (Logik, ohne Web) und `web/cps_api.py` (Endpunkte), Oberfläche `static/gateway-cps.js`. Einstellungen im
+Abschnitt `cps` der Datenbank: `channels` (Kanalspeicher, max. 500), `profiles` (max. 20), `default_profile`, `bandplans`
+(eigene, max. 10), `locator`. In `sa818` neu: `afu_last` (letzte AFU-Frequenz für die Umschaltung).
+
+| Endpunkt | Wofür |
+|---|---|
+| `GET /api/admin/cps` | Dienste, Leistungsstufen (`power_info`), Kanäle, Profile, Bandpläne, Segment der Sendefrequenz |
+| `POST /api/admin/sa818/op` `{op, confirm}` | Freifunk ⇄ AFU (Menü-Schalter); AFU ohne `confirm` → 428 |
+| `POST /api/admin/cps/power` `{level}` | low/high – nur SA868S (AT), nur erlaubte Stufe |
+| `POST /api/admin/cps/channels` · `/channel/current` · `/channel/apply` | Kanalspeicher speichern, aktuelle Einstellung anlegen, Eintrag einstellen |
+| `POST /api/admin/cps/import` `{what: channels·profile·bandplan, text, preview, mode}` | Import mit Vorschau |
+| `GET /api/admin/cps/export?what=profile·chirp·bandplan` · `/profile/export?name=` | Dateien |
+| `POST /api/admin/cps/profile/save·apply·reset·default·delete` | Profile |
+
+Jede Änderung am Funkmodul wird mit `sa818.group_command` geprüft, gespeichert und mit `gw.restart()` wirksam: Modul prüfen
+und bei Abweichung schreiben, FRN-Band neu melden. Leistungsstufen laut Datenblatt (`POWER_LEVELS`): SA868S per erstem Feld
+von `AT+DMOSETGROUP`, SA818 nur H/L-Pin (keine Software-Umschaltung). Grenzen `SERVICES`: PMR446 500 mW ERP, Freenet 1 W
+ERP – eine Stufe ist nur erlaubt, wenn ihr Datenblatt-Höchstwert darunter liegt. Profil-Dateien: JSON
+`{"format": "n8-gateway-cps", "version": 1, "name", "created", "settings": {…}, "channels": […]}`; `port`/`baud` werden nur
+mit `with_hw` übernommen und müssen `/dev/tty…` sein.
+
 ## PTT und Squelch
 
 * **GPIO:** Linux-GPIO-Zeichengerät (`/dev/gpiochip*`, v1-ABI per ioctl, keine Zusatzbibliothek); „auto“ wählt den Chip mit den

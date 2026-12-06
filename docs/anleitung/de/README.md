@@ -140,6 +140,13 @@ Die Seite ist ein **Mischpult**: Fader ziehen, **REC** unter *Vom Funkgerät* mu
 
 Unter **⚙️ Admin → 🌐 Netz, Ports & Domains → 📶 WLAN** auf **🔍 Netze suchen** tippen, beim gewünschten Netz **📶 Verbinden** und das Passwort eingeben. Unter **⭐ WLAN-Profile** lassen sich mehrere Netze verwalten: **➕ Profil anlegen**, **✏️ Bearbeiten**, **🗑️ Löschen**, mit ▲ ▼ die Reihenfolge und je Profil **Automatisch**. Das Gateway verbindet sich selbst mit dem obersten Profil in Reichweite, **📶 Umschalten** wechselt sofort. Klappt eine Verbindung nicht (z. B. falsches Passwort), stellt das Gateway nach spätestens etwa 1½ Minuten die alte Einstellung wieder her – das LAN bleibt immer unberührt. Auf dem Orange Pi Zero zeigt die Seite auch den XR819-Treiber und den WLAN-Wächter.
 
+## 13. CPS: Freifunk ⇄ AFU, Kanäle und Profile (ab 1.12.0)
+
+<p align="center"><img src="../../screenshots/admin-cps.png" alt="CPS" width="90%"></p>
+<p align="center"><img src="../../screenshots/menue-betriebsart-baum.png" alt="Menu" width="220"></p>
+
+Oben im **Admin-Menü** schaltet **Funkbetrieb: 🆓 Freifunk | 🎓 AFU** um – Freifunk ist PMR446 (70 cm, höchstens 500 mW ERP) bzw. Freenet (2 m, höchstens 1 W ERP), AFU nur mit Zulassung. Unter **⚙️ Admin → 📡 Betrieb → 🗂️ CPS – Kanäle & Profile** zeigt die Seite die **Leistungsstufen des Moduls** (SA868S: niedrig/hoch per Software, SA818: H/L-Pin auf der Platine) und sperrt, was über der Grenze liegt. Im **📒 Kanalspeicher** sichert **➕ Aktuelle Einstellung speichern** den Kanal, **📥 Frequenzliste / RepeaterMap importieren** nimmt CHIRP-CSV, CSV oder JSON (mit Vorschau; digitale Relais werden übersprungen, das Modul kann nur FM), **▶** stellt einen Eintrag ein. Unter **👤 Profile** sichert **💾 Grundeinstellung als Profil sichern** alles, **⭐ Voreinstellung** markiert das Profil für **↩️ Auf Voreinstellung zurücksetzen**, **⬇️** speichert es als Datei. **🗺️ Bandpläne**: eingebauter IARU-Plan, eigene per CSV/JSON.
+
 ---
 
 Alle Einstellungen im Detail: [Handbuch](../../HANDBUCH.md) · Probleme: [Fehlersuche](../../FEHLERSUCHE.md)
