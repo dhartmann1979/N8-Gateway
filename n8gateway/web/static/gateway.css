@@ -841,3 +841,7 @@ tr.wf-cur td { background: rgba(48,209,88,.06); }
 .wf-spin { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(127,127,127,.3); border-top-color: var(--accent); animation: spin .8s linear infinite; vertical-align: -2px; }
 #wfMode { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; }
 #wfMode label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+
+/* ⚖️ 1.11: Abstand in der Fußzeile – „GitHub·Impressum“ klebte zusammen (N8 Legal hängt die Links ohne Leerzeichen an) */
+footer > .ft-sep, .site-footer > .ft-sep { margin: 0 .4em; }
+footer .n8legal-links, .site-footer .n8legal-links { display: inline-flex; gap: .4em; align-items: baseline; flex-wrap: wrap; }

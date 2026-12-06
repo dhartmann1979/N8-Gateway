@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from fastapi.testclient import TestClient  # noqa: E402
+from starlette.websockets import WebSocketDisconnect  # noqa: E402
 
 from n8gateway import n8feed, neticons  # noqa: E402
 from n8gateway.app import Gateway as Bridge  # noqa: E402
@@ -75,8 +76,12 @@ def test_websocket_origin():
         login(c, "chef", "chef-passwort")
         with c.websocket_connect("/ws", headers={"origin": "http://testserver"}) as w:
             assert "oeffentlich" not in w.receive_text()                # eigene Seite, angemeldet: volle Sicht
-        with c.websocket_connect("/ws", headers={"origin": "http://boese.example"}) as w:
-            assert "oeffentlich" in w.receive_text()                    # fremde Seite: nur öffentliche Sicht
+        try:                                                            # fremde Seite: abgewiesen (1.11, Close 4403)
+            with c.websocket_connect("/ws", headers={"origin": "http://boese.example"}) as w:
+                w.receive_text()
+            raise AssertionError("fremde Seite darf keine Live-Daten bekommen")
+        except WebSocketDisconnect as e:
+            assert e.code == 4403
         with c.websocket_connect("/ws") as w:
             assert "oeffentlich" in w.receive_text()                    # ohne Origin (kein Browser): öffentlich
     finally:

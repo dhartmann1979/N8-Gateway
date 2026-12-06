@@ -30,7 +30,12 @@ N8_API_DOCS=1 /opt/n8gateway/venv/bin/python -m n8gateway
 
 Der Header `server: uvicorn` wird **nicht** mehr gesendet.
 
-`'unsafe-inline'` ist für Skripte noch erlaubt, weil die Seiten Klick-Handler direkt im HTML haben. Deshalb ist das Escapen (nächster Abschnitt) die eigentliche Schutzschicht gegen XSS; die CSP sorgt dafür, dass ein Angreifer keine **fremden** Skripte nachladen und keine Daten an fremde Server schicken kann.
+**Seit 1.11 ohne `'unsafe-inline'` für Skripte:** `script-src 'self'` – der Browser führt nur Skripte aus, die als Datei vom
+Gateway kommen. Die Seiten haben keine Inline-Skripte und keine Inline-Handler (`onclick`, `onload`, `onerror` …) mehr: das
+Farbschema kommt als JSON in `data-theme` an `static/theme-boot.js`, der Start der Kopfzeile steht in `static/gateway-boot.js`,
+Bilder melden sich über `data-load`/`data-err`. Gelangt jemals HTML in die Seite (Rufzeichen, Servername, Ereignistext), läuft
+darin enthaltener Code nicht – eine zweite Schutzschicht neben dem Escapen (nächster Abschnitt). `n8_security.py` bleibt die
+gemeinsame Datei aller N8-Systeme; das Gateway verschärft die Regel in `web/server.py` (`csp=CSP`). Styles dürfen weiter inline sein.
 
 ### Daten aus den Netzen
 
@@ -84,9 +89,14 @@ eigenen WebSocket, der nur angemeldete Admins annimmt – und nur von der eigene
 
 ### 🔌 Live-Verbindung nur von der eigenen Seite
 
-Die Live-Verbindung (`/ws`) und das Mithören (`/ws/audio`) prüfen den `Origin` des Browsers: er muss zum aufgerufenen Rechnernamen passen
-(Port egal, damit es hinter nginx funktioniert). Eine fremde Webseite bekommt über `/ws` höchstens die öffentliche Sicht ohne IPs und
-Ports, Mithören wird abgelehnt.
+Die Live-Verbindung (`/ws`), das Mithören (`/ws/audio`) und die VU-Meter des Mischpults (`/ws/sound`) prüfen den `Origin` des
+Browsers: er muss zum aufgerufenen Rechnernamen passen (Port egal, damit es hinter nginx funktioniert). **Seit 1.11 wird eine
+fremde Webseite abgewiesen** (WebSocket-Close `4403`) – vorher bekam sie über `/ws` noch die öffentliche Sicht. Werkzeuge ohne
+`Origin` (kein Browser) bekommen weiter nur die öffentliche Sicht ohne IPs und Ports.
+
+**Langsame Browser bremsen niemanden:** Jede Live-Meldung wird je Sicht (angemeldet/öffentlich) nur **einmal** in JSON verwandelt
+und an alle Browser verteilt. Nimmt ein Browser 5 Sekunden lang nichts ab (hängendes Handy, schlechtes WLAN), wird er getrennt
+und baut die Verbindung von selbst neu auf.
 
 ### ✅ Einstellungen werden geprüft
 
@@ -110,7 +120,7 @@ Seit dem Sicherheits-Update im November 2026 läuft in allen N8-Systemen derselb
 | Seitenaufrufe | 600 pro Minute | `429` |
 | Anmelde-Versuche (POST an Login/Setup) | 30 pro Minute | `429` |
 | WebSocket-Verbindungen | 60 neue pro Minute, höchstens 24 gleichzeitig | Verbindung wird abgelehnt |
-| Größe einer Anfrage | 64 MB | `413 Payload Too Large` |
+| Größe einer Anfrage | 4 MB (seit 1.11; nur *Backup einspielen* bis 64 MB) – auch ohne Längenangabe gezählt | `413 Payload Too Large` |
 
 Dazu kommt die **Login-Sperre**: 5 Fehlversuche für denselben Benutzernamen oder 10 Fehlversuche von derselben IP innerhalb von
 15 Minuten sperren für 15 Minuten (`429`, mit Hinweis in der Anmeldemaske). Eine erfolgreiche Anmeldung setzt den Zähler zurück.
@@ -126,7 +136,7 @@ Alles, was N8 Gateway mit anderen N8-Systemen austauscht, ist verschlüsselt:
 
 | Verbindung | Richtung | Schutz |
 |---|---|---|
-| Portal-Feed (`POST /api/n8/feed`) | Portal → Gateway, nur aus dem LAN | Ende-zu-Ende verschlüsselt mit dem Sync-Schlüssel (N8PF1: scrypt, Schlüsselstrom, HMAC-SHA-256), jede Anfrage nur einmal und höchstens 5 min alt |
+| Portal-Feed (`POST /api/n8/feed`) | Portal → Gateway, nur aus dem LAN | Ende-zu-Ende verschlüsselt mit dem Sync-Schlüssel (N8PF1: scrypt, Schlüsselstrom, HMAC-SHA-256), jede Anfrage nur einmal und höchstens 5 min alt; seit 1.11 höchstens 256 KB und **nacheinander** entschlüsselt (jede kostet ein scrypt mit 16 MB) |
 | ⚡ Push ans Portal | Gateway → Portal | wie oben verschlüsselt; ins Internet **nur über `https://`**, `http://` nur zu einem Portal im eigenen LAN |
 | ⚖️ Impressum & Datenschutz vom Portal | Gateway → Portal | nur `https://` mit geprüftem Zertifikat, Umleitungen auf `http://` werden abgelehnt |
 | 📰 News-Ticker | Gateway → Portal | nur `https://` mit geprüftem Zertifikat, keine Umleitung auf `http://` |

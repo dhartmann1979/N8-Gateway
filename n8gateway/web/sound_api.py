@@ -314,8 +314,10 @@ def register(app: FastAPI, gw, require_admin, same_origin=None) -> None:  # noqa
     async def sound_ws(sock: WebSocket) -> None:
         """🎚️ Mischpult: VU-Meter flüssig – 25× je Sekunde Pegel (RMS und Spitze) für Ein- und Ausgang, links/rechts und
         nach den digitalen Reglern; jedes dritte Mal dazu Spektrum, Squelch/PTT und Hotplug. Nur für Angemeldete."""
-        if not db.session_user(sock.cookies.get("n8g_session")) or (same_origin is not None and not same_origin(sock)):   # nur die eigene Seite
-            await sock.close(code=4401)
+        foreign = same_origin is not None and not same_origin(sock)
+        if not db.session_user(sock.cookies.get("n8g_session")) or foreign:   # nur die eigene Seite
+            # 1.11: fremde Webseite → 4403 (wie N8-HotSpot), nicht angemeldet → 4401
+            await sock.close(code=4403 if foreign and sock.headers.get("origin") is not None else 4401)
             return
         await sock.accept()
         acc = {"i": -90.0, "ip": -90.0, "l": -90.0, "r": -90.0, "n": 0}
@@ -357,10 +359,10 @@ def register(app: FastAPI, gw, require_admin, same_origin=None) -> None:  # noqa
                               "uses_vox": p.uses_vox, "error": (a.error if a else "") or p.audio_error,
                               "rx_mute": bool(c.get("rx_mute")), "tx_mute": bool(c.get("tx_mute"))})
                 acc.update({"i": -90.0, "ip": -90.0, "l": -90.0, "r": -90.0, "n": 0})
-                await sock.send_json(m)
+                await asyncio.wait_for(sock.send_json(m), 5)     # 1.11: wer 5 s nicht abnimmt, wird getrennt
                 tick += 1
                 await asyncio.sleep(0.04)
-        except (WebSocketDisconnect, RuntimeError):
+        except (WebSocketDisconnect, RuntimeError, asyncio.TimeoutError):
             pass
         finally:
             if tapped is not None and tap in tapped.taps:

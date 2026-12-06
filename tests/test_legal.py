@@ -93,7 +93,8 @@ def test_ticker_comes_through_this_server():
     c.get("/api/n8/ticker")
     assert len(seen) == 1                                             # viele Besucher, ein Abruf beim Portal
     html = c.get("/").text
-    assert "N8Kit.ticker(" in html and "version: '1.7.0'" in c.get("/static/n8-kit.js").text
+    assert "/static/gateway-boot.js" in html and "N8Kit.ticker(" in c.get("/static/gateway-boot.js").text   # 1.11: kein Inline-Skript
+    assert "version: '1.7.0'" in c.get("/static/n8-kit.js").text
 
 
 if __name__ == "__main__":
