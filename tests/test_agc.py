@@ -57,3 +57,32 @@ def test_agc_reset_per_talk():
     assert g.gain_db > 5
     g.reset()
     assert g.gain_db == 0
+
+
+def test_brummfilter_senden_4_ordnung():
+    """1.10.0: Zum Sender (radio out) und vom Funkgerät (radio in) Hochpass 300 Hz mit 24 dB/Oktave – 100 Hz Brummen
+    mindestens 30 dB leiser, Sprache (1 kHz) fast unverändert."""
+    a = dict(DEFAULTS["audio"], agc_out_radio=False, agc_in_radio=False)
+    for d in ("out", "in"):
+        c = chain_from(a, "radio", d)
+        hum = _run(c, np.sin(2 * np.pi * 100 * T) * 8000)[4000:]
+        voice = _run(chain_from(a, "radio", d), np.sin(2 * np.pi * 1000 * T) * 8000)[4000:]
+        ref = _rms_db(np.sin(2 * np.pi * 100 * T) * 8000)
+        assert ref - _rms_db(hum) > 30, d
+        assert abs(ref - _rms_db(voice)) < 1, d
+    assert not chain_from(dict(a, radio_out_hpf_hz=0), "radio", "out")
+
+
+def test_keine_doppelte_agc_hebt_brummen_nicht_zweimal():
+    """Leises Brummen (−45 dBFS) liegt unter der Torschwelle (−42): die AGC hebt es nicht an. Mit agc=False regelt der
+    Eingang gar nicht (nur Filter + Limiter)."""
+    a = DEFAULTS["audio"]
+    assert a["agc_gate_dbfs"] == -42.0
+    hum = np.sin(2 * np.pi * 400 * T) * 32768 * 10 ** (-42 / 20)        # RMS ≈ −45 dBFS
+    c = chain_from(a, "frn", "in")
+    y = _run(c, hum)[4000:]
+    assert _rms_db(y) < _rms_db(hum) + 4          # Präsenz/Höhen ein paar dB, aber kein AGC-Hub (+15 dB)
+    c2 = chain_from(a, "frn", "in")
+    pcm = (np.sin(2 * np.pi * 700 * T) * 600).astype("<i2").tobytes()
+    out = np.frombuffer(b"".join(c2.process(pcm[i:i + 320], agc=False) for i in range(0, len(pcm), 320)), "<i2").astype(float)
+    assert abs(_rms_db(out[4000:]) - _rms_db(np.sin(2 * np.pi * 700 * T) * 600)) < 4     # nicht auf −20 gezogen

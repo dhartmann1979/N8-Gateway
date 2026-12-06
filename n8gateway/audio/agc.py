@@ -77,10 +77,15 @@ class ToneEQ:
     """Hochpass + Präsenz + Höhen. Jeder Teil fällt weg, wenn er 0 ist."""
 
     def __init__(self, hpf_hz: float = 0, presence_db: float = 0, presence_hz: float = 2200,
-                 treble_db: float = 0, treble_hz: float = 2800) -> None:
+                 treble_db: float = 0, treble_hz: float = 2800, hpf_order: int = 2) -> None:
         self.stages: list[Biquad] = []
         if hpf_hz and hpf_hz > 20:
-            self.stages.append(Biquad("hp", float(hpf_hz)))
+            if int(hpf_order) >= 4:
+                # Butterworth 4. Ordnung (24 dB/Oktave) aus zwei Biquads: bei 300 Hz sind 100 Hz (Netzbrummen, 2. Oberwelle)
+                # rund 38 dB und 50 Hz über 60 dB leiser – 2. Ordnung schafft bei 100 Hz nur 19 dB (1.10.0, Brummen)
+                self.stages += [Biquad("hp", float(hpf_hz), q=0.5412), Biquad("hp", float(hpf_hz), q=1.3066)]
+            else:
+                self.stages.append(Biquad("hp", float(hpf_hz)))
         if presence_db:
             self.stages.append(Biquad("peak", float(presence_hz), float(presence_db), 0.9))
         if treble_db:
@@ -192,14 +197,18 @@ class Chain:
     def gain_db(self) -> float:
         return self.agc.gain_db if self.agc else 0.0
 
-    def process(self, pcm: bytes) -> bytes:
+    def process(self, pcm: bytes, agc: bool = True) -> bytes:
+        """``agc=False``: nur Filter und Limiter – wenn danach noch eine AGC kommt. Zwei AGCs hintereinander heben leises
+        Brummen und Rauschen in den Sprechpausen zweimal um bis zu ``max_gain_db`` an (1.10.0)."""
         if not self or not pcm:
             return pcm
         x = to_f(pcm)
         if self.eq:
             x = self.eq.process_f(x)
-        if self.agc:
+        if self.agc and agc:
             x = self.agc.process_f(x)
+        elif self.agc:
+            x = self.agc.limiter.process_f(x)
         elif self.limiter:
             x = self.limiter.process_f(x)
         return to_pcm(x)
@@ -213,7 +222,9 @@ def chain_from(cfg: dict, net: str, direction: str) -> Chain:
     if direction == "in" and net == "frn":            # FRN (GSM 6.10) klingt dumpf: Rumpeln weg, Mitten und Höhen vor
         eq = ToneEQ(a.get("frn_hpf_hz", 120), a.get("frn_presence_db", 3), 2200, a.get("frn_treble_db", 2), 3000)
     elif direction == "in" and net == "radio":        # Funk: CTCSS/DCS-Reste und Brummen unter 300 Hz raus, bevor es nach FRN geht
-        eq = ToneEQ(a.get("radio_hpf_hz", 300)) if a.get("radio_hpf_hz", 300) else None
+        eq = ToneEQ(a.get("radio_hpf_hz", 300), hpf_order=4) if a.get("radio_hpf_hz", 300) else None
+    elif direction == "out" and net == "radio":       # zum Sender (SA818-Mikrofon): Brummen/Gleichanteil unter 300 Hz raus (1.10.0)
+        eq = ToneEQ(a.get("radio_out_hpf_hz", 300), hpf_order=4) if a.get("radio_out_hpf_hz", 300) else None
     elif direction == "in" and a.get("in_hpf_hz"):
         eq = ToneEQ(a.get("in_hpf_hz", 0))
     agc = None

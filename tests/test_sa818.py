@@ -214,7 +214,8 @@ def test_sa868s_filter_polarity():
     assert S.filter_command(cfg(emphasis=True, highpass=True, lowpass=True), caps) == "AT+SETFILTER=0,0,0"
     assert S.filter_command(cfg(emphasis=False, highpass=False, lowpass=False), caps) == "AT+SETFILTER=1,1,1"
     assert S.filter_command(cfg(emphasis=True, highpass=False, lowpass=True), caps) == "AT+SETFILTER=0,1,0"
-    assert S.filter_command(cfg(emphasis=True, highpass=True, lowpass=True)) == "AT+SETFILTER=0,1,1"     # SA818 unverändert
+    assert S.filter_command(cfg(emphasis=True, highpass=True, lowpass=True)) == "AT+SETFILTER=0,0,0"     # SA818: 0 = an (1.10.0)
+    assert S.filter_command(cfg(emphasis=True, highpass=False, lowpass=True)) == "AT+SETFILTER=0,1,0"
 
 
 def test_sa868s_program_and_verify():

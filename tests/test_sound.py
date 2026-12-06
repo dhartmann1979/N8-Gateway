@@ -628,3 +628,40 @@ def test_alsa_audio_48k_liefert_8k_rahmen(tmp_path, monkeypatch):
     assert len(frames) >= 10 and all(len(f) == 320 for f in frames)      # 192000 B = 0,5 s → 25 Rahmen à 20 ms / 8 kHz
     assert "-r 48000" in (bin_ / "rec.args").read_text() and "-c 2" in (bin_ / "rec.args").read_text()
     assert "-r 48000" in (bin_ / "play.args").read_text()
+
+
+def test_brummschutz_mithoeren_immer_aus(monkeypatch):
+    """1.10.0: Gespeichertes Mischpult mit Mic1/Line In als Wiedergabe (Mithören) → beim Öffnen wieder aus, sonst gehen
+    Masse-Brummen und Empfang verstärkt auf LINEOUT und damit an den Mikrofon-Eingang des SA818."""
+    mixer.sim_reset()
+    monkeypatch.setattr(mixer, "open_mixer", lambda card, simulate=False: mixer.SimMixer(card))
+
+    class Router:
+        def event(self, lvl, txt):
+            pass
+    p = RadioPort.__new__(RadioPort)
+    p.section = {"simulate": False, "audio_in": "plughw:CARD=Codec,DEV=0", "audio_out": "plughw:CARD=Codec,DEV=0",
+                 "mixer_saved": {"Codec": {"Mic1,0": {"pswitch": True, "pvol": 60, "cswitch": True},
+                                           "Line In,0": {"pswitch": True}}}}
+    p.router = Router()
+    done = p.apply_mixer()
+    c = {x["id"]: x for x in mixer.SimMixer("Codec").controls()}
+    assert c["Mic1,0"]["pswitch"] is False and c["Mic1,0"]["pvol"]["value"] == c["Mic1,0"]["pvol"]["min"]
+    assert c["Mic1,0"]["cswitch"] is True                       # Aufnahme bleibt
+    assert any("Brummschutz" in d for d in done)
+    assert mixer.hum_guard(mixer.SimMixer("Codec"), "h3codec") == []     # steht schon richtig → nichts
+    # abschaltbar
+    mixer.sim_reset()
+    p.section["mixer_hum_guard"] = False
+    p.apply_mixer()
+    assert {x["id"]: x for x in mixer.SimMixer("Codec").controls()}["Mic1,0"]["pswitch"] is True
+
+
+def test_brummschutz_cm108():
+    mixer.sim_reset()
+    m = mixer.SimMixer("Device", "cm108")
+    m.set("Mic,0", {"pswitch": True, "pvol": 50})
+    m.set("Auto Gain Control,0", {"pswitch": True})
+    done = mixer.hum_guard(m, "cm108")
+    c = {x["id"]: x for x in m.controls()}
+    assert c["Mic,0"]["pswitch"] is False and c["Auto Gain Control,0"]["pswitch"] is False and len(done) == 2

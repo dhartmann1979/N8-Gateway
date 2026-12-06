@@ -38,6 +38,7 @@ Logzeilen; gespeichert in `/tmp/n8gateway-diagnose.txt`, ohne Passwörter.
 
 | Symptom | Ursache / Lösung |
 |---|---|
+| **Brummen beim Senden** (FRN → Funk) oder auf FRN, wenn man ins Handfunkgerät spricht | Seit 1.10.0 von selbst behoben (**Brummschutz**): Mithör-Wege aus (Codec: *Mic1*, *Mic2*, *Line In* als Wiedergabe; CM108: *Mic* als Wiedergabe und *AGC*), nur eine AGC je Durchgang, Brumm-Filter 300 Hz zum Sender, SA818-Hochpass wirklich an. Bleibt es: 🔊 Audio → *Mic1 Boost* senken (0 dB statt +24 dB) und *ADC Gain* höher; Netzteil mit sauberer Masse, Funkmodul nicht über die USB-Masse eines Laptops versorgen. Prüfen: `amixer -c Codec scontents` – bei *Mic1* muss `Playback … [off]` stehen |
 | Funkgerät hört seinen eigenen Empfang / Pfeifen | Mithör-Weg an: CM108 „Mic“ als Wiedergabe, Codec „Mic1“ als Wiedergabe – die Seite warnt; **⭐ Empfohlene Einstellung** schaltet ihn aus |
 | „Vom Funkgerät“ bleibt bei –, kein Ton nach FRN | Aufnahme-Karte falsch, „Mic“/„Mic1“ *nimmt auf* aus, Squelch geschlossen – **🎧 Aufnahme-Test** zeigt, was ankommt |
 | Ton nach FRN verzerrt, Zähler *Übersteuert* steigt | **🎯 Einpegeln** → Vorschlag übernehmen; beim SA818 zusätzlich die Modul-Lautstärke (📡 SA818) senken |

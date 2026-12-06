@@ -2,6 +2,75 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.10.0] – 2026-12-06
+
+### 🔇 Brummen beim Senden beseitigt (Brummschutz)
+
+**Problem**
+- Beim Senden über das Mikrofon war ein **Brummen** zu hören – mit derselben Hardware unter PiCQ nicht. Im Gateway kamen
+  mehrere Ursachen zusammen, die PiCQ nicht hat:
+  1. **Zwei AGCs hintereinander:** Jeder Durchgang wurde am Eingang (z. B. FRN) *und* am Ausgang (Funk) geregelt. Leises
+     Brummen und Rauschen in den Sprechpausen lag über der Torschwelle (−50 dBFS) und wurde **zweimal um bis zu 15 dB**
+     angehoben – aus kaum hörbar wurde deutlich hörbar. PiCQ regelt nicht.
+  2. **Kein Filter vor dem Sender:** Zum Funkmodul ging der Ton ohne Hochpass. Brummen (50/100/150 Hz) und Gleichanteil
+     aus dem FRN-Ton bzw. der Klangaufbereitung landeten am Mikrofon-Eingang des SA818.
+  3. **Mithör-Wege im Mischpult:** Beim Orange-Pi-Codec können *Mic1*, *Mic2* und *Line In* direkt auf LINEOUT – also an den
+     Mikrofon-Eingang des SA818 – gehen, mit *Mic1 Boost* bis +42 dB verstärkt. Ein gespeichertes Mischpult mit einem
+     dieser Wege an legte das Masse-Brummen und den NF-Ausgang des Moduls auf den Sender. Bei der CM108 entsprechend
+     *Mic* als Wiedergabe und die AGC der Karte.
+  4. **SA818-Filterbits verkehrt:** Beim SA818 (nicht SA868S) schickte das Gateway `AT+SETFILTER=0,1,1` und meinte damit
+     „Hochpass und Tiefpass an“ – laut Datenblatt und dem Werkzeug *sa818* (W6IPA) heißt **1 aber „aus“**. Der
+     NF-Hochpass des Moduls war also abgeschaltet: CTCSS und Brummen unter 300 Hz liefen ungefiltert durch.
+
+**Behoben – alles ab Werk eingestellt, ohne dass man etwas tun muss**
+- **Nur eine AGC je Durchgang:** Regelt das Ziel selbst (*AGC Ausgang*), läuft der Eingang nur noch durch Filter und
+  Limiter. Die Torschwelle steht jetzt auf **−42 dBFS** (bisher −50): Pausen, Brummen und Rauschen werden nicht mehr
+  hochgezogen. Wer den alten Wert nie geändert hat, bekommt den neuen beim Update automatisch.
+- **Neu: Brumm-Filter vor dem Sender** – Hochpass **300 Hz mit 24 dB/Oktave** (Butterworth 4. Ordnung) vor dem
+  Mikrofon-Eingang des Funkmoduls: 100 Hz sind rund 38 dB leiser, 50 Hz über 60 dB, Sprache ab 300 Hz bleibt.
+  Einstellbar unter ⚙️ Admin → 🎚️ Klang & AGC → *Senden: Brumm-Filter (Hz)*, 0 = aus.
+- **Hochpass vom Funkgerät nach FRN** ebenfalls mit 24 dB/Oktave (bisher 12 dB/Oktave – 100 Hz nur 19 dB leiser).
+- **Brummschutz im Mischpult bei jedem Öffnen der Soundkarte**, auch über gespeicherte Regler: Codec *Mic1*, *Mic2*,
+  *Line In* als Wiedergabe aus und auf 0, *Mixer*/*Mixer Reversed* nehmen nicht auf, *DAC Reversed* aus; CM108/USB *Mic*
+  als Wiedergabe aus und auf 0, *Auto Gain Control* aus. Die Aufnahme (*Mic1* bzw. *Mic* nimmt auf) bleibt. Was umgestellt
+  wurde, steht im Ereignisprotokoll („… Mithören aus (Brummschutz)“). Abschaltbar mit `radio.mixer_hum_guard = false`.
+  Die 🔊 Audio-Seite warnt zusätzlich, wenn *Mic2* oder *Line In* als Wiedergabe an sind.
+- **SA818-Filter:** `AT+SETFILTER` jetzt beim SA818 wie beim SA868S – jede Stufe **0 = an**, 1 = aus. Standard ist damit
+  wirklich `AT+SETFILTER=0,0,0` (Pre-/De-Emphasis, Hochpass, Tiefpass an). Wird bei jedem Start ins Modul geschrieben.
+
+**Was man von Hand noch tun kann, wenn es weiter brummt**
+- 🔊 Audio → *Mic1 Boost* senken (0 dB statt +24 dB) und dafür *ADC Gain* anheben – der Boost verstärkt Masse-Brummen
+  am MIC1-Eingang mit.
+- Netzteil mit sauberer Masse; Gateway und Funkmodul nicht über die USB-Masse eines Laptops versorgen.
+- Prüfen: `amixer -c Codec scontents` – bei *Mic1* muss `Playback … [off]` stehen.
+
+### 🤖 Installer läuft autonom bis zum Webinterface
+
+**Wunsch (Daniel):** „Der Installer soll bis hin zur Weboberfläche autonom laufen.“
+
+**Neu**
+- `sudo ./install.sh` stellt **keine einzige Frage** mehr: Port 80 (belegt → 8080 …), Name „N8 Gateway“, Standard-Login
+  n8schicht / n8schicht (Änderung im Webinterface verpflichtend), UART/I2C/SPI/Ton an, DB-Crypt später im Webinterface,
+  Neustart übers Webinterface erlaubt, SvxLink/RemoteTrx werden abgeschaltet. Vorhandene Installation → Update, alle
+  Einstellungen bleiben.
+- **Netzwerk:** fehlt Internet, wartet der Installer bis zu 3 Minuten (`N8G_NET_WAIT`) auf DHCP bzw. WLAN und läuft
+  dann weiter – statt auf eine Eingabe zu warten.
+- **apt/dpkg fragen nie nach:** `/etc/apt/apt.conf.d/90n8gateway-noninteractive` (vorhandene Konfigurationsdateien
+  bleiben), dazu `DEBIAN_FRONTEND=noninteractive`, `NEEDRESTART_MODE=a`. `uninstall.sh` entfernt die Datei wieder.
+- **Ende:** prüft, dass das Webinterface wirklich antwortet (bis 240 s), zeigt die Adresse und startet – falls
+  Schnittstellen, Ton oder WLAN-Treiber neu eingerichtet wurden – **nach 15 s selbst neu** (Strg+C bricht ab,
+  `N8G_NO_REBOOT=1` schaltet das ab). Antwortet das Webinterface nicht: Status und Log, Rückgabe 4.
+- Der alte geführte Weg mit Rückfragen bleibt: `sudo ./install.sh --fragen` (oder `N8G_AUTO=0`). Die Ersteinrichtung der
+  Images (`--auto`) bleibt unverändert und fordert den Neustart nur an.
+- Nebenbei: Die Berechtigungsprüfung meldete nach der Installation `venv/…/certifi/cacert.pem` als beschreibbar und
+  konnte es nicht korrigieren – Zertifikatslisten in der venv verlieren jetzt das Schreibrecht für Gruppe/andere.
+
+**Geprüft**
+- Kompletter Lauf in einem frischen Ubuntu-24.04-Container mit systemd **und angeschlossenem Terminal** (`script`): keine
+  Rückfrage, Webinterface antwortet, Rückgabe 0; danach zweiter Lauf als Update (ebenfalls ohne Frage).
+- Neue Tests: Brummschutz Codec/CM108, Brumm-Filter (100 Hz > 30 dB leiser, 1 kHz < 1 dB), keine doppelte AGC,
+  SA818-Filterbefehl, autonomer Modus, Warten aufs Netzwerk.
+
 ## [1.9.1] – 2026-12-05
 
 ### 🌐 Englische Kopfleiste: „Links“ statt „Left“

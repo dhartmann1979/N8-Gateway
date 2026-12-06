@@ -74,6 +74,7 @@ DEFAULTS: dict = {
         "enabled": True,
         "simulate": False,           # Vorführung/Tests: ohne Soundkarte und Interface
         "audio_in": "default", "audio_out": "default", "audio_buffer_ms": 80, "audio_rate": "auto",
+        "mixer_hum_guard": True,     # Brummschutz: Mithör-Wege und Karten-AGC bei jedem Start aus (1.10.0)
         "set_mixer": True, "mixer_capture_pct": 50, "mixer_playback_pct": 70,
         "mixer_saved": {},           # 🔊 Audio-Seite: {karte: {"Regler,0": {pvol, cvol, pswitch, cswitch, enum}}} – beim Start gesetzt
         "level_target_dbfs": -20.0,  # Einpegeln: Ziel für die Sprache vom Funkgerät (RMS)
@@ -152,10 +153,11 @@ DEFAULTS: dict = {
         "agc_out_frn": True, "agc_out_radio": True,
         "in_target_dbfs": -20.0, "out_target_dbfs": -18.0,
         "agc_max_gain_db": 15.0, "agc_max_cut_db": 20.0,
-        "agc_attack_ms": 10.0, "agc_release_ms": 300.0, "agc_gate_dbfs": -50.0,
+        "agc_attack_ms": 10.0, "agc_release_ms": 300.0, "agc_gate_dbfs": -42.0,   # 1.10.0: −50 hob Brummen in Pausen an
         "limiter_dbfs": -1.0,
         "frn_hpf_hz": 120.0, "frn_presence_db": 3.0, "frn_treble_db": 2.0,
         "radio_hpf_hz": 300.0,       # CTCSS-Reste und Brummen vom Funkgerät, bevor es nach FRN geht
+        "radio_out_hpf_hz": 300.0,   # zum Sender: Brummen/Gleichanteil unter 300 Hz raus, 24 dB/Oktave (1.10.0)
     },
 }
 
@@ -211,6 +213,7 @@ class Database:
         """)
         self.conn.commit()
         self._migrate_access()
+        self._migrate_hum()
         self._hash_old_sessions()
         if not self.has_users():
             # Standard-Login beim ersten Start – im Adminportal ändern!
@@ -260,6 +263,17 @@ class Database:
             for col, sql in (("ip", "TEXT DEFAULT ''"), ("user_agent", "TEXT DEFAULT ''"), ("created", "REAL"), ("last_seen", "REAL")):
                 if col not in have("sessions"):
                     self.conn.execute(f"ALTER TABLE sessions ADD COLUMN {col} {sql}")
+            self.conn.commit()
+
+    def _migrate_hum(self) -> None:
+        """1.10.0 Brummschutz: die alte AGC-Torschwelle −50 dBFS hob Brummen und Rauschen in den Sprechpausen an. Wer sie
+        nie selbst geändert hat (gespeichert ist noch −50), bekommt einmalig die neue Vorgabe −42 dBFS."""
+        with self.lock:
+            if self.conn.execute("SELECT 1 FROM meta WHERE key='hum_guard_1_10'").fetchone():
+                return
+            self.conn.execute("UPDATE settings SET value='-42.0' WHERE section='audio' AND key='agc_gate_dbfs' "
+                              "AND CAST(value AS REAL) = -50")
+            self.conn.execute("INSERT OR REPLACE INTO meta VALUES ('hum_guard_1_10', '1')")
             self.conn.commit()
 
     def has_users(self) -> bool:

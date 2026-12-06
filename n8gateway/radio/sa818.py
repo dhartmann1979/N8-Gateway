@@ -4,7 +4,7 @@ Befehle (Datenblatt NiceRF SA818, wie im Python-Werkzeug „sa818“ von W6IPA, 
 
     AT+DMOCONNECT                                → +DMOCONNECT:0             Verbindung prüfen
     AT+DMOSETGROUP=BW,TXF,RXF,TXT,SQ,RXT         → +DMOSETGROUP:0            Kanal (BW 0 = 12,5 kHz, 1 = 25 kHz)
-    AT+SETFILTER=PRE,HPF,LPF                     → +DMOSETFILTER:0           Filter
+    AT+SETFILTER=PRE,HPF,LPF                     → +DMOSETFILTER:0           Filter (jede Stufe 0 = an, 1 = aus)
     AT+DMOSETVOLUME=1…8                          → +DMOSETVOLUME:0           Lautstärke am Audio-Ausgang
     AT+SETTAIL=0|1                               → +DMOSETTAIL:0             CTCSS-Schwanzton unterdrücken
     AT+RSSI?                                     → RSSI=nnn                  Empfangsfeldstärke
@@ -276,11 +276,11 @@ def group_command(c: dict, caps: dict | None = None) -> str:
 
 
 def filter_command(c: dict, caps: dict | None = None) -> str:
-    caps = caps_of(c, caps)
-    if caps.get("filter_zero_on"):            # SA868S-Datenblatt: jede Stufe 0 = an, 1 = aus
-        return "AT+SETFILTER=" + ",".join(str(int(not c.get(k, True))) for k in ("emphasis", "highpass", "lowpass"))
-    # wie das Werkzeug „sa818“: Pre-/De-Emphasis 0 = an, Hoch-/Tiefpass 1 = an
-    return f"AT+SETFILTER={int(not c.get('emphasis', True))},{int(bool(c.get('highpass', True)))},{int(bool(c.get('lowpass', True)))}"
+    """Filter-Befehl. SA818 wie SA868S: jede Stufe 0 = an, 1 = aus (Datenblatt NiceRF; Werkzeug „sa818“ von W6IPA:
+    ``_rx = {0: 'enabled', 1: 'disabled'}``). Bis 1.9.1 schickte das Gateway beim SA818 Hoch-/Tiefpass verkehrt herum
+    (1 = an) – der Hochpass war damit AUS: CTCSS und Brummen unter 300 Hz liefen ungefiltert durch (1.10.0)."""
+    caps_of(c, caps)
+    return "AT+SETFILTER=" + ",".join(str(int(not c.get(k, True))) for k in ("emphasis", "highpass", "lowpass"))
 
 
 def describe_first(c: dict, caps: dict) -> str:

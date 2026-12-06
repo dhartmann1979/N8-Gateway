@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  N8 Gateway – geführter Installer
+#  N8 Gateway – Installer (läuft ohne Rückfragen bis zum erreichbaren Webinterface)
 #  FRN-Gateway mit SA818 / CM108 / Serial-Interface im Die-N8schicht-Design
 #  DietPi (empfohlen), Raspberry Pi OS, Armbian, Debian 12/13 –
 #  Orange Pi Zero / Zero 3, Raspberry Pi mit 40-Pin-Header (armhf / arm64 / amd64)
@@ -8,16 +8,19 @@
 #  Ablauf: in der Shell nur das Nötigste (Netzwerk, Pakete, Schnittstellen, Dienst,
 #  Superadmin, optional DB-Crypt) – alles Weitere im Webinterface (Einrichtungsassistent).
 #
-#    sudo ./install.sh                  geführte Installation / Update
+#    sudo ./install.sh                  Installation / Update – autonom, ohne Rückfragen (seit 1.10.0)
+#    sudo ./install.sh --fragen         geführt mit Rückfragen in der Shell (Port, Titel, Passwort, DB-Crypt, Backup …)
 #    sudo ./install.sh --check-perms    Berechtigungen prüfen (ändert nichts)
 #    sudo ./install.sh --fix-perms      Berechtigungen prüfen und korrigieren
 #    sudo ./install.sh --hw             UART, I2C und SPI (erneut) einschalten
 #    sudo ./install.sh --wlan           WLAN-Treiber XR819 (Orange Pi Zero) bauen/aktualisieren + Wächter
 #    sudo ./install.sh --diagnose       Fehlerbericht für den Entwickler
-#    sudo ./install.sh --auto           unbeaufsichtigt mit Vorgaben (erster Start eines Images vom N8 Image-Builder)
+#    sudo ./install.sh --auto           wie ohne Schalter, aber Neustart nur anfordern (erster Start eines Images vom N8 Image-Builder)
 #
-#  Unbeaufsichtigt (--auto bzw. N8G_AUTO=1): keine Rückfragen, alle Vorgaben. Optional:
-#    N8G_TITLE="Name"  N8G_PORT=80  N8G_PRESET=voltnode   (siehe image/README.md)
+#  Autonom (Standard): keine Rückfragen, alle Vorgaben, wartet auf das Netzwerk, prüft am Ende, dass das Webinterface
+#  antwortet, und startet – falls UART/I2C/SPI/Ton/WLAN-Treiber neu eingerichtet wurden – nach 15 s selbst neu.
+#  Optional:  N8G_TITLE="Name"  N8G_PORT=80  N8G_PRESET=voltnode  N8G_NO_REBOOT=1  N8G_NET_WAIT=180 (Sekunden)
+#  Rückfragen wie früher:  --fragen  bzw.  N8G_AUTO=0
 # =============================================================================
 set -euo pipefail
 
@@ -26,8 +29,12 @@ DATA_DIR="$APP_DIR/data"
 DB="$DATA_DIR/gateway.db"
 SVC_USER="n8gateway"
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-AUTO="${N8G_AUTO:-0}"
-if [[ "${1:-}" == "--auto" ]]; then AUTO=1; shift; fi
+AUTO="${N8G_AUTO:-1}"          # 1.10.0: Standard ist autonom – Daniel: „Der Installer soll bis hin zur Weboberfläche autonom laufen“
+FIRSTBOOT=0                     # --auto: Ersteinrichtung eines Images – dort startet Automation_Custom_Script.sh neu
+case "${1:-}" in
+  --auto) AUTO=1; FIRSTBOOT=1; shift ;;
+  --fragen|--interaktiv|--interactive) AUTO=0; shift ;;
+esac
 UDEV_RULES=/etc/udev/rules.d/99-n8gateway.rules
 STEPS=8
 # Der Datenordner gehört dem Dienstbenutzer. Dort schreibt und ändert root nichts selbst: ein vom Dienst angelegter
@@ -110,6 +117,8 @@ fix_perms() {
   find "$APP_DIR" -path "$DATA_DIR" -prune -o -type d -exec chmod 755 {} +
   find "$APP_DIR" -path "$DATA_DIR" -prune -o -path "$APP_DIR/venv/bin" -prune -o -type f \
        ! -name '*.key' ! -name '*.pem' ! -name '*.p12' -exec chmod 644 {} +
+  # Zertifikatslisten in der venv (z. B. pip/_vendor/certifi/cacert.pem) sind keine Schlüssel – nur Schreibrecht weg (1.10.0)
+  [[ -d "$APP_DIR/venv" ]] && find "$APP_DIR/venv" -type f -name '*.pem' -perm /022 -exec chmod go-w {} + 2>/dev/null || true
   [[ -d "$APP_DIR/venv/bin" ]] && chmod -R go-w "$APP_DIR/venv/bin" && find "$APP_DIR/venv/bin" -type f -exec chmod 755 {} + 2>/dev/null || true
   for f in install.sh update.sh uninstall.sh n8g-certs.sh n8g-wifi.sh; do [[ -f "$APP_DIR/$f" ]] && chmod 755 "$APP_DIR/$f"; done
   [[ -f "$APP_DIR/scripts/n8-admin.sh" ]] && chmod 755 "$APP_DIR/scripts/n8-admin.sh"
@@ -417,7 +426,19 @@ setup_network() {
     fi
     # ohne Terminal bzw. unbeaufsichtigt (Update, erster Start eines Images – dort hängt zwar tty1 dran, aber niemand
     # sitzt davor) nicht fragen, sonst wartet die Ersteinrichtung ewig auf eine Eingabe
-    if (( AUTO )) || ! { : </dev/tty; } 2>/dev/null; then warn "kein Internet erkannt und niemand für Rückfragen da – weiter"; return 0; fi
+    if (( AUTO )); then
+      # autonom: warten, bis DHCP/WLAN steht (Kabel gerade eingesteckt, WLAN verbindet noch) – fragen kann niemand
+      local max="${N8G_NET_WAIT:-180}" t0=$SECONDS n=0
+      info "noch kein Internet – warte bis zu ${max} s auf das Netzwerk …"
+      # Zeit über $SECONDS: jede Prüfung kann selbst bis zu 6 s (curl) plus DNS-Zeitüberschreitung dauern
+      while (( SECONDS - t0 < max && n * 5 < max )); do
+        sleep 5; n=$((n + 1))
+        if inet_ok; then ok "Netzwerk steht – IP $(net_ip || true), Internet erreichbar (nach $((SECONDS - t0)) s)"; return 0; fi
+      done
+      warn "kein Internet nach ${max} s – weiter (Pakete müssen schon da sein; Netzwerk: dietpi-config bzw. später im Webinterface)"
+      return 0
+    fi
+    if ! { : </dev/tty; } 2>/dev/null; then warn "kein Internet erkannt und niemand für Rückfragen da – weiter"; return 0; fi
     if net_ok; then warn "IP $(net_ip) vorhanden, aber kein Internet (DNS/Gateway prüfen)"
     else warn "Kein Netzwerk – noch keine IP-Adresse bzw. kein Standard-Gateway"; fi
     echo "     ${M}1)${R} Netzwerk jetzt einrichten (LAN/WLAN)$(command -v dietpi-config >/dev/null && echo ' – dietpi-config' || { command -v nmtui >/dev/null && echo ' – nmtui'; })"
@@ -789,7 +810,10 @@ else setup_network; fi
 
 # ---------------------------------------------------------------- 2 Pakete
 step 2 "Systempakete installieren"
-export DEBIAN_FRONTEND=noninteractive
+export DEBIAN_FRONTEND=noninteractive APT_LISTCHANGES_FRONTEND=none NEEDRESTART_MODE=a
+# autonom: dpkg fragt bei geänderten Konfigurationsdateien nie nach (vorhandene behalten), apt-get wartet nie auf Enter
+mkdir -p /etc/apt/apt.conf.d
+printf 'Dpkg::Options { "--force-confdef"; "--force-confold"; };\n' > /etc/apt/apt.conf.d/90n8gateway-noninteractive
 apt-get update -qq || warn "apt-get update fehlgeschlagen (kein Internet?)"
 # build-essential, meson, ninja-build, python3-dev: DietPi installiert keine „Empfohlenen“ Pakete – ohne Compiler scheitert pip an spidev (gibt es nur als
 # Quelltext) und das Webinterface kommt nie online.
@@ -1019,7 +1043,7 @@ else
   # Beim Update meldet der Installer das an update.sh – das stellt dann die vorige Version wieder her
   [[ "${N8G_UPDATE:-0}" == "1" ]] && exit 3
   # Unbeaufsichtigt: Rückgabe 4 – die Ersteinrichtung meldet das und versucht es beim nächsten Start erneut
-  if (( AUTO )); then (( REBOOT_NEEDED )) && { mkdir -p /var/lib/n8gateway; touch /var/lib/n8gateway/reboot.request; }; exit 4; fi
+  if (( AUTO )); then (( REBOOT_NEEDED && FIRSTBOOT )) && { mkdir -p /var/lib/n8gateway; touch /var/lib/n8gateway/reboot.request; }; exit 4; fi
 fi
 IP=$(net_ip)
 URL="http://${IP:-<ip>}$([[ "$PORT" == 80 ]] || echo ":$PORT")/"
@@ -1044,8 +1068,12 @@ echo "    Doku:        https://github.com/dhartmann1979/N8-Gateway"
 if (( REBOOT_NEEDED )); then
   echo
   warn "UART/I2C/SPI, der analoge Ton bzw. der WLAN-Treiber wurden eingerichtet – damit das wirkt, ist ein ${B}Neustart${R} nötig."
-  if (( AUTO )); then
+  if (( FIRSTBOOT )); then
     mkdir -p /var/lib/n8gateway; touch /var/lib/n8gateway/reboot.request   # Ersteinrichtung startet selbst neu, wenn DietPi fertig ist
-  elif [[ "${N8G_UPDATE:-0}" != "1" ]] && ask_yn "Jetzt neu starten?" j; then reboot; fi
+  elif (( AUTO )) && [[ "${N8G_UPDATE:-0}" != "1" && "${N8G_NO_REBOOT:-0}" != "1" ]]; then
+    # autonom: Webinterface antwortet schon – nach dem Neustart kommt es mit UART/I2C/SPI und Ton von selbst wieder
+    echo "    ${B}Neustart in 15 s${R} ${D}(Strg+C bricht ab – dann später: sudo reboot)${R}"
+    sleep 15 && reboot
+  elif (( ! AUTO )) && [[ "${N8G_UPDATE:-0}" != "1" ]] && ask_yn "Jetzt neu starten?" j; then reboot; fi
 fi
 echo

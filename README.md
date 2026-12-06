@@ -89,8 +89,9 @@ cd N8-Gateway
 sudo ./install.sh
 ```
 
-3. Der Installer prüft zuerst das **Netzwerk** (und bietet sonst `dietpi-config` an), installiert die Pakete, schaltet
-   **UART, I2C und SPI** ein und richtet den Dienst ein. Am Ende steht die Adresse da: `http://<IP>/`
+3. Der Installer läuft **autonom, ohne Rückfragen** bis zum erreichbaren Webinterface: er wartet aufs **Netzwerk**,
+   installiert die Pakete, schaltet **UART, I2C, SPI** und den Ton ein, richtet den Dienst ein, prüft das Webinterface
+   und startet bei Bedarf selbst neu. Am Ende steht die Adresse da: `http://<IP>/` (mit Rückfragen: `./install.sh --fragen`)
 4. Im Browser mit **n8schicht / n8schicht** anmelden, eigenes Passwort setzen – dann führt der **Einrichtungsassistent**
    durch alles Weitere.
 

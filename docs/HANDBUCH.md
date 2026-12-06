@@ -546,9 +546,13 @@ angemeldete Besucher).
 Klangaufbereitung – **wirkt sofort, ohne Neustart**:
 
 ```
-FRN ─▶ Tiefen-Filter · Mitten · Höhen ─▶ AGC ─▶ Limiter ─▶ Funkgerät
+FRN ─▶ Tiefen-Filter · Mitten · Höhen ─▶ Brumm-Filter 300 Hz ─▶ AGC ─▶ Limiter ─▶ Funkgerät (Mikrofon-Eingang)
 Funk ─▶ Hochpass 300 Hz (CTCSS-Reste, Brummen) ─▶ AGC ─▶ Limiter ─▶ FRN (GSM)
 ```
+
+Seit 1.10.0 regelt **nur eine AGC je Durchgang** (die des Ziels). Vorher regelten Eingang und Ausgang hintereinander –
+leises Brummen in den Sprechpausen wurde so zweimal um bis zu 15 dB angehoben und war beim Senden deutlich zu hören.
+Beide Hochpässe arbeiten mit 24 dB/Oktave: 100 Hz (Netzbrummen) ist rund 38 dB leiser, Sprache ab 300 Hz bleibt.
 
 | Einstellung | Standard | Wirkung |
 |---|---|---|
@@ -556,10 +560,18 @@ Funk ─▶ Hochpass 300 Hz (CTCSS-Reste, Brummen) ─▶ AGC ─▶ Limiter ─
 | Zielpegel Eingang / Ausgang | −20 / −18 dBFS | |
 | Höchste Verstärkung / Absenkung | 15 / 20 dB | Grenzen der Regelung |
 | Angriff / Rückstellung | 10 / 300 ms | |
-| Torschwelle | −50 dBFS | darunter wird Rauschen nicht hochgezogen |
+| Torschwelle | −42 dBFS | darunter werden Brummen und Rauschen nicht hochgezogen (bis 1.9.1: −50; wer den alten Wert nie geändert hat, bekommt den neuen beim Update) |
 | Limiter-Decke | −1 dBFS | nichts übersteuert |
 | FRN: Tiefen-Filter, Mitten, Höhen | 120 Hz, +3 dB, +2 dB | GSM klingt dumpf |
-| Funk: Hochpass | 300 Hz | CTCSS und Brummen raus, bevor es nach FRN geht |
+| Funk: Hochpass | 300 Hz | CTCSS und Brummen raus, bevor es nach FRN geht (24 dB/Oktave) |
+| Senden: Brumm-Filter | 300 Hz | Hochpass vor dem Mikrofon-Eingang des SA818 bzw. Funkgeräts: Brummen und Gleichanteil raus (24 dB/Oktave), 0 = aus |
+
+![Brumm-Filter und Torschwelle](screenshots/admin-klang-brummfilter.png)
+
+**Brummschutz im Mischpult (🔊 Audio):** Bei jedem Öffnen der Soundkarte schaltet das Gateway die Mithör-Wege aus –
+Codec *Mic1*, *Mic2*, *Line In* als Wiedergabe (sonst gehen sie mit *Mic1 Boost* verstärkt auf LINEOUT und damit an den
+Mikrofon-Eingang des SA818), CM108 *Mic* als Wiedergabe und ihre *AGC*. Das gilt auch, wenn im Mischpult etwas anderes
+gespeichert ist; im Ereignisprotokoll steht dann „… Mithören aus (Brummschutz)“.
 
 ## 🌐 FRN
 Server, Backup-Server, Konto, Rufzeichen/Name (erscheint im FRN-Raum als „Rufzeichen, Name“), Raum. Client-Typ und Band/Kanal ergeben sich aus der Betriebsart (Gateway: Typ 1 mit Frequenz und Ton aus SA818 bzw. Funkgerät). *Ende-Erkennung RX* ist die Zeit ohne Sprachpaket, nach der ein Durchgang als beendet gilt. 

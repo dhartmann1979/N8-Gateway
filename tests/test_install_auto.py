@@ -38,8 +38,7 @@ ask_choice CH "Auswahl" 2 a b c; echo "CH=$CH"
 
 
 def test_auto_schalter_und_umgebung():
-    assert re.search(r'^AUTO="\$\{N8G_AUTO:-0\}"', INST, re.M)
-    assert 'if [[ "${1:-}" == "--auto" ]]; then AUTO=1; shift; fi' in INST
+    assert re.search(r'^AUTO="\$\{N8G_AUTO:-1\}"', INST, re.M)
     # Titel, Port und Vorgabe kommen aus der Umgebung des Ersteinrichtungs-Skripts
     for v in ("N8G_TITLE", "N8G_PORT", "N8G_PRESET"):
         assert v in INST
@@ -191,3 +190,35 @@ def test_codec_im_image_katalog():
     boards = {b["id"]: b for b in json.loads((ROOT / "image" / "boards.json").read_text())["boards"]}
     for bid in ("opi-zero", "nanopi-neo"):
         assert "analog-codec" in boards[bid]["env"]["overlays"], bid
+
+
+def test_autonom_ist_standard():
+    """1.10.0: install.sh läuft ohne Schalter autonom bis zum Webinterface; Rückfragen nur mit --fragen / N8G_AUTO=0."""
+    assert re.search(r'^AUTO="\$\{N8G_AUTO:-1\}"', INST, re.M)
+    assert "--fragen|--interaktiv|--interactive) AUTO=0" in INST
+    assert "--auto) AUTO=1; FIRSTBOOT=1" in INST
+    # dpkg/apt fragen nie nach
+    assert "--force-confold" in INST and "DEBIAN_FRONTEND=noninteractive" in INST
+    # Neustart: Image-Ersteinrichtung fordert nur an, sonst selbst nach 15 s (abschaltbar), nie beim Update
+    assert "N8G_NO_REBOOT" in INST and 'sleep 15 && reboot' in INST
+    assert "(( REBOOT_NEEDED && FIRSTBOOT ))" in INST
+
+
+def test_autonom_wartet_auf_netz(tmp_path):
+    fs = "".join(func(n) for n in ["setup_network"])
+    out = bash(fs + """
+AUTO=1; N8G_NET_WAIT=10; k=0
+sleep(){ :; }
+inet_ok(){ k=$((k+1)); [[ $k -ge 2 ]]; }
+net_ip(){ echo 192.0.2.5; }
+setup_network; echo "k=$k"
+""", tmp_path)
+    assert "Netzwerk steht" in out and "k=2" in out
+    out = bash(fs + """
+AUTO=1; N8G_NET_WAIT=10
+sleep(){ :; }
+inet_ok(){ false; }
+net_ip(){ :; }
+setup_network; echo FERTIG
+""", tmp_path)
+    assert "kein Internet nach 10 s" in out and "FERTIG" in out

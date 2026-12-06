@@ -315,8 +315,11 @@ class Router:
         s = self.active
         cin = self._chain(port.key, "in") if s and s.source is port else None
         if cin:
+            # Regelt ein Ziel selbst (AGC „ins Netz“), regelt der Eingang nicht auch noch – sonst wird Brummen in den
+            # Sprechpausen zweimal angehoben (1.10.0)
+            twice = any(getattr(self._chain(t.key, "out"), "agc", None) for t in s.targets)
             try:
-                pcm = cin.process(pcm)
+                pcm = cin.process(pcm, agc=not twice)
             except Exception as e:  # noqa: BLE001 – Klangaufbereitung darf den Ton nie anhalten
                 log.exception("Audio-Eingang %s: %s", port.key, e)
         lvl = level_dbfs(pcm)

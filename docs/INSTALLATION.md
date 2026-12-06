@@ -2,8 +2,9 @@
 
 N8 Gateway wird in **zwei Teilen** eingerichtet:
 
-1. **In der Shell** – nur das, was ohne Netzwerk bzw. ohne Browser nicht geht: Netzwerk, Pakete, Schnittstellen
-   (UART, I2C, SPI), Dienstbenutzer, Python-Umgebung, Superadmin, optional Datenbank-Verschlüsselung, Dienst.
+1. **In der Shell** – läuft seit 1.10.0 **vollständig autonom, ohne eine einzige Rückfrage**, bis das Webinterface
+   antwortet: Netzwerk (wartet, bis es steht), Pakete, Schnittstellen (UART, I2C, SPI, Ton), Dienstbenutzer,
+   Python-Umgebung, Dienst, Prüfung des Webinterfaces – und, wenn nötig, ein Neustart nach 15 s.
 2. **Im Webinterface** – alles Weitere: Funkmodul, Band, Kanal, PTT/Squelch, FRN-Zugang, Display. Ein
    **Einrichtungsassistent** öffnet sich nach dem ersten Login von selbst.
 
@@ -43,9 +44,14 @@ cd N8-Gateway
 sudo ./install.sh
 ```
 
+Das ist alles – **keine Fragen**, einfach laufen lassen (Orange Pi Zero: 15–30 Minuten). Am Ende steht die Adresse da.
+Wer wie früher gefragt werden möchte (Port, Name, eigenes Passwort, DB-Crypt, Backup einspielen): `sudo ./install.sh --fragen`.
+
+![Installer läuft autonom bis zum Webinterface](screenshots/installer-autonom.png)
+
 | Schritt | Inhalt |
 |---|---|
-| 1 **Netzwerk** | prüft IP-Adresse, Standard-Gateway und Internet. Fehlt etwas, bietet der Installer **dietpi-config** (bzw. nmtui / raspi-config) an und prüft danach erneut – erst wenn das Netz steht, geht es weiter |
+| 1 **Netzwerk** | prüft IP-Adresse, Standard-Gateway und Internet. Fehlt es, **wartet** der Installer bis zu 3 Minuten (`N8G_NET_WAIT`), bis DHCP bzw. WLAN steht, und läuft dann weiter. Mit `--fragen` bietet er stattdessen **dietpi-config** (bzw. nmtui / raspi-config) an |
 | 2 **Pakete** | python3, venv, libgsm (FRN), sqlite3, espeak-ng (Ansage), alsa-utils (CM108), i2c-tools, gpiod, Schriften |
 | 3 **Schnittstellen** | erkennt die Platine und schaltet **UART (SA818), I2C (OLED) und SPI (LCD)** ein: Raspberry Pi über `config.txt` (`enable_uart`, `i2c_arm`, `spi`) und nimmt die serielle Konsole von der UART; Orange Pi über Overlays in `dietpiEnv.txt` / `armbianEnv.txt` (`uart1 i2c0 spi-spidev` und für den analogen Ton `analog-codec` samt `CONFIG_SOUNDCARD=h3-analogue` in `dietpi.txt` – wie *dietpi-config → Audio*, Zero 2/3: `uart5 i2c3-ph spidev1_1` – je nachdem, welche Overlays der Kernel hat; Tinker Board: `uart1 i2c1 spi2 spidev2`; NanoPi NEO/NEO2: `uart1 i2c0 spi-spidev analog-codec`; ROCK Pi S: `uart3` + eigenes Overlay für I2C1/SPI2). Die Originale bleiben als `*.n8g-orig` liegen |
 | 4 **Benutzer & Dateien** | Dienstbenutzer `n8gateway` in den Gruppen `dialout audio gpio i2c spi plugdev` (fehlende Gruppen werden angelegt), **udev-Regeln** für GPIO, I2C, SPI, CM108 und Serial (`/etc/udev/rules.d/99-n8gateway.rules`), Programm nach `/opt/n8gateway`. **Orange Pi Zero / Zero LTS:** baut den gepflegten **WLAN-Treiber XR819** (DKMS) und richtet den **WLAN-Wächter** ein – siehe [WLAN am Orange Pi Zero](#wlan-am-orange-pi-zero-xr819) |
@@ -55,8 +61,10 @@ sudo ./install.sh
 | 7 **DB-Crypt** | optional: Datenbank mit SQLCipher verschlüsseln. Der Installer erzeugt ein **Salt**, zeigt es einmal an und lässt es zur Kontrolle eingeben – **aufschreiben!** Geht auch später im Webinterface |
 | 8 **Dienst** | systemd-Dienst mit Watchdog, Update-Auslöser, sudo-Freigaben fürs Webinterface (mit `visudo` geprüft), Keep-Alive, Berechtigungsprüfung; fragt, ob z. B. SvxLink abgeschaltet werden soll, damit nicht zwei Programme dasselbe Funkgerät nutzen |
 
-Am Ende steht die Adresse da, z. B. **`http://192.168.1.50/`**. Wurden Schnittstellen eingeschaltet, fragt der
-Installer nach einem **Neustart** – danach sind `/dev/ttyS1`, `/dev/i2c-0` usw. da.
+Am Ende prüft der Installer, dass das Webinterface wirklich antwortet, und zeigt die Adresse, z. B.
+**`http://192.168.1.50/`**. Wurden Schnittstellen, Ton oder WLAN-Treiber eingerichtet, **startet er nach 15 s selbst neu**
+(Strg+C bricht ab, `N8G_NO_REBOOT=1` schaltet das ab) – danach sind `/dev/ttyS1`, `/dev/i2c-0` und die Soundkarte da.
+Antwortet das Webinterface nicht, zeigt er Dienststatus und Log und endet mit Rückgabe 4 (`sudo ./install.sh --diagnose`).
 
 Alle Einstellungen liegen danach in `/opt/n8gateway/data/gateway.db`.
 
@@ -76,7 +84,8 @@ Alles lässt sich später unter **⚙️ Admin** fein einstellen – siehe [Hand
 ## Installer-Optionen
 
 ```bash
-sudo /opt/n8gateway/install.sh                 # Update / neu einrichten (fragt)
+sudo /opt/n8gateway/install.sh                 # Update – autonom, alle Einstellungen bleiben
+sudo /opt/n8gateway/install.sh --fragen        # mit Rückfragen (Update oder neu einrichten, Port, Passwort, DB-Crypt …)
 sudo /opt/n8gateway/install.sh --hw            # UART, I2C, SPI (erneut) einschalten, Gruppen und udev
 sudo /opt/n8gateway/install.sh --wlan          # WLAN-Treiber XR819 (Orange Pi Zero) bauen/aktualisieren + Wächter
 sudo /opt/n8gateway/install.sh --check-perms   # Berechtigungen und sudo prüfen (ändert nichts)
@@ -148,14 +157,15 @@ Ab Werk liefert das Gateway das Webinterface selbst auf Port 80 aus. Für eine e
 zuerst unter **🌐 Netz, Ports & Domains → 🔌 Ports** den Web-Port z. B. auf **8080** stellen, dann unter
 **🔒 Domains & HTTPS** die Domain anlegen – nginx übernimmt dann Port 80/443.
 
-## Unbeaufsichtigt (`--auto`)
+## Autonom (Standard) und `--auto`
 
 ```bash
 sudo N8G_TITLE="Funkgateway" N8G_PORT=80 N8G_PRESET=voltnode ./install.sh --auto
 ```
 
-Alle Fragen werden mit der Vorgabe beantwortet (Ausgabe „→ … (automatisch)“), Passwörter bleiben leer (das Webinterface
-verlangt beim ersten Anmelden ein eigenes). Statt nach einem Neustart zu fragen, legt der Installer
-`/var/lib/n8gateway/reboot.request` an. So arbeitet die Ersteinrichtung der Images vom [N8 Gateway Image-Builder](IMAGE.md).
+Ohne Schalter läuft der Installer genauso: alle Fragen werden mit der Vorgabe beantwortet (Ausgabe „→ … (automatisch)“),
+Passwörter bleiben leer (das Webinterface verlangt beim ersten Anmelden ein eigenes), apt/dpkg fragen nie nach
+(`/etc/apt/apt.conf.d/90n8gateway-noninteractive`: vorhandene Konfigurationsdateien bleiben). Einziger Unterschied von
+`--auto`: statt selbst neu zu starten, legt der Installer `/var/lib/n8gateway/reboot.request` an. So arbeitet die Ersteinrichtung der Images vom [N8 Gateway Image-Builder](IMAGE.md).
 `N8G_PRESET=voltnode` setzt die Belegung des VoltNode-Aufsatzes (SA818 `/dev/ttyS1`, PTT Leitung 7, Squelch Leitung 10,
 Ton über den analogen Codec).

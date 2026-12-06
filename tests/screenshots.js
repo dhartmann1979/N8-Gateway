@@ -9,6 +9,7 @@
  *   node tests/screenshots.js security                   → nur Benutzer, Sitzungen, Protokoll, Keep-Alive, Berechtigungen (docs/SICHERHEIT.md)
  *   N8G_DEMO_SA868S=1 N8G_DEMO_SMETER=95 python3 tests/demo_server.py &   → Modul meldet „SA868S_V1.0“, S-Meter zeigt S7
  *   node tests/screenshots.js sa868s                     → SA818-Seite mit SA868S-Zusatzfunktionen (lizenzfrei, AFU, Kanäle abhören)
+ *   node tests/screenshots.js klang                      → nur 🎚️ Klang & AGC (Brumm-Filter, Torschwelle)
  *   node tests/screenshots.js wifi                       → nur die 📶 WLAN-Seite (Status, XR819, Suche, Verbinden, Rückfall, Englisch)
  *   node tests/screenshots.js display                    → nur die 🖥️ Display-Seiten (Hardware, Stil, Beispiele, Zeichen-LCD)
  *   (Beispielbilder aller Display-Vorlagen: python3 tools/display_examples.py)
@@ -56,6 +57,17 @@ async function shot(ctx, file, url, png) {   // Display-Vorschau direkt als Bild
   page.on('pageerror', e => console.log('Seitenfehler:', e.message));
   await page.goto(BASE); await sleep(2500);
 
+  if (MODE === 'klang') {                     // 🎚️ Klang & AGC – Brumm-Filter, Torschwelle (1.10.0)
+    await login(page);
+    await page.click('button[data-tab=admin]'); await sleep(1200);
+    await admin(page, 'audio', 'admin-klang.png');
+    const y = await page.evaluate(() => { const e = document.querySelector('[id$="radio_out_hpf_hz"]');
+      return e ? e.getBoundingClientRect().top + window.scrollY : null; });
+    if (y !== null) await page.screenshot({ path: path.join(OUT, 'admin-klang-brummfilter.png'), fullPage: true,
+      clip: { x: 0, y: Math.max(0, y - 380), width: 1440, height: 560 } });
+    else console.log('Feld radio_out_hpf_hz nicht gefunden');
+    await b.close(); return;
+  }
   if (MODE === 'wifi') {
     await login(page);
     await page.click('button[data-tab=admin]'); await sleep(1200);

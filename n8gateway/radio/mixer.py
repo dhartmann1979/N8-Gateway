@@ -407,6 +407,46 @@ def ensure_capture(mixer, kind: str) -> list[str]:  # noqa: ANN001
     return [f"{sw['name']} nimmt auf (keine Aufnahmequelle war an)"]
 
 
+# Brummschutz (1.10.0): Wege, die beim Senden Brummen bzw. den eigenen Empfang auf den Sender legen. Beim Codec des
+# Orange Pi gehen Mic1/Mic2/Line In sonst – mit „Mic1 Boost“ bis +42 dB verstärkt – direkt auf LINEOUT und damit an den
+# Mikrofon-Eingang des SA818: das Brummen der Masse und der NF-Ausgang des Moduls werden mitgesendet. Bei der CM108 ist
+# es „Mic“ als Wiedergabe (Mithören), dazu ihre AGC. Gilt bei JEDEM Öffnen der Karte, auch über gespeicherte Regler.
+HUM_GUARD: dict[str, list[tuple[str, dict]]] = {
+    "h3codec": [("Mic1,0", {"pswitch": False, "pvol": 0}), ("Mic2,0", {"pswitch": False, "pvol": 0, "cswitch": False}),
+                ("Line In,0", {"pswitch": False, "pvol": 0}), ("Mixer,0", {"cswitch": False}),
+                ("Mixer Reversed,0", {"cswitch": False}), ("DAC Reversed,0", {"pswitch": False})],
+    "cm108": [("Mic,0", {"pswitch": False, "pvol": 0}), ("Auto Gain Control,0", {"pswitch": False})],
+    "usb": [("Mic,0", {"pswitch": False, "pvol": 0}), ("Auto Gain Control,0", {"pswitch": False})],
+}
+
+
+def hum_guard(mixer, kind: str) -> list[str]:  # noqa: ANN001
+    """Brummschutz anwenden: nur Regler, die wirklich falsch stehen, werden umgestellt. Rückgabe: Meldungen."""
+    ctls = {c["id"]: c for c in mixer.controls()}
+    done = []
+    for cid, vals in HUM_GUARD.get(kind, []):
+        c = ctls.get(cid)
+        if c is None:
+            continue
+        need = {}
+        for k, v in vals.items():
+            if k in ("pswitch", "cswitch") and c.get(k) is not None and bool(c[k]) != v:
+                need[k] = v
+            elif k == "pvol" and c.get("pvol") and not c["pvol"].get("generic") and c["pvol"].get("value", 0) > c["pvol"].get("min", 0):
+                need[k] = v
+        if not need:
+            continue
+        try:
+            mixer.set(cid, need, c)
+        except MixerError:
+            continue
+        what = "Aufnahme aus" if set(need) == {"cswitch"} else "Mithören aus"
+        if cid.startswith("Auto Gain"):
+            what = "aus"
+        done.append(f"{c['name']} {what} (Brummschutz)")
+    return done
+
+
 def recommended(kind: str) -> list[tuple[str, dict]]:
     return [(cid, dict(v)) for cid, v in RECOMMENDED.get(kind, [])]
 
@@ -443,6 +483,9 @@ def warnings(kind: str, ctls: list[dict]) -> list[str]:
     if kind == "h3codec":
         if on("Mic1,0", "pswitch"):
             w.append("„Mic1“ als Wiedergabe ist an – der Empfang läuft direkt auf LINEOUT zurück zum Funkgerät. Ausschalten.")
+        for cid in ("Mic2,0", "Line In,0"):
+            if on(cid, "pswitch"):
+                w.append(f"„{cid[:-2]}“ als Wiedergabe ist an – der unbeschaltete Eingang legt Brummen auf LINEOUT und damit auf den Sender. Ausschalten.")
         if on("Mic1,0", "cswitch") is False:
             w.append("„Mic1“ nimmt nicht auf – es kommt kein Ton vom Funkgerät (MIC1).")
         if on("Line Out,0", "pswitch") is False:

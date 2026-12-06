@@ -108,11 +108,11 @@ def test_pip_fehler_bricht_mit_klarer_meldung_ab():
 # ------------------------------------------------------------ kein Hänger ohne Internet
 def test_setup_network_fragt_im_autobetrieb_nicht(tmp_path):
     pre = 'B=""; D=""; R=""; M=""\nok(){ echo "OK $*"; }\nwarn(){ echo "WARN $*"; }\n'
-    script = pre + func(INST, "setup_network") + 'inet_ok(){ return 1; }\nnet_ok(){ return 1; }\nAUTO=1\nsetup_network </dev/null; echo "RC=$?"\n'
+    script = pre + func(INST, "setup_network") + 'inet_ok(){ return 1; }\nnet_ok(){ return 1; }\ninfo(){ echo "INFO $*"; }\nsleep(){ :; }\nnet_ip(){ :; }\nAUTO=1; N8G_NET_WAIT=10\nsetup_network </dev/null; echo "RC=$?"\n'
     # mit einem echten Terminal (wie tty1 unter DietPi) – script(1) stellt eins bereit, falls vorhanden
     cmd = ["script", "-qec", f"bash -c {subprocess.list2cmdline([script])}", "/dev/null"] if os.path.exists("/usr/bin/script") else None
     r = run(script, tmp_path, timeout=10)
-    assert "RC=0" in r.stdout and "niemand für Rückfragen" in r.stdout, r.stdout + r.stderr
+    assert "RC=0" in r.stdout and "kein Internet nach 10 s" in r.stdout, r.stdout + r.stderr     # 1.10.0: wartet, fragt nie
     if cmd:
         r = subprocess.run(["script", "-qec", "bash /dev/stdin", "/dev/null"], input=script, capture_output=True, text=True, timeout=10)
         assert "RC=0" in r.stdout, r.stdout + r.stderr

@@ -226,6 +226,17 @@ class RadioPort(Port):
                         self.router.event("warn", f"Soundkarte {card}: Mischpult nicht gesetzt – {e}")
                 elif kind != "h3codec":
                     done += audio_io.set_mixer(dev, cap, pb)
+        # Brummschutz (1.10.0): Mithör-Wege (Mic1/Mic2/Line In → LINEOUT, CM108 „Mic“ als Wiedergabe) und die AGC der Karte
+        # sind immer aus – auch wenn gespeicherte Regler etwas anderes sagen. Sonst landen Masse-Brummen und der eigene
+        # Empfang verstärkt am Mikrofon-Eingang des Funkmoduls.
+        if not sim and self.c.get("mixer_hum_guard", True):
+            for card in dict.fromkeys(audio_io.card_of(self.c.get(k, "")) for k in ("audio_in", "audio_out")):
+                if not card:
+                    continue
+                try:
+                    done += [f"{card}: {t}" for t in mixer.hum_guard(mixer.open_mixer(card), mixer.card_kind(card, self._card_name(card)))]
+                except mixer.MixerError as e:
+                    self.router.event("warn", f"Soundkarte {card}: Brummschutz nicht geprüft – {e}")
         # Ohne aktive Aufnahmequelle liefert der Codec keine Daten (arecord: pcm_read Ein-/Ausgabefehler) – auch wenn die
         # gespeicherte Einstellung alle Aufnahme-Schalter aus hat
         card = audio_io.card_of(self.c.get("audio_in", ""))
