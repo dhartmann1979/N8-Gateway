@@ -41,7 +41,9 @@ cd N8-Gateway
 sudo ./install.sh
 ```
 
-Der Installer prüft zuerst das **Netzwerk** (bei Bedarf mit dietpi-config), schaltet **UART, I2C und SPI** ein, legt den Dienst an und nennt am Ende die Adresse, z. B. `http://192.168.1.50/`. Wurden Schnittstellen eingeschaltet, einmal neu starten.
+Der Installer läuft **ohne eine einzige Rückfrage** durch (ab 1.10.0): er wartet aufs **Netzwerk**, schaltet **UART, I2C, SPI** und den Ton ein, legt den Dienst an, prüft, dass das Webinterface antwortet, und nennt die Adresse, z. B. `http://192.168.1.50/`. Wurden Schnittstellen eingeschaltet, startet er nach 15 s selbst neu. Mit Rückfragen wie früher: `sudo ./install.sh --fragen`.
+
+<p align="center"><img src="../../screenshots/installer-autonom.png" alt="Installer läuft autonom bis zum Webinterface" width="80%"></p>
 
 ## 2. Anmelden und Passwort setzen
 
@@ -127,6 +129,10 @@ Unter **🔊 Audio** die Soundkarte antippen (🍊 Orange-Pi-Codec oder 🎧 CM1
 Die Seite ist ein **Mischpult**: Fader ziehen, **REC** unter *Vom Funkgerät* muss rot leuchten (Karte nimmt auf), **MUTE** (gelb) schaltet einen Weg stumm, die **VU-Meter** zeigen Ein- und Ausgang live.
 
 <p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
+
+**Brummen beim Senden?** Seit 1.10.0 erledigt das Gateway das selbst (**Brummschutz**): Mithör-Wege im Mischpult bleiben aus, nur eine AGC regelt, vor dem Sender sitzt ein Brumm-Filter (300 Hz), und der Hochpass im SA818 ist wirklich an. Brummt es trotzdem, unter 🔊 Audio *Mic1 Boost* senken und *ADC Gain* anheben; den Brumm-Filter findest du unter 🎚️ Klang & AGC.
+
+<p align="center"><img src="../../screenshots/admin-klang-brummfilter.png" alt="Brumm-Filter unter Klang & AGC" width="80%"></p>
 
 ## 12. WLAN einrichten (ab 1.9.0)
 

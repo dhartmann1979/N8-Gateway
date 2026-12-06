@@ -58,7 +58,7 @@ UART 9600 Baud 8N1, Befehle mit `\r\n`:
 | `AT+VERSION` | `+VERSION:SA818_V4.2` | Firmware |
 | `AT+DMOREADGROUP` | `+DMOREADGROUP:0,446.0062,446.0062,0008,4,0008` | Einstellung zurücklesen (ab V4) |
 | `AT+DMOSETGROUP=BW,TX,RX,TXT,SQ,RXT` | `+DMOSETGROUP:0` | Kanal: BW 0 = 12,5 kHz, Töne `0000` / CTCSS `0001`–`0038` / DCS `023N`, `023I` |
-| `AT+SETFILTER=PRE,HPF,LPF` | `+DMOSETFILTER:0` | Filter |
+| `AT+SETFILTER=PRE,HPF,LPF` | `+DMOSETFILTER:0` | Filter – jede Stufe 0 = an, 1 = aus (SA818 und SA868S, seit 1.10.0) |
 | `AT+DMOSETVOLUME=1…8` | `+DMOSETVOLUME:0` | Lautstärke |
 | `AT+SETTAIL=0/1` | `+DMOSETTAIL:0` | Squelch-Tail |
 | `AT+RSSI?` | `RSSI=034` | Feldstärke |
