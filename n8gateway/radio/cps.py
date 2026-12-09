@@ -573,7 +573,7 @@ def segment_of(plans: list[dict], freq) -> dict | None:  # noqa: ANN001
 # ------------------------------------------------------------------ Profile (Grundeinstellungen)
 PROFILE_KEYS = ("band", "model", "op", "channel", "tx_freq", "rx_freq", "bandwidth", "tx_power", "tx_tone_type", "tx_tone",
                 "rx_tone_type", "rx_tone", "squelch", "volume", "emphasis", "highpass", "lowpass", "close_tail",
-                "program_on_start", "rssi_poll", "rssi_dbm_offset", "rssi_dbm_slope")
+                "program_on_start", "rssi_poll", "rssi_rx", "rssi_dbm_offset", "rssi_dbm_slope")
 HW_KEYS = ("port", "baud")          # Schnittstelle: nur auf Wunsch mit übernehmen (anderes Gerät, andere UART)
 
 

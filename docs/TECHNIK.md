@@ -138,6 +138,19 @@ VU-Meter: `WebSocket /ws/sound` (Sitzungs-Cookie und gleicher Origin wie `/ws/au
 `requestAnimationFrame` (Anstieg sofort, Abfall 24 dB/s, Spitze 1,5 s) und zeichnet die Segmente in `<canvas>`; ohne
 WebSocket fällt er auf `GET /api/admin/sound/level` alle 120 ms zurück.
 
+## Ticken im Sekundentakt (ab 1.13.0)
+
+- **Ursache:** `RadioPort._rssi_loop` öffnete bei offenem Squelch jede Sekunde die UART des SA818 und schickte `AT+RSSI?`.
+  Jeder Austausch (Modul-MCU wacht auf, UART-Pegel auf gemeinsamer Masse) ist im NF-Ausgang als Knacken zu hören → Ticken im
+  Sekundentakt im Ton nach FRN. Dazu schickte `DisplayService.loop` jedes Bild (Uhr mit Sekunden) neu über I2C/SPI.
+- **Jetzt:** `_rssi_due()` entscheidet: Kanal ruhig (Squelch zu, kein PTT, kein Nachlauf) alle `RSSI_IDLE_S` = 5 s,
+  bei offenem Squelch nach `sa818.rssi_rx` – `start` (Standard: eine Abfrage beim Öffnen), `off`, `live` (jede Sekunde, alt).
+  Während der Abfrage beim Öffnen ist `rssi_blank` gesetzt, danach `RSSI_BLANK_TAIL_S` = 0,12 s Nachlauf (Puffer der
+  Aufnahme); `_on_frame` leitet in dieser Zeit Stille weiter.
+- Display: `last_frame` (Bild-Bytes bzw. Zeilen des Zeichen-LCD) – Gleiches geht nicht erneut auf den Bus; `frames` zählt
+  nur noch tatsächlich übertragene Bilder.
+- Tests: `tests/test_tick.py`.
+
 ## Display
 
 Jedes Bild wird mit Pillow in der Größe und Farbtiefe des Displays gerechnet (`1` einfarbig, `L` Graustufen, `RGB`) und über

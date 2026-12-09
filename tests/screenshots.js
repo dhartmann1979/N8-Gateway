@@ -213,6 +213,10 @@ async function shot(ctx, file, url, png) {   // Display-Vorschau direkt als Bild
     await page.click('button[data-tab=admin]'); await sleep(1200);
     await admin(page, 'sa818', 'admin-sa868s.png');
     const smb = await page.$('.sa-smeter'); if (smb) await smb.screenshot({ path: path.join(OUT, 'admin-smeter.png') });
+    // 1.13.0: S-Meter bei Empfang (einmal beim Öffnen – kein Ticken im Sekundentakt)
+    const rf = await page.$('#f_sa818_rssi_rx');
+    if (rf) { const fl = (await rf.evaluateHandle(e => e.closest('.field'))).asElement(); await fl.scrollIntoViewIfNeeded(); await sleep(300);
+      await fl.screenshot({ path: path.join(OUT, 'admin-smeter-empfang.png') }); }
     await page.click('#saListen'); await sleep(1200);
     const box = await page.$('#saListenBox'); if (box) { await box.scrollIntoViewIfNeeded(); await box.screenshot({ path: path.join(OUT, 'admin-sa868s-abhoeren.png') }); }
     await page.evaluate(() => { Object.assign(S.cfg.sa818, { op: 'afu', tx_freq: '438.5000', rx_freq: '438.5000', tx_power: 'high' }); renderSa818(); }); await sleep(1800);

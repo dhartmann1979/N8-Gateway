@@ -125,6 +125,8 @@ The page is a **mixing desk**: drag the faders, **REC** under *From radio* must 
 
 <p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
 
+**Ticking once per second?** Fixed in 1.13.0: while receiving, the S-meter now asks the SA818 only **once when the squelch opens** (muted for that moment) – before, it asked every second and every query clicked in the audio. Setting: 📡 SA818 → *S-meter while receiving*.
+
 ## 12. Set up Wi-Fi (from 1.9.0)
 
 <p align="center"><img src="../../screenshots/en-admin-wlan.png" alt="Wi-Fi" width="90%"></p>

@@ -115,6 +115,8 @@ De pagina is een **mengpaneel**: schuif de faders, **REC** onder *Van de radio* 
 
 <p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
 
+**Tikken elke seconde?** Opgelost in 1.13.0: bij ontvangst vraagt de S-meter de SA818 nog maar **één keer bij het openen van de squelch** (dan even stil) – eerder elke seconde, en elke vraag tikte in het geluid. Instelling: 📡 SA818 → *S-Meter bei Empfang*.
+
 ## 12. Wifi instellen (vanaf 1.9.0)
 
 <p align="center"><img src="../../screenshots/en-admin-wlan.png" alt="Wifi" width="90%"></p>

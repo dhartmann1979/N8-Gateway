@@ -200,8 +200,23 @@ echten Modul bestätigt ist.
 ### 📶 S-Meter (ab 1.8.1)
 
 Aus dem RSSI-Wert des Moduls (`AT+RSSI?`) macht das Gateway ein **S-Meter für den HF-Empfang**: in der Live-Ansicht
-(Instrument *Funkmodul* und Karte *SA818*) und groß oben auf der Seite **📡 SA818 Funkmodul**. Bei offenem Squelch wird
-jede Sekunde gemessen, sonst alle 5 s; beim Senden nie. Ein weißer Strich zeigt die Spitze des laufenden Durchgangs.
+(Instrument *Funkmodul* und Karte *SA818*) und groß oben auf der Seite **📡 SA818 Funkmodul**. Bei ruhigem Kanal wird
+alle 5 s gemessen, beim Senden nie. Ein weißer Strich zeigt die Spitze des laufenden Durchgangs.
+
+**Kein Ticken mehr (ab 1.13.0):** Jede Abfrage über die serielle Leitung des SA818 ist im Ton als kurzes Knacken zu hören.
+Bis 1.12 wurde bei offenem Squelch **jede Sekunde** gefragt – das war das **Ticken im Sekundentakt** im Funk-Audio. Jetzt
+gilt die Einstellung **S-Meter bei Empfang** (📡 SA818 Funkmodul):
+
+| Einstellung | Verhalten |
+|---|---|
+| **Einmal beim Öffnen (Standard)** | Eine Messung, sobald der Squelch aufgeht. Während dieser Abfrage (≈ 0,1–0,2 s) geht Stille ins Netz statt des Knackens. Danach bleibt der Wert bis zum Ende des Durchgangs stehen. |
+| Bei Empfang nicht abfragen | Gar keine Abfrage bei offenem Squelch – S-Meter zeigt nur den Ruhewert. |
+| Jede Sekunde – tickt im Ton! | Verhalten bis 1.12 (laufendes S-Meter), nur zum Messen. |
+
+![S-Meter bei Empfang](screenshots/admin-smeter-empfang.png)
+
+Außerdem schickt das **Gerätedisplay** nur noch geänderte Bilder über I2C/SPI – vorher ging z. B. für die Uhr jede
+Sekunde das ganze Bild über den Bus, was auf dem Orange Pi ebenfalls als Ticken im analogen Ton zu hören sein kann.
 
 ![S-Meter in der Live-Ansicht](screenshots/live-smeter.png)
 

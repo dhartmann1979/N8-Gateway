@@ -115,6 +115,8 @@ La página es una **mesa de mezclas**: mueve los faders, **REC** bajo *Desde la 
 
 <p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
 
+**¿Tic cada segundo?** Corregido en 1.13.0: al recibir, el S-metro consulta el SA818 solo **una vez al abrir el squelch** (en silencio) – antes cada segundo, y cada consulta sonaba en el audio. Ajuste: 📡 SA818 → *S-Meter bei Empfang*.
+
 ## 12. Configurar el Wi-Fi (desde 1.9.0)
 
 <p align="center"><img src="../../screenshots/en-admin-wlan.png" alt="Wi-Fi" width="90%"></p>

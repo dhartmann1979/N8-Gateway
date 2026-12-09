@@ -134,6 +134,10 @@ Die Seite ist ein **Mischpult**: Fader ziehen, **REC** unter *Vom Funkgerät* mu
 
 <p align="center"><img src="../../screenshots/admin-klang-brummfilter.png" alt="Brumm-Filter unter Klang & AGC" width="80%"></p>
 
+**Ticken im Sekundentakt?** Ab 1.13.0 behoben: Das S-Meter fragt den SA818 bei Empfang nur noch **einmal beim Öffnen des Squelch** ab (dabei kurz stumm) – vorher jede Sekunde, und jede Abfrage knackte im Ton. Einstellung: 📡 SA818 → *S-Meter bei Empfang*.
+
+![S-Meter bei Empfang](../../screenshots/admin-smeter-empfang.png)
+
 ## 12. WLAN einrichten (ab 1.9.0)
 
 <p align="center"><img src="../../screenshots/admin-wlan-suche.png" alt="WLAN" width="90%"></p>

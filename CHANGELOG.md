@@ -2,6 +2,38 @@
 
 Alle Änderungen an N8 Gateway. Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [1.13.0] – 2026-12-09
+
+### ⏱️ Kein Ticken mehr im Sekundentakt im Funk-Audio
+
+**Was war**
+- Im Ton war im **Sekundentakt ein Ticken** zu hören. Ursache war das **S-Meter**: Bei offenem Squelch hat das Gateway das
+  SA818 **jede Sekunde** über die serielle Leitung nach dem RSSI gefragt (`AT+RSSI?`). Jede dieser Abfragen ist im
+  NF-Ausgang des Moduls als kurzes **Knacken** zu hören (Modul-Prozessor wacht auf, UART-Pegel auf der gemeinsamen Masse) –
+  und ging so mit dem Empfang ins FRN.
+- Zusätzlich hat das **Gerätedisplay** jedes Bild neu über I2C/SPI geschickt, auch wenn sich nichts geändert hatte – bei
+  der Uhr also mindestens jede Sekunde das ganze Bild. Auch das kann am Orange Pi im analogen Ton ticken.
+
+**Was jetzt gilt (alles Standard, nichts einzustellen)**
+- Bei offenem Squelch fragt das S-Meter das Modul nur noch **einmal beim Öffnen**. Während dieser einen Abfrage
+  (≈ 0,1–0,2 s) geht **Stille** ins Netz statt des Knackens; der Wert bleibt bis zum Ende des Durchgangs stehen.
+- Bei ruhigem Kanal (Squelch zu) wird wie bisher alle 5 s gemessen – dann geht kein Ton ins Netz. Beim Senden nie.
+- Neue Einstellung **📡 SA818 Funkmodul → S-Meter bei Empfang**: *Einmal beim Öffnen (Standard)*, *Bei Empfang nicht
+  abfragen* oder *Jede Sekunde – tickt im Ton!* (das alte Verhalten, nur zum Messen). Wird im CPS-Profil mitgesichert.
+- Das Display schickt **nur noch geänderte Bilder** über den Bus; der Zähler *Bilder* zählt nur noch echte Übertragungen.
+
+**Technik**
+- `n8gateway/radio/port.py`: `_rssi_due()`, `_rssi_query()`, `rssi_blanking()`; neue Konstanten `RSSI_IDLE_S`,
+  `RSSI_BLANK_TAIL_S` (0,12 s Nachlauf wegen der Aufnahme-Puffer). `_on_frame` leitet während der Abfrage Stille weiter.
+- DB: `sa818.rssi_rx` (Standard `start`). `n8gateway/display/service.py`: `last_frame`.
+- Tests: `tests/test_tick.py` (6 Tests: kein Sekundentakt bei offenem Squelch, einmal je Öffnen, Modi aus/jede Sekunde, nie beim
+  Senden/Abhören, Stille während der Abfrage, Display schickt gleiches Bild nicht erneut). Alle 349 Tests grün.
+- Doku: [Handbuch → S-Meter](docs/HANDBUCH.md#-s-meter-ab-181), [Fehlersuche → Audio](docs/FEHLERSUCHE.md#audio--audio),
+  [Technik](docs/TECHNIK.md#ticken-im-sekundentakt-ab-1130), [Anleitung](docs/anleitung/README.md) (Schritt 11, 9 Sprachen),
+  Screenshot `docs/screenshots/admin-smeter-empfang.png`.
+- ⚠️ An echter Hardware ungeprüft. Tickt es danach weiter: 📡 SA818 → *Bei Empfang nicht abfragen*, Display und Status-LEDs
+  testweise aus, am Orange Pi Zero möglichst LAN statt WLAN (WLAN-Sendepulse können ebenfalls in den Codec einstreuen).
+
 ## [1.12.0] – 2026-12-06
 
 ### 🗂️ CPS – Kanäle & Profile, Umschaltung Freifunk ⇄ AFU direkt im Menü

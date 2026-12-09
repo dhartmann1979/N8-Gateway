@@ -115,6 +115,8 @@ Sidan är ett **mixerbord**: dra i fadrarna, **REC** under *Från radion* ska ly
 
 <p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
 
+**Tickande varje sekund?** Åtgärdat i 1.13.0: vid mottagning frågar S-metern SA818 bara **en gång när brusspärren öppnar** (tyst under tiden) – tidigare varje sekund, och varje fråga klickade i ljudet. Inställning: 📡 SA818 → *S-Meter bei Empfang*.
+
 ## 12. Ställ in Wi-Fi (från 1.9.0)
 
 <p align="center"><img src="../../screenshots/en-admin-wlan.png" alt="Wi-Fi" width="90%"></p>

@@ -115,6 +115,8 @@ Az oldal egy **keverőpult**: húzd a fadereket, a *Rádióból* alatti **REC** 
 
 <p align="center"><img src="../../screenshots/admin-audio-spektrum.png" alt="Spektrum" width="90%"></p>
 
+**Másodpercenkénti kattogás?** 1.13.0-ban javítva: vételkor az S-méter csak **egyszer, a zajzár nyitásakor** kérdezi le az SA818-at (közben némít) – korábban másodpercenként, és minden lekérdezés kattant a hangban. Beállítás: 📡 SA818 → *S-Meter bei Empfang*.
+
 ## 12. Wi-Fi beállítása (1.9.0-tól)
 
 <p align="center"><img src="../../screenshots/en-admin-wlan.png" alt="Wi-Fi" width="90%"></p>

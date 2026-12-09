@@ -44,6 +44,11 @@ def band_string(radio: dict, sa: dict) -> str:
     return f"{fs}{radio.get('modulation', 'FM')}" + (f" {t}" if t else "")
 
 
+RSSI_RX_MODES = ("start", "off", "live")
+RSSI_IDLE_S = 5.0          # S-Meter bei ruhigem Kanal (Squelch zu – kein Ton im Netz)
+RSSI_BLANK_TAIL_S = 0.12   # nach der Antwort noch so lange stumm – der Ton kommt mit Puffer-Verzögerung (≈ 20–80 ms) an
+
+
 class RadioPort(Port):
     key = "radio"
     label = "Funk"
@@ -77,6 +82,10 @@ class RadioPort(Port):
         self.tail_handle = None
         self.timeout_handle = None
         self.sa_state = {"enabled": bool(self.sa.get("enabled")), "ok": None, "version": "", "message": "", "log": [], "rssi": None}
+        self.rssi_last = 0.0             # letzte RSSI-Abfrage (monotonic)
+        self.rssi_opened = False         # beim jetzigen Öffnen des Squelch schon gefragt?
+        self.rssi_blank = False          # RSSI-Abfrage läuft – Ton zum Netz stumm (gegen das Knacken)
+        self.rssi_blank_until = 0.0
         self.last_activity = 0.0
         self.last_ident = 0.0
         self.ident_due = False
@@ -365,23 +374,59 @@ class RadioPort(Port):
         elif not self.cos:
             self.sa_state.pop("smeter_peak", None)
 
+    def rssi_rx_mode(self) -> str:
+        """RSSI-Abfrage bei offenem Squelch: ``start`` (Standard, einmal beim Öffnen, dabei kurz stumm), ``off`` oder ``live``
+        (jede Sekunde wie bis 1.12 – jede AT-Abfrage hört man als Ticken im Ton, 1.13.0)."""
+        m = str(self.sa.get("rssi_rx", "start"))
+        return m if m in RSSI_RX_MODES else "start"
+
+    def _rssi_due(self, now: float) -> str | None:
+        """Darf und soll das S-Meter jetzt nachfragen? ``idle`` (Kanal ruhig, alle 5 s), ``start`` (einmal beim Öffnen des
+        Squelch, Ton dabei kurz stumm), ``live`` (jede Sekunde) – sonst None. Nie beim Senden oder Abhören.
+
+        Jeder Austausch über die UART des SA818 ist im NF-Weg als Knacken zu hören (Modul-MCU + UART-Pegel auf der gemeinsamen
+        Masse). Bis 1.12 wurde bei offenem Squelch jede Sekunde gefragt – das war das Ticken im Sekundentakt (1.13.0)."""
+        if self.ptt or self.tx_state != "idle" or getattr(self, "sa_busy", False):
+            return None
+        busy = self.cos or self.cos_raw
+        if not busy:
+            self.rssi_opened = False
+            return "idle" if now - self.rssi_last >= RSSI_IDLE_S else None
+        mode = self.rssi_rx_mode()
+        if mode == "live":
+            return "live" if now - self.rssi_last >= 1.0 else None
+        if mode == "start" and not self.rssi_opened:
+            self.rssi_opened = True
+            return "start"
+        return None
+
+    def rssi_blanking(self) -> bool:
+        """Läuft gerade eine RSSI-Abfrage beim Öffnen des Squelch? Dann geht Stille statt des Knackens ins Netz."""
+        return bool(getattr(self, "rssi_blank", False)) or time.monotonic() < getattr(self, "rssi_blank_until", 0.0)
+
+    async def _rssi_query(self, blank: bool) -> None:
+        dev = Sa818(self.sa.get("port", "/dev/ttyS1"), int(self.sa.get("baud", 9600)), timeout=0.5)
+        if blank:
+            self.rssi_blank = True
+        try:
+            self.sa_state["rssi"] = await asyncio.to_thread(dev.rssi)
+        finally:
+            await asyncio.to_thread(dev.close)
+            if blank:
+                self.rssi_blank = False
+                self.rssi_blank_until = time.monotonic() + RSSI_BLANK_TAIL_S
+        self.update_smeter()
+        self.router.notify()
+
     async def _rssi_loop(self) -> None:
-        """RSSI fürs S-Meter: bei offenem Squelch jede Sekunde, sonst alle 5 s. Nie beim Senden oder Abhören."""
+        """RSSI fürs S-Meter: bei ruhigem Kanal alle 5 s, bei offenem Squelch nach ``rssi_rx`` (Standard einmal beim Öffnen)."""
         while True:
-            await asyncio.sleep(1.0)
-            if self.ptt or self.tx_state != "idle" or getattr(self, "sa_busy", False):
+            await asyncio.sleep(0.05)
+            due = self._rssi_due(time.monotonic())
+            if due is None:
                 continue
-            dev = Sa818(self.sa.get("port", "/dev/ttyS1"), int(self.sa.get("baud", 9600)), timeout=0.5)
-            try:
-                self.sa_state["rssi"] = await asyncio.to_thread(dev.rssi)
-            finally:
-                await asyncio.to_thread(dev.close)
-            self.update_smeter()
-            self.router.notify()
-            for _ in range(4):                   # ohne Empfang seltener fragen – bei Squelch-Öffnung sofort weiter
-                if self.cos:
-                    break
-                await asyncio.sleep(1.0)
+            self.rssi_last = time.monotonic()
+            await self._rssi_query(blank=due == "start")
 
     # ------------------------------------------------------------ PTT (Ton aus FRN zum Funkgerät)
     def _write_ptt(self, on: bool) -> None:
@@ -533,7 +578,7 @@ class RadioPort(Port):
             tap(frame, self.level)
         if self.rx_active and self.cos:
             g = float(self.c.get("rx_gain_db", 0))
-            if self.c.get("rx_mute"):
+            if self.c.get("rx_mute") or self.rssi_blanking():
                 frame = b"\0" * len(frame)                   # 🎚️ Mischpult „Stumm“: Durchgang bleibt, FRN hört Stille
             elif g:
                 frame = gain(frame, g)

@@ -1768,6 +1768,8 @@ async function renderSa818() {
       ${fieldHtml('sa818', F('lowpass', 'Tiefpass', 'bool'), c.lowpass)}
       ${fieldHtml('sa818', F('close_tail', is868 ? 'Squelch-Tail unterdrücken (nicht im SA868S-Datenblatt – wird nur versucht)' : 'Squelch-Tail unterdrücken', 'bool'), c.close_tail)}
       ${fieldHtml('sa818', F('rssi_poll', 'Signalstärke (RSSI) und S-Meter anzeigen', 'bool'), c.rssi_poll)}
+      ${fieldHtml('sa818', F('rssi_rx', 'S-Meter bei Empfang', 'select', { options: [['start', 'Einmal beim Öffnen (Standard)'], ['off', 'Bei Empfang nicht abfragen'], ['live', 'Jede Sekunde – tickt im Ton!']],
+        help: 'Jede Abfrage über die serielle Leitung des SA818 ist im Ton als Ticken zu hören. Standard: eine Abfrage beim Öffnen, dabei ist der Ton ins Netz ca. 0,2 s stumm. Bei ruhigem Kanal wird alle 5 s gefragt.' }), c.rssi_rx || 'start')}
       <div class="field"><label>S-Meter Nullpunkt (dBm bei RSSI 0)</label><div class="room-pick"><input type="number" id="f_sa818_rssi_dbm_offset" step="0.5" value="${esc(c.rssi_dbm_offset ?? -200)}">
         <button class="btn secondary" type="button" id="saSmZero" title="Jetzigen RSSI-Wert (Kanal ohne Signal) als S0 übernehmen">🎯 Ruhe = S0</button></div><small>dBm = Nullpunkt + RSSI × Steigung. Kein Datenblattwert – „Ruhe = S0“ bei freiem Kanal, mit Messsender genauer.</small></div>
       <div class="field"><label>S-Meter Steigung (dB je RSSI-Schritt)</label><input type="number" id="f_sa818_rssi_dbm_slope" step="0.05" min="0.1" max="5" value="${esc(c.rssi_dbm_slope ?? 1)}"><small>Vorgabe 1,0 (ungeprüft)</small></div>
@@ -1780,7 +1782,7 @@ async function renderSa818() {
     const v = { enabled: $('#f_sa818_enabled').checked, program_on_start: $('#f_sa818_program_on_start').checked, port: $('#f_sa818_port').value, baud: Number($('#f_sa818_baud').value),
       band: $('#saBand .active').dataset.b, op: $('#saOp .active').dataset.o, squelch: Number($('#f_sa818_squelch').value), volume: Number($('#f_sa818_volume').value),
       emphasis: $('#f_sa818_emphasis').checked, highpass: $('#f_sa818_highpass').checked, lowpass: $('#f_sa818_lowpass').checked, close_tail: $('#f_sa818_close_tail').checked,
-      rssi_poll: $('#f_sa818_rssi_poll').checked, rssi_dbm_offset: Number($('#f_sa818_rssi_dbm_offset').value), rssi_dbm_slope: Number($('#f_sa818_rssi_dbm_slope').value) || 1 };
+      rssi_poll: $('#f_sa818_rssi_poll').checked, rssi_rx: $('#f_sa818_rssi_rx').value, rssi_dbm_offset: Number($('#f_sa818_rssi_dbm_offset').value), rssi_dbm_slope: Number($('#f_sa818_rssi_dbm_slope').value) || 1 };
     v.model = v.band === '2m' ? 'SA818-V' : 'SA818-U';
     if (v.op === 'afu') { v.tx_freq = $('#sa_tx_freq').value.replace(',', '.'); v.rx_freq = $('#saSame').checked ? v.tx_freq : $('#sa_rx_freq').value.replace(',', '.');
       v.bandwidth = $('#f_sa818_bandwidth') ? Number($('#f_sa818_bandwidth').value) : 0; if ($('#saPow')) v.tx_power = $('#saPow .active').dataset.p; }

@@ -26,6 +26,10 @@ N8Kit.i18n.add({
         'Rahmen': 'Frames', 'Server-Version': 'Server version', 'Protokollversion': 'Protocol version', 'Kanal-Status': 'Channel status', 'Sende-Status': 'Transmit state', 'Login-Phase': 'Login phase',
         'Zugang OK': 'Access OK', 'Benutzer online': 'Users online', 'Ping / Pong': 'Ping / pong', 'Ereignisse': 'Events', 'Ereignisprotokoll': 'Event log', 'Peer-ID': 'Peer ID', 'Zeitschlitz': 'Time slot',
         'Raum': 'Room', 'Kanal': 'Channel', 'Konto': 'Account', 'Status': 'Status', 'Typ': 'Type', 'Info': 'Info', 'Bridge': 'Bridge',
+        // 1.13.0: S-Meter bei Empfang (kein Ticken)
+        'S-Meter bei Empfang': 'S-meter while receiving', 'Einmal beim Öffnen (Standard)': 'Once when the squelch opens (default)',
+        'Bei Empfang nicht abfragen': 'Do not query while receiving', 'Jede Sekunde – tickt im Ton!': 'Every second – ticks in the audio!',
+        'Jede Abfrage über die serielle Leitung des SA818 ist im Ton als Ticken zu hören. Standard: eine Abfrage beim Öffnen, dabei ist der Ton ins Netz ca. 0,2 s stumm. Bei ruhigem Kanal wird alle 5 s gefragt': 'Every query over the SA818 serial line can be heard as a tick in the audio. Default: one query when the squelch opens, the audio to the network is muted for about 0.2 s. On a quiet channel it asks every 5 s',
 
         // Admin: Navigation
         'Allgemein': 'General', 'Routing': 'Routing', 'ID-Listen & Avatare': 'ID lists & avatars', 'Updates': 'Updates', 'Backup & Neuanfang': 'Backup & start over', 'Benutzer': 'Users', 'System': 'System',

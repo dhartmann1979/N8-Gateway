@@ -198,6 +198,7 @@ class DisplayService:
         self.error = ""
         self.state = "aus"
         self.frames = 0
+        self.last_frame = None       # zuletzt übertragenes Bild – Gleiches wird nicht erneut geschickt (1.13.0)
         self.history: collections.deque = collections.deque(maxlen=480)
         self.peak = -90.0
         self.peak_t = 0.0
@@ -276,6 +277,7 @@ class DisplayService:
             return
         try:
             self.dev = await asyncio.to_thread(open_device, self.o)
+            self.last_frame = None
             self.state, self.error = "läuft", ""
             self.router.event("info", f"Display: {render.DRIVERS[self.o.get('driver')]['title']} {self.o.get('width')}×{self.o.get('height')} bereit")
             self._apply_contrast(int(self.o.get("contrast", 200)))
@@ -334,14 +336,24 @@ class DisplayService:
                         if self.hidden:
                             await asyncio.to_thread(self.dev.show)
                             self.hidden = False
+                            self.last_frame = None
                         self._apply_contrast(int(o.get("dim_contrast", 20)) if dim_after and idle > dim_after else int(o.get("contrast", 200)))
                         oo = dict(o, _shift=int(time.time() // 60) % 4 if o.get("pixel_shift", True) else 0)
+                        # Nur geänderte Bilder auf den Bus: jede I2C-/SPI-Übertragung ist auf dem Orange Pi im analogen Ton als
+                        # Ticken zu hören – die Sekundenanzeige der Uhr schickte bis 1.12 jede Sekunde das ganze Bild (1.13.0)
                         if self.dev.mode == "char":
-                            await asyncio.to_thread(self.dev.show_lines, render.char_lines(st, oo))
+                            lines = render.char_lines(st, oo)
+                            if lines != self.last_frame:
+                                await asyncio.to_thread(self.dev.show_lines, lines)
+                                self.last_frame = lines
+                                self.frames += 1
                         else:
                             img = render.render(st, oo, self.dev.size, self.dev.mode)
-                            await asyncio.to_thread(self.dev.display, img)
-                        self.frames += 1
+                            key = (img.mode, img.size, img.tobytes())
+                            if key != self.last_frame:
+                                await asyncio.to_thread(self.dev.display, img)
+                                self.last_frame = key
+                                self.frames += 1
                 except Exception as e:  # noqa: BLE001
                     if time.time() - last_err > 60:
                         last_err = time.time()
